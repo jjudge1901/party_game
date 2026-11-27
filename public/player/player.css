@@ -661,11 +661,6 @@ body {
   pointer-events: none;
 }
 
-/* ─── Close Call (numbered 1–5) ─── */
-.close-call-btn {
-  composes: answer-btn;
-}
-
 /* ════════════════════════════════════════════════════════════
    WAITING RESULTS SCREEN
    ════════════════════════════════════════════════════════════ */
