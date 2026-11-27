@@ -75,12 +75,12 @@ function getLocalIP() {
 const localIP = getLocalIP();
 let qrDataUrl = null;
 
-// Generate QR code at startup
+// Generate QR code at startup (high-res for TV scanning)
 async function generateQR() {
   const url = `http://${localIP}:${PORT}/wedge-wars/play/`;
   try {
     qrDataUrl = await QRCode.toDataURL(url, {
-      width: 300,
+      width: 600,
       margin: 2,
       color: { dark: '#000000', light: '#ffffff' },
     });

@@ -67,12 +67,14 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
       const text = result.response.text();
       return JSON.parse(text);
     } catch (err) {
-      const isLastAttempt = attempt === MAX_RETRIES - 1;
+      const msg = err && err.message ? err.message : String(err);
+      const isNonRetryable = /\[40[123]\s*\]|API key not valid|prepayment credits are depleted/i.test(msg);
+      const isLastAttempt = attempt === MAX_RETRIES - 1 || isNonRetryable;
       if (isLastAttempt) {
-        throw new Error(`Gemini API failed after ${MAX_RETRIES} retries: ${err.message}`);
+        throw new Error(`Gemini API failed${isNonRetryable ? '' : ` after ${MAX_RETRIES} retries`}: ${msg}`);
       }
       const delay = BASE_DELAY_MS * Math.pow(2, attempt);
-      console.warn(`Gemini API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, err.message);
+      console.warn(`Gemini API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, msg);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
   }

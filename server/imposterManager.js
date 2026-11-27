@@ -428,7 +428,7 @@ class ImposterManager {
     }
 
     console.log(
-      `[Imposter] Word ${this.currentRound + 1}/${this.settings.wordsPerGame} (${this.settings.clueRoundsPerWord} clue rounds) — "${this.roundWord.word}" [${this.roundWord.category}], Imposters (${this.imposterIds.size}): ${imposterList.map((i) => i.name).join(', ') || 'NONE (Chaos)'}`
+      `[Imposter] Word ${this.currentRound + 1}/${this.settings.wordsPerGame} (${this.settings.clueRoundsPerWord} clue rounds, ${playerIds.length} players) started`
     );
   }
 

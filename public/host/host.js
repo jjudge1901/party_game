@@ -377,6 +377,11 @@
       screens[screenId].classList.add('active');
     }
     currentScreen = screenId;
+
+    const exitBtn = $('#exitGameBtn');
+    if (exitBtn) {
+      exitBtn.classList.toggle('hidden', screenId === 'lobby');
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1475,9 +1480,7 @@
     $('#impRoleCategoryPill').textContent = data.category
       ? (data.categoryEmoji || '🕵️') + ' ' + data.category
       : '🤫 Category Hidden';
-    $('#impRoleCountPill').textContent = data.imposterCountDisplay === '?'
-      ? '🕵️ ? Imposters'
-      : '🕵️ ' + data.imposterCountDisplay + ' Imposter' + (data.imposterCountDisplay !== 1 ? 's' : '');
+    $('#impRoleCountPill').textContent = '🕵️ Imposters Hidden';
 
     renderImposterStatusGrid('#impReadyGrid', data.players, data.readyIds, '✅');
   }
@@ -1493,6 +1496,10 @@
       ? (data.categoryEmoji || '🕵️') + ' ' + data.category
       : '🤫 Category Hidden';
 
+    const tagEl = $('#impSpeakerTag');
+    if (tagEl) {
+      tagEl.textContent = '🎤 CLUE SPEAKER ' + ((data.speakerIndex || 0) + 1) + ' OF ' + (data.totalSpeakers || 1);
+    }
     $('#impSpeakerEmoji').textContent = (data.speaker && data.speaker.emoji) || '🎤';
     $('#impSpeakerName').textContent = (data.speaker && data.speaker.name) || 'Player';
 
@@ -1779,8 +1786,25 @@
   }
 
   function handleEscape() {
+    const qrModal = $('#qrLightbox');
+    if (qrModal && !qrModal.classList.contains('hidden')) {
+      qrModal.classList.add('hidden');
+      return;
+    }
+    const rulesModal = $('#imposterRulesModal');
+    if (rulesModal && !rulesModal.classList.contains('hidden')) {
+      rulesModal.classList.add('hidden');
+      updateImposterTiles();
+      return;
+    }
+    const catsModal = $('#imposterCategoriesModal');
+    if (catsModal && !catsModal.classList.contains('hidden')) {
+      catsModal.classList.add('hidden');
+      updateImposterTiles();
+      return;
+    }
     if (currentScreen !== 'lobby') {
-      if (confirm('Return to lobby? Current game will be lost.')) {
+      if (confirm('Exit current game and return to the lobby?')) {
         if (socket) {
           socket.emit(EVENTS.RETURN_TO_LOBBY);
         }
@@ -1843,6 +1867,41 @@
 
     // Imposter Settings Controls & Modals
     initImposterLobbyControls();
+
+    // Global Exit Game button & Pause overlay buttons
+    const exitBtn = $('#exitGameBtn');
+    if (exitBtn) {
+      exitBtn.addEventListener('click', () => handleEscape());
+    }
+    const pauseResumeBtn = $('#pauseResumeBtn');
+    if (pauseResumeBtn) {
+      pauseResumeBtn.addEventListener('click', () => {
+        if (socket) socket.emit(EVENTS.HOST_RESUME);
+      });
+    }
+    const pauseExitBtn = $('#pauseExitBtn');
+    if (pauseExitBtn) {
+      pauseExitBtn.addEventListener('click', () => {
+        if (confirm('Exit current game and return to the lobby?')) {
+          if (socket) socket.emit(EVENTS.RETURN_TO_LOBBY);
+          showScreen('lobby');
+        }
+      });
+    }
+
+    // QR Code Zoom Lightbox
+    const qrZoomBtn = $('#qrZoomBtn');
+    const qrLightbox = $('#qrLightbox');
+    const qrLightboxCloseBtn = $('#qrLightboxCloseBtn');
+    if (qrZoomBtn && qrLightbox) {
+      qrZoomBtn.addEventListener('click', () => qrLightbox.classList.remove('hidden'));
+      qrLightbox.addEventListener('click', (e) => {
+        if (e.target.id === 'qrLightbox') qrLightbox.classList.add('hidden');
+      });
+    }
+    if (qrLightboxCloseBtn && qrLightbox) {
+      qrLightboxCloseBtn.addEventListener('click', () => qrLightbox.classList.add('hidden'));
+    }
 
     // Start game button
     $('#startGameBtn').addEventListener('click', startGame);
@@ -2223,7 +2282,7 @@
           imposterNeverGoesFirst: cfg.imposterNeverGoesFirst,
           lastChanceGuess: cfg.lastChanceGuess,
           discussionSeconds: cfg.discussionSeconds,
-          useAI: cfg.useAI,
+          useAI: Boolean(cfg.customTopic),
         });
       }
       return;
@@ -2252,9 +2311,13 @@
       .then((data) => {
         if (data.qrDataUrl) {
           $('#qrCode').src = data.qrDataUrl;
+          const largeQr = $('#qrCodeLarge');
+          if (largeQr) largeQr.src = data.qrDataUrl;
         }
         if (data.playerUrl) {
           $('#joinUrl').textContent = data.playerUrl;
+          const largeUrl = $('#joinUrlLarge');
+          if (largeUrl) largeUrl.textContent = data.playerUrl;
         }
       })
       .catch((err) => {

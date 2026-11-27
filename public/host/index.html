@@ -15,6 +15,27 @@
   <canvas id="confettiCanvas"></canvas>
 
   <!-- ══════════════════════════════════════════════════════════
+       GLOBAL IN-GAME EXIT BUTTON (hidden on lobby)
+       ══════════════════════════════════════════════════════════ -->
+  <button type="button" id="exitGameBtn" class="exit-game-btn hidden" title="Exit to Lobby (Esc)">
+    ← Exit Game
+  </button>
+
+  <!-- ══════════════════════════════════════════════════════════
+       FULLSCREEN QR LIGHTBOX (click QR code in lobby to zoom)
+       ══════════════════════════════════════════════════════════ -->
+  <div id="qrLightbox" class="imp-modal-backdrop hidden">
+    <div class="qr-lightbox-card">
+      <h2>Scan to Join</h2>
+      <div class="qr-lightbox-wrapper">
+        <img id="qrCodeLarge" src="" alt="Large QR Code to join" class="qr-lightbox-img">
+      </div>
+      <p class="qr-lightbox-url" id="joinUrlLarge"></p>
+      <button type="button" id="qrLightboxCloseBtn" class="btn btn-glass">Close</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
        LOBBY SCREEN
        ══════════════════════════════════════════════════════════ -->
   <section id="lobby" class="screen active">
@@ -33,11 +54,11 @@
         <!-- Left: QR Code & Join Info -->
         <div class="lobby-join glass-panel">
           <h2 class="join-heading">Join the Game</h2>
-          <div class="qr-code-wrapper">
+          <button type="button" class="qr-code-wrapper qr-zoom-trigger" id="qrZoomBtn" title="Click to enlarge QR code">
             <img id="qrCode" src="" alt="QR Code to join" class="qr-code-img">
-          </div>
+          </button>
           <p class="join-url" id="joinUrl">Searching for server...</p>
-          <p class="join-hint">Scan QR code or visit the URL on your phone</p>
+          <p class="join-hint">Scan QR code on your phone · Click QR to enlarge</p>
         </div>
 
         <!-- Center: Players -->
@@ -427,7 +448,7 @@
       <div class="imp-top-bar">
         <span class="imp-pill" id="impRoleRoundPill">WORD 1 OF 5</span>
         <span class="imp-pill imp-pill--accent" id="impRoleCategoryPill">🐾 Animals</span>
-        <span class="imp-pill" id="impRoleCountPill">🕵️ 1 Imposter</span>
+        <span class="imp-pill" id="impRoleCountPill">🕵️ Roles Secret</span>
       </div>
       <div class="imp-hero">
         <h1 class="imp-screen-title">Check Your Phones</h1>
@@ -450,10 +471,10 @@
         <span class="imp-pill" id="impClueCategoryPill">🐾 Animals</span>
       </div>
       <div class="imp-speaker-spotlight">
-        <span class="imp-speaker-tag">SPEAKING NOW</span>
+        <span class="imp-speaker-tag" id="impSpeakerTag">🎤 CLUE SPEAKER</span>
         <div class="imp-speaker-avatar" id="impSpeakerEmoji">🦊</div>
         <h1 class="imp-speaker-name" id="impSpeakerName">Alex</h1>
-        <p class="imp-speaker-prompt">Give a short spoken clue out loud!</p>
+        <p class="imp-speaker-prompt">Everyone takes a turn — say a short clue out loud!</p>
       </div>
       <div class="imp-turn-strip" id="impTurnStrip"></div>
       <div class="imp-footer-actions">
@@ -624,6 +645,10 @@
     <div class="pause-content glass-panel-strong">
       <h1>⏸️ Game Paused</h1>
       <p>Press <kbd>P</kbd> to resume</p>
+      <div style="margin-top: 20px; display: flex; gap: 12px; justify-content: center;">
+        <button type="button" id="pauseResumeBtn" class="btn btn-primary">Resume</button>
+        <button type="button" id="pauseExitBtn" class="btn btn-danger">Exit to Lobby</button>
+      </div>
     </div>
   </div>
 
