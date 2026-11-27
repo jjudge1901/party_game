@@ -56,6 +56,15 @@ class GameManager {
     this.questionEpoch = 0;            // monotonic counter to cancel stale async reveals
     this.questionStartTime = null;     // server-side timestamp when current question started
     this.lastRevealVerdicts = new Map(); // playerId → boolean verdict for idempotent overrides
+    // Cached host payloads for TV refresh recovery
+    this.lastRoundIntroPayload = null;
+    this.lastHostQuestionPayload = null;
+    this.lastStealHostPayload = null;
+    this.lastAnswerRevealPayload = null;
+    this.lastRoundResultsPayload = null;
+    this.lastEndgamePayload = null;
+    this.lastGameOverPayload = null;
+    this.lastGrabBagTurnPayload = null;
   }
 
   // ───────────────────────────────────────────────────────────
@@ -116,28 +125,8 @@ class GameManager {
           });
         }
 
-        // Re-deliver active question if reconnecting mid-question without having answered yet
-        if (this.state === GAME_STATES.QUESTION_ACTIVE && !this.answers.has(socket.id)) {
-          const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
-          const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
-          const roundModule = roundData ? roundTypeModules[roundData.roundType] : null;
-          if (roundData && questionData && roundModule && (roundData.roundType !== 'steal' || socket.id === this.stealSpotlightPlayerId)) {
-            const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
-            if (roundData.roundType === 'closeCall' && playerQuestion._shuffleMap) {
-              this.closeCallShuffleMaps.set(socket.id, playerQuestion._shuffleMap);
-              delete playerQuestion._shuffleMap;
-            }
-            const remainingSec = this.timerEndTime ? Math.max(1, Math.ceil((this.timerEndTime - Date.now()) / 1000)) : roundModule.config.timerSeconds;
-            socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
-              ...playerQuestion,
-              questionNumber: this.currentQuestionIndex + 1,
-              totalQuestions: roundData.questions.length,
-              roundType: roundData.roundType,
-              timerSeconds: remainingSec,
-              inputType: roundModule.config.inputType,
-            });
-          }
-        }
+        // Re-deliver active phase state cleanly on mid-game reconnection
+        this._syncReconnectedPlayer(socket, player);
 
         this._emitLobbyUpdate();
         console.log(`Player reconnected: ${player.name} (${oldId} -> ${socket.id})`);
@@ -326,7 +315,10 @@ class GameManager {
     this.roundOrder = this._shuffleRoundTypes(this.totalRounds);
     this.categoryOrder = this._shuffleCategoryOrder();
 
-    this.io.emit(EVENTS.GAME_LOADING, { message: testMode ? 'Loading test questions...' : 'Generating questions...' });
+    this.io.emit(EVENTS.GAME_LOADING, {
+      message: testMode ? 'Loading test questions...' : 'Generating questions...',
+      progress: 15,
+    });
     this._emitToPlayers(EVENTS.GAME_STARTING, { message: testMode ? 'Loading test questions...' : 'Generating questions...' });
 
     try {
@@ -336,7 +328,13 @@ class GameManager {
         category: this.categoryOrder[i % this.categoryOrder.length],
       }));
 
-      this.questions = await generateAllQuestions(roundDefs, this.difficulty, testMode);
+      this.questions = await generateAllQuestions(roundDefs, this.difficulty, testMode, (done, total) => {
+        const pct = Math.min(95, 15 + Math.round((done / Math.max(1, total)) * 80));
+        this.io.emit(EVENTS.GAME_LOADING, {
+          message: `Generating questions (${done}/${total} batches)...`,
+          progress: pct,
+        });
+      });
       this.currentRound = 0;
       this.currentQuestionIndex = 0;
 
@@ -355,6 +353,13 @@ class GameManager {
       console.error('Failed to generate questions:', err);
       this.state = GAME_STATES.LOBBY;
       this._emitError(`Failed to generate questions: ${err.message}`);
+      const lobbyPlayers = Array.from(this.players.values())
+        .filter(p => !p.disconnected)
+        .map(p => ({
+          id: p.id, name: p.name, emoji: p.emoji,
+          score: p.score, wedges: p.wedges, wedgeColors: p.wedgeColors,
+        }));
+      this.io.emit(EVENTS.RETURN_TO_LOBBY, { players: lobbyPlayers });
     }
   }
 
@@ -387,6 +392,7 @@ class GameManager {
       categoryEmoji: categoryDef ? categoryDef.emoji : '❓',
     };
 
+    this.lastRoundIntroPayload = introPayload;
     this.io.emit(EVENTS.GAME_ROUND_INTRO, introPayload);
 
     // Auto-advance after 4 seconds
@@ -443,14 +449,17 @@ class GameManager {
 
     // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
-    this._emitToHost(EVENTS.GAME_QUESTION, {
+    const hostQuestionPayload = {
       ...hostQuestion,
       questionNumber: this.currentQuestionIndex + 1,
       totalQuestions: questions.length,
       roundType: roundData.roundType,
       timerSeconds: questionTimerSeconds,
-      ...(spotlightPlayer ? { spotlightPlayerId: spotlightPlayer.id, spotlightPlayerName: spotlightPlayer.name } : {}),
-    });
+      ...(spotlightPlayer ? { spotlightPlayerId: spotlightPlayer.id, spotlightPlayerName: spotlightPlayer.name, spotlightPlayerEmoji: spotlightPlayer.emoji } : {}),
+    };
+    this.lastHostQuestionPayload = hostQuestionPayload;
+    this.lastStealHostPayload = null;
+    this._emitToHost(EVENTS.GAME_QUESTION, hostQuestionPayload);
 
     // Format for each player
     for (const [, player] of this.players) {
@@ -764,7 +773,8 @@ class GameManager {
       }
     }
 
-    // Build reveal payload
+    // Build reveal payload (give Free Text 10s for host to review & override)
+    const revealMs = roundData.roundType === 'freeText' ? 10000 : 5000;
     const revealPayload = {
       roundType: roundData.roundType,
       category: roundData.category,
@@ -772,7 +782,9 @@ class GameManager {
       results,
       correctAnswer: this._getCorrectAnswerDisplay(questionData, roundData.roundType),
       scores: this._getScoreboard(),
+      autoAdvanceMs: revealMs,
     };
+    this.lastAnswerRevealPayload = revealPayload;
 
     this.io.emit(EVENTS.GAME_ANSWER_REVEAL, revealPayload);
 
@@ -782,11 +794,13 @@ class GameManager {
       const player = this.players.get(result.playerId);
       if (player) {
         player.socket.emit(EVENTS.GAME_ANSWER_RESULT, {
+          roundType: roundData.roundType,
           correct: result.correct,
           points: result.points,
           totalScore: result.totalScore,
           correctAnswer: revealPayload.correctAnswer,
           llmExplanation: result.llmExplanation,
+          rankPicked: result.rankPicked,
         });
       }
     }
@@ -800,8 +814,8 @@ class GameManager {
       }
     }
 
-    // Auto-advance to next question after 5 seconds
-    this._scheduleTimer(5000, () => {
+    // Auto-advance to next question
+    this._scheduleTimer(revealMs, () => {
       this.currentQuestionIndex++;
       this.startQuestion();
     });
@@ -851,6 +865,18 @@ class GameManager {
         if (catAcc) catAcc.correct = Math.max(0, catAcc.correct - 1);
       }
 
+      // Extend reveal timer by 6s so host isn't cut off mid-override
+      const overrideExtendMs = 6000;
+      if (!this.isPaused) {
+        this._scheduleTimer(overrideExtendMs, () => {
+          this.currentQuestionIndex++;
+          this.startQuestion();
+        });
+      }
+
+      const correctDisplay = this._getCorrectAnswerDisplay(questionData, roundData.roundType);
+      const overrideExplain = newCorrect ? 'Host marked correct' : 'Host marked incorrect';
+
       // Emit update
       this.io.emit(EVENTS.GAME_ANSWER_REVEAL, {
         override: true,
@@ -860,13 +886,17 @@ class GameManager {
         points: newResult.points,
         totalScore: player.score,
         scores: this._getScoreboard(),
+        autoAdvanceMs: overrideExtendMs,
       });
 
       player.socket.emit(EVENTS.GAME_ANSWER_RESULT, {
         override: true,
+        roundType: roundData.roundType,
         correct: newCorrect,
         points: newResult.points,
         totalScore: player.score,
+        correctAnswer: correctDisplay,
+        llmExplanation: overrideExplain,
       });
     }
   }
@@ -920,8 +950,10 @@ class GameManager {
       }
     }
 
-    const hasPendingWedges = Array.from(this.players.values())
-      .some(p => !p.disconnected && (p.pendingWedges || 0) > 0);
+    const pendingWedgePlayers = Array.from(this.players.values())
+      .filter(p => !p.disconnected && (p.pendingWedges || 0) > 0)
+      .map(p => ({ id: p.id, name: p.name, emoji: p.emoji, pendingWedges: p.pendingWedges }));
+    const hasPendingWedges = pendingWedgePlayers.length > 0;
 
     const payload = {
       roundNumber: this.currentRound + 1,
@@ -930,8 +962,10 @@ class GameManager {
       scores: scoreboard,
       mvp,
       hasPendingWedges,
+      pendingWedgePlayers,
       roundComplete: true,
     };
+    this.lastRoundResultsPayload = payload;
 
     this._emitToHost(EVENTS.GAME_ROUND_RESULTS, payload);
     for (const [, player] of this.players) {
@@ -1045,6 +1079,7 @@ class GameManager {
       spotlightPlayers,
     };
 
+    this.lastEndgamePayload = payload;
     this.io.emit(EVENTS.GAME_ENDGAME, payload);
 
     // Server owns the 5s transition to Game Over (respects Pause/Resume and Space early advance)
@@ -1073,6 +1108,7 @@ class GameManager {
       endgameType: this._getEndgameInfo().type,
     };
 
+    this.lastGameOverPayload = payload;
     this._emitToHost(EVENTS.GAME_OVER, payload);
     for (const [, player] of this.players) {
       if (player.disconnected) continue;
@@ -1110,6 +1146,14 @@ class GameManager {
     this.stealBuzzWinnerId = null;
     this.stealAttempted = false;
     this.isPaused = false;
+    this.lastRoundIntroPayload = null;
+    this.lastHostQuestionPayload = null;
+    this.lastStealHostPayload = null;
+    this.lastAnswerRevealPayload = null;
+    this.lastRoundResultsPayload = null;
+    this.lastEndgamePayload = null;
+    this.lastGameOverPayload = null;
+    this.lastGrabBagTurnPayload = null;
 
     // Remove any players who disconnected during the ended game
     for (const [id, player] of Array.from(this.players.entries())) {
@@ -1153,8 +1197,10 @@ class GameManager {
     console.log(`${player.name} picked wedge: ${cat.emoji} ${cat.name} (${Object.keys(player.wedges).filter(k => player.wedges[k]).length}/6)`);
 
     // Broadcast update to TV
-    const hasPendingWedges = Array.from(this.players.values())
-      .some(p => !p.disconnected && (p.pendingWedges || 0) > 0);
+    const pendingWedgePlayers = Array.from(this.players.values())
+      .filter(p => !p.disconnected && (p.pendingWedges || 0) > 0)
+      .map(p => ({ id: p.id, name: p.name, emoji: p.emoji, pendingWedges: p.pendingWedges }));
+    const hasPendingWedges = pendingWedgePlayers.length > 0;
     this.io.emit(EVENTS.GAME_WEDGE_AWARDED, {
       playerId: player.id,
       playerName: player.name,
@@ -1165,6 +1211,7 @@ class GameManager {
       categoryColor: cat.color,
       totalWedges: Object.keys(player.wedges).filter(k => player.wedges[k]).length,
       hasPendingWedges,
+      pendingWedgePlayers,
       scores: this._getScoreboard(),
     });
 
@@ -1295,6 +1342,18 @@ class GameManager {
       category: questionData.category,
       timerSeconds: 5,
     });
+
+    // Notify Host TV who buzzed in to steal
+    const hostStealPayload = {
+      mode: 'answer',
+      phase: 'stealBuzzed',
+      buzzerId: player.id,
+      buzzerName: player.name,
+      buzzerEmoji: player.emoji,
+      timerSeconds: 5,
+    };
+    this.lastStealHostPayload = hostStealPayload;
+    this._emitToHost(EVENTS.GAME_STEAL_OPPORTUNITY, hostStealPayload);
 
     // Notify all other players that someone buzzed in
     for (const [otherId, otherPlayer] of this.players) {
@@ -1554,6 +1613,19 @@ class GameManager {
     this.stealAttempted = true;
     this.stealBuzzWinnerId = null;
 
+    // Notify Host TV that Steal buzz window is open
+    const spotlightPlayer = this.players.get(this.stealSpotlightPlayerId);
+    const hostStealOpenPayload = {
+      mode: 'buzz',
+      phase: 'stealOpen',
+      question: questionData.question,
+      category: questionData.category,
+      spotlightPlayerName: spotlightPlayer ? spotlightPlayer.name : null,
+      timerSeconds: stealConfig.stealWindowSeconds,
+    };
+    this.lastStealHostPayload = hostStealOpenPayload;
+    this._emitToHost(EVENTS.GAME_STEAL_OPPORTUNITY, hostStealOpenPayload);
+
     // Notify all non-spotlight players that they can buzz in to steal
     for (const [playerId, player] of this.players) {
       if (playerId !== this.stealSpotlightPlayerId) {
@@ -1605,15 +1677,16 @@ class GameManager {
       });
     }
 
-    if (this.hostSocket) {
-      this.hostSocket.emit(EVENTS.GAME_QUESTION, {
-        phase: 'categoryPick',
-        message: 'Players are choosing categories...',
-        roundType: 'switchagories',
-        questionNumber: this.currentQuestionIndex + 1,
-        totalQuestions: this.questions.rounds[this.currentRound].questions.length,
-      });
-    }
+    const catPickHostPayload = {
+      phase: 'categoryPick',
+      message: 'Players are choosing categories...',
+      roundType: 'switchagories',
+      timerSeconds: roundModule.config.categoryPickSeconds,
+      questionNumber: this.currentQuestionIndex + 1,
+      totalQuestions: this.questions.rounds[this.currentRound].questions.length,
+    };
+    this.lastHostQuestionPayload = catPickHostPayload;
+    this._emitToHost(EVENTS.GAME_QUESTION, catPickHostPayload);
 
     this._scheduleTimer(roundModule.config.categoryPickSeconds * 1000, () => {
       // Assign random categories to players who didn't pick
@@ -1633,7 +1706,7 @@ class GameManager {
 
     // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
-    this._emitToHost(EVENTS.GAME_QUESTION, {
+    const hostSwitchPayload = {
       ...hostQuestion,
       phase: 'question',
       questionNumber: this.currentQuestionIndex + 1,
@@ -1646,7 +1719,9 @@ class GameManager {
           return [pid, { playerName: p ? p.name : 'Unknown', categoryId: cid }];
         })
       ),
-    });
+    };
+    this.lastHostQuestionPayload = hostSwitchPayload;
+    this._emitToHost(EVENTS.GAME_QUESTION, hostSwitchPayload);
 
     // Format for each player
     for (const [, player] of this.players) {
@@ -1702,8 +1777,17 @@ class GameManager {
     const activePlayers = turnOrder.filter(isActivePlayer);
 
     if (allCorrectPicked || activePlayers.length === 0) {
+      // Reveal all remaining unpicked correct tiles before advancing
+      this.io.emit(EVENTS.GAME_GRAB_BAG_PICK, {
+        grabBagPick: true,
+        boardComplete: true,
+        correctIndices: questionData.correctIndices,
+        pickedIndices: Array.from(pickedIndices),
+        scores: this._getScoreboard(),
+      });
       // End this grab bag question
       this.grabBagState = null;
+      this.lastGrabBagTurnPayload = null;
       this._scheduleTimer(3000, () => {
         this.currentQuestionIndex++;
         this.startQuestion();
@@ -1732,13 +1816,15 @@ class GameManager {
     const roundModule = roundTypeModules.grabBag;
 
     // Notify everyone whose turn it is via dedicated Grab Bag turn event
-    this.io.emit(EVENTS.GAME_GRAB_BAG_TURN, {
+    const turnPayload = {
       grabBagTurn: true,
       currentPlayerId,
       currentPlayerName: currentPlayer ? currentPlayer.name : 'Unknown',
       pickedIndices: Array.from(pickedIndices),
       timerSeconds: roundModule.config.perPickSeconds,
-    });
+    };
+    this.lastGrabBagTurnPayload = turnPayload;
+    this.io.emit(EVENTS.GAME_GRAB_BAG_TURN, turnPayload);
 
     // Start per-pick timer
     this._scheduleTimer(roundModule.config.perPickSeconds * 1000, () => {
@@ -1767,6 +1853,220 @@ class GameManager {
 
   _getEndgameMessage() {
     return this._getEndgameInfo().description;
+  }
+
+  _getRemainingTimerSeconds(fallback = 0) {
+    if (this.isPaused && this.timerRemaining != null) {
+      return Math.max(1, Math.ceil(this.timerRemaining / 1000));
+    }
+    if (this.timerEndTime) {
+      return Math.max(1, Math.ceil((this.timerEndTime - Date.now()) / 1000));
+    }
+    return fallback;
+  }
+
+  _syncReconnectedPlayer(socket, player) {
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
+    const roundModule = roundData ? roundTypeModules[roundData.roundType] : null;
+
+    if (this.state === GAME_STATES.QUESTION_ACTIVE && roundData && questionData && roundModule) {
+      const remainingSec = this._getRemainingTimerSeconds(roundModule.config.timerSeconds);
+
+      // Switchagories category pick phase
+      if (roundData.roundType === 'switchagories' && !this._switchagoriesCategoryPicked()) {
+        if (this.playerCategoryPicks.has(socket.id)) {
+          socket.emit(EVENTS.GAME_WAITING, { message: 'Category locked — waiting for other players...' });
+        } else {
+          socket.emit(EVENTS.GAME_CATEGORY_PICK, {
+            categories: CATEGORIES.map(c => ({ id: c.id, name: c.name, color: c.color, emoji: c.emoji })),
+            timerSeconds: remainingSec,
+          });
+        }
+        return;
+      }
+
+      // Steal non-spotlight player
+      if (roundData.roundType === 'steal' && socket.id !== this.stealSpotlightPlayerId) {
+        const spotlight = this.players.get(this.stealSpotlightPlayerId);
+        socket.emit(EVENTS.GAME_WAITING, {
+          message: spotlight ? `Waiting for ${spotlight.name} to answer...` : 'Waiting for active player...',
+        });
+        return;
+      }
+
+      // Grab Bag: re-deliver board + active turn state
+      if (roundData.roundType === 'grabBag') {
+        const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+        socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
+          ...playerQuestion,
+          questionNumber: this.currentQuestionIndex + 1,
+          totalQuestions: roundData.questions.length,
+          roundType: roundData.roundType,
+          timerSeconds: remainingSec,
+          inputType: roundModule.config.inputType,
+        });
+        if (this.lastGrabBagTurnPayload) {
+          socket.emit(EVENTS.GAME_GRAB_BAG_TURN, {
+            ...this.lastGrabBagTurnPayload,
+            timerSeconds: this._getRemainingTimerSeconds(roundModule.config.perPickSeconds),
+          });
+        }
+        return;
+      }
+
+      // Standard / FreeText / Blitz / CloseCall / Switchagories question / Steal spotlight
+      if (!this.answers.has(socket.id)) {
+        const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+        if (roundData.roundType === 'closeCall' && playerQuestion._shuffleMap) {
+          this.closeCallShuffleMaps.set(socket.id, playerQuestion._shuffleMap);
+          delete playerQuestion._shuffleMap;
+        }
+        socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
+          ...playerQuestion,
+          questionNumber: this.currentQuestionIndex + 1,
+          totalQuestions: roundData.questions.length,
+          roundType: roundData.roundType,
+          timerSeconds: remainingSec,
+          inputType: roundModule.config.inputType,
+          chosenCategory: this.playerCategoryPicks.get(socket.id),
+        });
+      } else {
+        socket.emit(EVENTS.GAME_WAITING, { message: 'Answer submitted — waiting for others...' });
+      }
+      return;
+    }
+
+    if (this.state === GAME_STATES.STEAL_ACTIVE && questionData) {
+      const stealRemaining = this.stealEndTime
+        ? Math.max(1, Math.ceil((this.stealEndTime - Date.now()) / 1000))
+        : roundTypeModules.steal.config.stealWindowSeconds;
+      if (this.stealBuzzWinnerId === socket.id) {
+        socket.emit(EVENTS.GAME_STEAL_OPPORTUNITY, {
+          mode: 'answer',
+          question: questionData.question,
+          options: questionData.options,
+          category: questionData.category,
+          timerSeconds: stealRemaining,
+        });
+      } else if (!this.stealBuzzWinnerId && socket.id !== this.stealSpotlightPlayerId) {
+        socket.emit(EVENTS.GAME_STEAL_OPPORTUNITY, {
+          mode: 'buzz',
+          question: questionData.question,
+          category: questionData.category,
+          timerSeconds: stealRemaining,
+        });
+      } else {
+        const buzzer = this.stealBuzzWinnerId ? this.players.get(this.stealBuzzWinnerId) : null;
+        socket.emit(EVENTS.GAME_WAITING, {
+          message: buzzer ? `${buzzer.name} buzzed in to steal!` : 'Others can buzz in to steal!',
+        });
+      }
+      return;
+    }
+
+    if (this.state === GAME_STATES.ROUND_RESULTS && this.lastRoundResultsPayload) {
+      const scoreboard = this._getScoreboard();
+      const rank = scoreboard.findIndex(s => s.id === socket.id) + 1;
+      socket.emit(EVENTS.GAME_ROUND_RESULTS_PLAYER, {
+        ...this.lastRoundResultsPayload,
+        rank: rank > 0 ? rank : 1,
+        score: player.score,
+        wedges: player.wedges,
+      });
+      return;
+    }
+
+    if (this.state === GAME_STATES.ENDGAME && this.lastEndgamePayload) {
+      socket.emit(EVENTS.GAME_ENDGAME, this.lastEndgamePayload);
+      return;
+    }
+
+    if (this.state === GAME_STATES.GAME_OVER && this.lastGameOverPayload) {
+      const finalScores = this.lastGameOverPayload.finalScores || [];
+      const rank = finalScores.findIndex(s => s.id === socket.id) + 1;
+      const awards = (this.lastGameOverPayload.awards || []).filter(a => a.playerId === socket.id);
+      socket.emit(EVENTS.GAME_OVER_PLAYER, {
+        ...this.lastGameOverPayload,
+        rank: rank > 0 ? rank : 1,
+        score: player.score,
+        wedges: player.wedges,
+        awards,
+      });
+    }
+  }
+
+  syncHostState(targetSocket = this.hostSocket) {
+    if (!targetSocket || this.state === GAME_STATES.LOBBY) return;
+
+    if (this.state === GAME_STATES.LOADING) {
+      targetSocket.emit(EVENTS.GAME_LOADING, { message: 'Generating questions...', progress: 50 });
+    } else if (this.state === GAME_STATES.ROUND_INTRO && this.lastRoundIntroPayload) {
+      targetSocket.emit(EVENTS.GAME_ROUND_INTRO, this.lastRoundIntroPayload);
+    } else if ((this.state === GAME_STATES.QUESTION_ACTIVE || this.state === GAME_STATES.STEAL_ACTIVE) && this.lastHostQuestionPayload) {
+      targetSocket.emit(EVENTS.GAME_QUESTION, {
+        ...this.lastHostQuestionPayload,
+        timerSeconds: this._getRemainingTimerSeconds(this.lastHostQuestionPayload.timerSeconds || 20),
+      });
+      for (const pid of this.answers.keys()) {
+        const p = this.players.get(pid);
+        if (p) {
+          targetSocket.emit(EVENTS.GAME_PLAYER_ANSWERED, { playerId: pid, playerName: p.name });
+        }
+      }
+      if (this.grabBagState && this.lastGrabBagTurnPayload) {
+        const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+        const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
+        if (questionData) {
+          for (const idx of this.grabBagState.pickedIndices) {
+            targetSocket.emit(EVENTS.GAME_GRAB_BAG_PICK, {
+              grabBagPick: true,
+              optionIndex: idx,
+              correct: questionData.correctIndices.includes(idx),
+              pickedIndices: Array.from(this.grabBagState.pickedIndices),
+              scores: this._getScoreboard(),
+            });
+          }
+        }
+        targetSocket.emit(EVENTS.GAME_GRAB_BAG_TURN, {
+          ...this.lastGrabBagTurnPayload,
+          timerSeconds: this._getRemainingTimerSeconds(roundTypeModules.grabBag.config.perPickSeconds),
+        });
+      }
+      if (this.state === GAME_STATES.STEAL_ACTIVE && this.lastStealHostPayload) {
+        const stealRemaining = this.stealEndTime
+          ? Math.max(1, Math.ceil((this.stealEndTime - Date.now()) / 1000))
+          : 5;
+        targetSocket.emit(EVENTS.GAME_STEAL_OPPORTUNITY, {
+          ...this.lastStealHostPayload,
+          timerSeconds: stealRemaining,
+        });
+      }
+    } else if (this.state === GAME_STATES.ANSWER_REVEAL && this.lastAnswerRevealPayload) {
+      const remainingMs = this.timerEndTime ? Math.max(1000, this.timerEndTime - Date.now()) : 5000;
+      targetSocket.emit(EVENTS.GAME_ANSWER_REVEAL, {
+        ...this.lastAnswerRevealPayload,
+        autoAdvanceMs: remainingMs,
+      });
+    } else if (this.state === GAME_STATES.ROUND_RESULTS && this.lastRoundResultsPayload) {
+      const pendingWedgePlayers = Array.from(this.players.values())
+        .filter(p => !p.disconnected && (p.pendingWedges || 0) > 0)
+        .map(p => ({ id: p.id, name: p.name, emoji: p.emoji, pendingWedges: p.pendingWedges }));
+      targetSocket.emit(EVENTS.GAME_ROUND_RESULTS, {
+        ...this.lastRoundResultsPayload,
+        scores: this._getScoreboard(),
+        hasPendingWedges: pendingWedgePlayers.length > 0,
+        pendingWedgePlayers,
+      });
+    } else if (this.state === GAME_STATES.ENDGAME && this.lastEndgamePayload) {
+      targetSocket.emit(EVENTS.GAME_ENDGAME, this.lastEndgamePayload);
+    } else if (this.state === GAME_STATES.GAME_OVER && this.lastGameOverPayload) {
+      targetSocket.emit(EVENTS.GAME_OVER, this.lastGameOverPayload);
+    }
+
+    if (this.isPaused) {
+      targetSocket.emit(EVENTS.GAME_PAUSED, {});
+    }
   }
 }
 

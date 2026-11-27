@@ -162,9 +162,11 @@ function registerHostSocket(socket, mode, suppliedToken) {
     selectedGame,
   });
 
-  // Restore active Imposter TV screen if host refreshed mid-game
+  // Restore active TV screen if host refreshed mid-game
   if (imposterManager.isActive()) {
     imposterManager.syncHostState(socket);
+  } else if (gameManager.state !== GAME_STATES.LOBBY) {
+    gameManager.syncHostState(socket);
   }
 }
 

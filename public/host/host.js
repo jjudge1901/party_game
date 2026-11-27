@@ -541,11 +541,13 @@
     'Pro tip: Free Text answers are judged by AI — close counts!',
   ];
 
-  function renderLoading(progress) {
+  function renderLoading(progress, message) {
     showScreen('loading');
     const fill = $('#loadingProgress');
     const tip = $('#loadingTip');
-    fill.style.width = (progress || 0) + '%';
+    const txt = $('.loading-text');
+    if (txt && message) txt.textContent = message;
+    fill.style.width = (progress || 15) + '%';
     tip.textContent = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
   }
 
@@ -600,6 +602,18 @@
   // RENDER: QUESTION
   // ════════════════════════════════════════════════════════════
 
+  function setQuestionStatusBanner(text, variant) {
+    const el = $('#questionStatusBanner');
+    if (!el) return;
+    if (!text) {
+      el.className = 'question-status-banner hidden';
+      el.textContent = '';
+      return;
+    }
+    el.className = 'question-status-banner' + (variant ? ' question-status-banner--' + variant : '');
+    el.textContent = text;
+  }
+
   function renderQuestion(data) {
     // Normalize field names: server sends roundType/questionNumber/timerSeconds/category
     // but older code used type/questionNum/timeLimit/categoryId
@@ -612,6 +626,31 @@
     showScreen('question');
     state.currentQuestion = data;
     state.answeredPlayers = new Set();
+
+    // Contextual round banner (Steal spotlight, Switchagories 2x bonus, Grab Bag)
+    if (type === 'steal' && data.spotlightPlayerName) {
+      setQuestionStatusBanner(
+        '🎯 SPOTLIGHT: ' + (data.spotlightPlayerEmoji || '🎮') + ' ' + data.spotlightPlayerName + ' — Everyone else get ready to STEAL!',
+        'bonus'
+      );
+    } else if (type === 'switchagories' && data.phase === 'question' && data.categoryPicks) {
+      const cat = categoryId ? getCategoryById(categoryId) : null;
+      const bonusNames = Object.values(data.categoryPicks)
+        .filter((pick) => pick && cat && pick.categoryId === cat.id)
+        .map((pick) => pick.playerName);
+      setQuestionStatusBanner(
+        bonusNames.length > 0
+          ? '⚡ 2× Bonus Category for: ' + bonusNames.join(', ')
+          : '🔄 Switchagories — Standard points for everyone this question!',
+        bonusNames.length > 0 ? 'bonus' : ''
+      );
+    } else if (type === 'switchagories' && data.phase === 'categoryPick') {
+      setQuestionStatusBanner('🔄 Pick your favorite category on your phone for 2× bonus points!', 'bonus');
+    } else if (type === 'grabBag') {
+      setQuestionStatusBanner('🎒 Grab Bag — Take turns picking correct answers without hitting a trap!');
+    } else {
+      setQuestionStatusBanner('');
+    }
 
     // Category badge
     const catBadge = $('#questionCategory');
@@ -809,6 +848,9 @@
           state.scores[s.id] = s.score;
         });
       }
+      if (data.autoAdvanceMs) {
+        startAutoAdvance(data.autoAdvanceMs, false);
+      }
       return;
     }
 
@@ -830,7 +872,25 @@
     const correctText = typeof data.correctAnswer === 'string'
       ? data.correctAnswer
       : (data.correctAnswer && data.correctAnswer.text) || 'N/A';
-    $('#correctAnswerText').textContent = correctText;
+    $('#correctAnswerText').textContent = data.roundType === 'closeCall'
+      ? '#1 Best: ' + correctText
+      : correctText;
+
+    // Close Call full #1–#5 ranking ladder
+    const ladderEl = $('#closeCallRankLadder');
+    if (ladderEl) {
+      if (data.roundType === 'closeCall' && data.correctAnswer && Array.isArray(data.correctAnswer.rankedAnswers)) {
+        const rankPts = [100, 80, 60, 40, 20];
+        ladderEl.innerHTML = data.correctAnswer.rankedAnswers.map((ans, idx) =>
+          '<span class="close-call-ladder-item' + (idx === 0 ? ' rank-1' : '') + '">' +
+          '#' + (idx + 1) + ' ' + escapeHTML(ans) + ' (' + (rankPts[idx] || 20) + ' pts)</span>'
+        ).join('');
+        ladderEl.classList.remove('hidden');
+      } else {
+        ladderEl.classList.add('hidden');
+        ladderEl.innerHTML = '';
+      }
+    }
 
     // Highlight correct MC option in previous screen (for visual memory)
     // Not needed since we switched screens
@@ -941,19 +1001,33 @@
       overrideSection.innerHTML = '';
     }
 
-    // Visual progress bar (5 seconds — server owns the auto-advance timer)
-    startAutoAdvance(5000, false);
+    // Visual progress bar (server owns the auto-advance timer; 10s for Free Text, 5s otherwise)
+    startAutoAdvance((data && data.autoAdvanceMs) || 5000, false);
   }
 
   // ════════════════════════════════════════════════════════════
   // RENDER: ROUND RESULTS
   // ════════════════════════════════════════════════════════════
 
+  function updateWedgePickBanner(pendingPlayers) {
+    const banner = $('#wedgePickBanner');
+    if (!banner) return;
+    if (Array.isArray(pendingPlayers) && pendingPlayers.length > 0) {
+      const names = pendingPlayers.map((p) => (p.emoji || '🎮') + ' ' + p.name).join(', ');
+      banner.textContent = '🥧 Waiting for ' + names + ' to pick a wedge on their phone…';
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+      banner.textContent = '';
+    }
+  }
+
   function renderRoundResults(data) {
     // data: { roundNum, scores: [{ playerId, name, avatar, score, roundPoints, wedges: {} }], mvp: { name, avatar, points }, wedgeUpdates: [{ playerId, categoryId }] }
     showScreen('roundResults');
 
     $('#roundResultsTitle').textContent = 'ROUND ' + (data.roundNumber || data.roundNum || state.currentRound) + ' RESULTS';
+    updateWedgePickBanner(data.pendingWedgePlayers || []);
 
     // MVP
     const mvpEl = $('#roundMvp');
@@ -977,8 +1051,10 @@
     const scores = (data.scores || []).slice().sort((a, b) => b.score - a.score);
 
     scores.forEach((s, i) => {
+      const pid = s.id || s.playerId;
       const card = document.createElement('div');
       card.className = 'score-card' + (i === 0 ? ' first-place' : '');
+      card.setAttribute('data-player-id', pid || '');
       card.style.animationDelay = (i * 0.12) + 's';
 
       const wedgePie = createWedgePie(s.wedges || {}, 64);
@@ -996,7 +1072,6 @@
       scoreboard.appendChild(card);
 
       // Update local state
-      const pid = s.id || s.playerId;
       state.scores[pid] = s.score;
       state.wedges[pid] = s.wedges || {};
     });
@@ -1270,7 +1345,7 @@
     // ── Game Flow Events ──
 
     socket.on(EVENTS.GAME_LOADING, (data) => {
-      renderLoading(data.progress || 10);
+      renderLoading((data && data.progress) || 15, data && data.message);
     });
 
     socket.on(EVENTS.GAME_ROUND_INTRO, (data) => {
@@ -1279,6 +1354,22 @@
 
     socket.on(EVENTS.GAME_QUESTION, (data) => {
       renderQuestion(data);
+    });
+
+    socket.on(EVENTS.GAME_STEAL_OPPORTUNITY, (data) => {
+      if (!data) return;
+      if (data.phase === 'stealBuzzed') {
+        setQuestionStatusBanner(
+          '🔔 ' + (data.buzzerEmoji || '⚡') + ' ' + (data.buzzerName || 'Player') + ' BUZZED IN TO STEAL!',
+          'steal'
+        );
+      } else {
+        setQuestionStatusBanner('🚨 STEAL OPEN — BUZZ IN ON YOUR PHONES NOW!', 'steal');
+      }
+      AudioManager.playDramaticReveal();
+      if (data.timerSeconds && data.timerSeconds > 0) {
+        startTimer(data.timerSeconds, () => {});
+      }
     });
 
     socket.on(EVENTS.GAME_PLAYER_ANSWERED, (data) => {
@@ -1297,6 +1388,9 @@
       document.querySelectorAll('.player-indicator').forEach((el) => {
         el.classList.toggle('answered', el.getAttribute('data-player-id') === data.currentPlayerId);
       });
+      if (data.currentPlayerName) {
+        setQuestionStatusBanner('🎒 Grab Bag — 👉 ' + data.currentPlayerName + "'s Turn!", 'bonus');
+      }
       if (data.timerSeconds && data.timerSeconds > 0) {
         startTimer(data.timerSeconds, () => {});
       }
@@ -1305,6 +1399,16 @@
     socket.on(EVENTS.GAME_GRAB_BAG_PICK, (data) => {
       if (!data) return;
       stopTimer();
+      if (data.boardComplete && Array.isArray(data.correctIndices)) {
+        data.correctIndices.forEach((idx) => {
+          const tile = document.querySelector('.grab-bag-tile[data-index="' + idx + '"]');
+          if (tile && !tile.classList.contains('selected-correct')) {
+            tile.classList.add('revealed-missed');
+          }
+        });
+        setQuestionStatusBanner('🏁 Board complete! Gold tiles show missed correct answers.');
+        return;
+      }
       const tile = document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]');
       if (tile) {
         tile.classList.add(data.correct ? 'selected-correct' : 'selected-incorrect');
@@ -1333,12 +1437,25 @@
       }
       // Play wedge earned sound
       AudioManager.playWedgeEarned();
-      // Update scoreboard if currently showing round results
+      // Update scoreboard state & live-update the player's pie on screen
       if (data.scores) {
         data.scores.forEach((s) => {
           state.scores[s.id] = s.score;
           state.wedges[s.id] = s.wedges || {};
         });
+      }
+      if (currentScreen === 'roundResults' && data.playerId) {
+        const card = document.querySelector('#roundScoreboard .score-card[data-player-id="' + data.playerId + '"]');
+        if (card) {
+          const pieSlot = card.querySelector('.score-card-pie');
+          if (pieSlot) {
+            pieSlot.innerHTML = '';
+            const freshPie = createWedgePie(state.wedges[data.playerId] || {}, 64);
+            pieSlot.appendChild(freshPie);
+            if (data.categoryId) animateWedgeEarn(freshPie, data.categoryId);
+          }
+        }
+        updateWedgePickBanner(data.pendingWedgePlayers || []);
       }
       // Once all pending wedges are picked on roundResults, start auto-advance
       if (currentScreen === 'roundResults' && !data.hasPendingWedges) {

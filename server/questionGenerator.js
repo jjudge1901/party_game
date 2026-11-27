@@ -31,8 +31,9 @@ const ROUND_QUESTION_COUNTS = {
  * @param {string} difficulty
  * @param {boolean} testMode - if true, use hardcoded questions (no API calls)
  */
-async function generateAllQuestions(rounds, difficulty, testMode = false) {
+async function generateAllQuestions(rounds, difficulty, testMode = false, onProgress = null) {
   if (testMode) {
+    if (typeof onProgress === 'function') onProgress(1, 1);
     return generateTestQuestions(rounds);
   }
 
@@ -54,6 +55,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
 
   // Execute in batches of 3 to avoid rate limiting
   const BATCH_SIZE = 3;
+  const totalBatches = Math.max(1, Math.ceil(generationTasks.length / BATCH_SIZE));
   const results = [];
 
   for (let i = 0; i < generationTasks.length; i += BATCH_SIZE) {
@@ -66,6 +68,11 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
         category: batch[j].category,
         questions: validateQuestions(batchResults[j], batch[j].roundType),
       });
+    }
+
+    if (typeof onProgress === 'function') {
+      const completedBatches = Math.min(totalBatches, Math.floor(i / BATCH_SIZE) + 1);
+      onProgress(completedBatches, totalBatches);
     }
   }
 

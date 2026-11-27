@@ -23,6 +23,7 @@
     connected: false,
     joinPending: false,
     selectedGame: 'wedgeWars',
+    grabBagEliminated: false,
     // Imposter private state
     impRole: null,
     impRoleVisible: false,
@@ -170,19 +171,24 @@
     dom.categoryBadge   = document.getElementById('categoryBadge');
     dom.roundTypeBadge  = document.getElementById('roundTypeBadge');
     dom.questionCounter = document.getElementById('questionCounter');
+    dom.questionPhoneBanner = document.getElementById('questionPhoneBanner');
     dom.questionText    = document.getElementById('questionText');
     dom.answerArea      = document.getElementById('answerArea');
 
     // Waiting Results
-    dom.waitingResultsScreen = document.getElementById('waitingResults');
+    dom.waitingResultsScreen  = document.getElementById('waitingResults');
+    dom.waitingResultsIcon    = document.getElementById('waitingResultsIcon');
+    dom.waitingResultsHeading = document.getElementById('waitingResultsHeading');
+    dom.waitingResultsSub     = document.getElementById('waitingResultsSub');
 
     // Result
-    dom.resultScreen    = document.getElementById('result');
-    dom.resultIcon      = document.getElementById('resultIcon');
-    dom.resultHeading   = document.getElementById('resultHeading');
-    dom.resultAnswer    = document.getElementById('resultAnswer');
-    dom.resultPoints    = document.getElementById('resultPoints');
-    dom.resultTotal     = document.getElementById('resultTotal');
+    dom.resultScreen      = document.getElementById('result');
+    dom.resultIcon        = document.getElementById('resultIcon');
+    dom.resultHeading     = document.getElementById('resultHeading');
+    dom.resultAnswer      = document.getElementById('resultAnswer');
+    dom.resultExplanation = document.getElementById('resultExplanation');
+    dom.resultPoints      = document.getElementById('resultPoints');
+    dom.resultTotal       = document.getElementById('resultTotal');
 
     // Round Results
     dom.roundResultsScreen = document.getElementById('roundResults');
@@ -191,6 +197,10 @@
     dom.wedgeEarned     = document.getElementById('wedgeEarned');
     dom.wedgeEarnedEmoji = document.getElementById('wedgeEarnedEmoji');
     dom.wedgeEarnedText = document.getElementById('wedgeEarnedText');
+
+    // Endgame
+    dom.phoneEndgameTypeName = document.getElementById('phoneEndgameTypeName');
+    dom.phoneEndgameTypeDesc = document.getElementById('phoneEndgameTypeDesc');
 
     // Game Over
     dom.gameOverScreen  = document.getElementById('gameOver');
@@ -218,6 +228,12 @@
       target.classList.add('screen--active');
     }
     state.currentScreen = id;
+
+    // Auto-dismiss Wedge Pick overlay if host advances into next round/endgame/lobby
+    if (id === 'question' || id === 'waiting' || id === 'endgame' || id === 'gameOver' || id === 'join') {
+      var wedgeOverlay = document.getElementById('wedgePickOverlay');
+      if (wedgeOverlay) wedgeOverlay.classList.remove('active');
+    }
 
     // Show shared collapsible peek dock on Clues/Discussion, Intermission, and Voting
     var allowPeek = Boolean(state.impRole) && (
@@ -607,9 +623,15 @@
       handleStealOpportunity(data);
     });
 
-    socket.on(EVENTS.GAME_WAITING, function () {
+    socket.on(EVENTS.GAME_WAITING, function (data) {
       clearTimer();
+      var msg = (data && data.message) ? data.message : 'Waiting for other players…';
+      setWaitingResultsContent('👀', msg, 'Watch the TV — get ready!');
       showScreen('waitingResults');
+    });
+
+    socket.on(EVENTS.GAME_ENDGAME, function (data) {
+      handleEndgame(data);
     });
 
     socket.on(EVENTS.GAME_WEDGE_PICK, function (data) {
@@ -667,11 +689,42 @@
     });
   }
 
+  function setWaitingResultsContent(icon, heading, sub) {
+    if (dom.waitingResultsIcon) dom.waitingResultsIcon.textContent = icon || '✅';
+    if (dom.waitingResultsHeading) dom.waitingResultsHeading.textContent = heading || 'Answer submitted!';
+    if (dom.waitingResultsSub) {
+      dom.waitingResultsSub.innerHTML = escapeHtml(sub || 'Waiting for other players') + '<span class="dots"></span>';
+    }
+  }
+
+  function setQuestionPhoneBanner(text, variant) {
+    if (!dom.questionPhoneBanner) return;
+    if (!text) {
+      dom.questionPhoneBanner.className = 'question-phone-banner hidden';
+      dom.questionPhoneBanner.textContent = '';
+      return;
+    }
+    dom.questionPhoneBanner.className = 'question-phone-banner' + (variant ? ' question-phone-banner--' + variant : '');
+    dom.questionPhoneBanner.textContent = text;
+  }
+
+  function handleEndgame(data) {
+    clearTimer();
+    if (dom.phoneEndgameTypeName) {
+      dom.phoneEndgameTypeName.textContent = (data && data.typeName) || 'Final Verdict';
+    }
+    if (dom.phoneEndgameTypeDesc) {
+      dom.phoneEndgameTypeDesc.textContent = (data && (data.description || data.message)) || 'Final rankings are being tallied on the TV!';
+    }
+    showScreen('endgame');
+  }
+
   // ════════════════════════════════════════════════════════════
   // QUESTION HANDLING
   // ════════════════════════════════════════════════════════════
   function handleQuestion(data) {
     state.hasAnswered = false;
+    state.grabBagEliminated = false;
     clearTimer();
 
     // Category badge
@@ -689,6 +742,22 @@
       if (ROUND_TYPES[i].id === roundType) { roundObj = ROUND_TYPES[i]; break; }
     }
     dom.roundTypeBadge.textContent = roundObj ? roundObj.name : roundType;
+
+    // Contextual round banner
+    if (roundType === 'steal') {
+      setQuestionPhoneBanner("🎯 IT'S YOUR SPOTLIGHT! Miss and others can STEAL!", 'yours');
+    } else if (roundType === 'switchagories' && data.chosenCategory) {
+      var pickedId = resolveCategoryId(data.chosenCategory);
+      if (pickedId === catId) {
+        setQuestionPhoneBanner('⚡ YOUR 2× BONUS CATEGORY!', 'bonus');
+      } else {
+        setQuestionPhoneBanner('Standard points (your pick: ' + (catEmojiMap[pickedId] || '') + ' ' + (catNameMap[pickedId] || pickedId) + ')');
+      }
+    } else if (roundType === 'grabBag') {
+      setQuestionPhoneBanner('🎒 Grab Bag — Wait for your turn…');
+    } else {
+      setQuestionPhoneBanner('');
+    }
 
     // Question counter
     var qNum = data.questionNumber != null ? data.questionNumber : (data.questionIndex != null ? data.questionIndex + 1 : null);
@@ -784,6 +853,7 @@
       timestamp: Date.now(),
     });
 
+    setWaitingResultsContent('✅', 'Answer submitted!', 'Waiting for other players');
     showScreen('waitingResults');
   }
 
@@ -834,6 +904,7 @@
         timestamp: Date.now(),
       });
 
+      setWaitingResultsContent('✅', 'Answer submitted!', 'Waiting for other players');
       showScreen('waitingResults');
     });
 
@@ -928,6 +999,11 @@
       categoryId: catId,
       timestamp: Date.now(),
     });
+
+    var statusEl = document.createElement('p');
+    statusEl.className = 'cat-pick-status';
+    statusEl.textContent = '✓ Category locked — waiting for everyone else…';
+    dom.answerArea.appendChild(statusEl);
   }
 
   // ─── Grab Bag ───
@@ -968,7 +1044,7 @@
 
   function handleGrabBagTurn(data) {
     if (!data) return;
-    var isMyTurn = data.currentPlayerId === state.playerId;
+    var isMyTurn = data.currentPlayerId === state.playerId && !state.grabBagEliminated;
     var pickedSet = {};
     if (Array.isArray(data.pickedIndices)) {
       for (var k = 0; k < data.pickedIndices.length; k++) {
@@ -991,6 +1067,15 @@
       }
     }
 
+    if (state.grabBagEliminated) {
+      setQuestionPhoneBanner("💀 You're eliminated — watching " + (data.currentPlayerName || 'next player') + '…', 'eliminated');
+    } else if (isMyTurn) {
+      setQuestionPhoneBanner("👉 IT'S YOUR TURN! Pick a correct tile!", 'yours');
+      if (navigator.vibrate) navigator.vibrate([70, 35, 70]);
+    } else {
+      setQuestionPhoneBanner('⏳ ' + (data.currentPlayerName || 'Someone') + "'s turn…");
+    }
+
     clearTimer();
     if (data.timerSeconds && data.timerSeconds > 0) {
       startTimer(data.timerSeconds, false);
@@ -1000,16 +1085,37 @@
   function handleGrabBagPick(data) {
     if (!data) return;
     clearTimer();
+
+    if (data.boardComplete && Array.isArray(data.correctIndices)) {
+      for (var c = 0; c < data.correctIndices.length; c++) {
+        var revealBtn = dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.correctIndices[c] + '"]');
+        if (revealBtn && !revealBtn.classList.contains('grab-bag-btn--correct')) {
+          revealBtn.classList.remove('grab-bag-btn--disabled');
+          revealBtn.classList.add('grab-bag-btn--revealed');
+        }
+      }
+      setQuestionPhoneBanner('🏁 Board complete! Gold tiles show missed answers.');
+      return;
+    }
+
     var btn = dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]');
     if (btn) {
       btn.classList.remove('grab-bag-btn--disabled');
       btn.classList.add('grab-bag-btn--picked');
       btn.classList.add(data.correct ? 'grab-bag-btn--correct' : 'grab-bag-btn--wrong');
     }
-    if (data.playerId === state.playerId && data.eliminated) {
-      var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.add('grab-bag-btn--disabled');
+    if (data.playerId === state.playerId) {
+      if (data.correct && data.points > 0) {
+        showScorePopup('+' + data.points);
+        triggerVibration(true);
+      } else if (data.eliminated) {
+        state.grabBagEliminated = true;
+        triggerVibration(false);
+        setQuestionPhoneBanner("❌ Wrong pick — you're eliminated this board!", 'eliminated');
+        var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.add('grab-bag-btn--disabled');
+        }
       }
     }
   }
@@ -1017,7 +1123,7 @@
   // ─── Close Call ───
   function renderCloseCall(data, catColor) {
     var answers = data.answers || data.options || [];
-    var letters = ['1', '2', '3', '4', '5'];
+    var letters = ['A', 'B', 'C', 'D', 'E'];
 
     for (var i = 0; i < answers.length; i++) {
       var btn = document.createElement('button');
@@ -1062,8 +1168,10 @@
     dom.answerArea.className = 'question__answers stagger-children';
 
     if (data.mode === 'answer' && Array.isArray(data.options)) {
+      setQuestionPhoneBanner('⚡ YOU BUZZED IN! Pick the right answer to STEAL!', 'yours');
       renderStealMCAnswers(data);
     } else {
+      setQuestionPhoneBanner('🚨 STEAL OPEN! First to buzz gets to answer!', 'bonus');
       renderBuzzButton(data);
     }
 
@@ -1104,6 +1212,7 @@
           state.hasAnswered = true;
           clearTimer();
           socket.emit(EVENTS.PLAYER_STEAL_ANSWER, { answer: index });
+          setWaitingResultsContent('⚡', 'Steal answer locked!', 'Checking the verdict');
           showScreen('waitingResults');
         };
       })(i));
@@ -1121,13 +1230,15 @@
     dom.categoryBadge.textContent = '🔄 Pick a Category';
     dom.roundTypeBadge.textContent = 'Switchagories';
     dom.questionCounter.classList.add('hidden');
+    setQuestionPhoneBanner('Pick your favorite category for 2× bonus points!', 'bonus');
     dom.questionText.textContent = data.question || 'Choose a category for your question!';
     dom.answerArea.innerHTML = '';
 
     renderCategoryPick(data);
 
+    // Never auto-submit PLAYER_ANSWER on category pick timeout (server assigns random category)
     if (data.timerSeconds && data.timerSeconds > 0) {
-      startTimer(data.timerSeconds);
+      startTimer(data.timerSeconds, false);
     }
 
     showScreen('question');
@@ -1174,6 +1285,7 @@
           timestamp: Date.now(),
           timedOut: true,
         });
+        setWaitingResultsContent('⏰', "Time's up!", 'Waiting for results');
         showScreen('waitingResults');
       }
       clearTimer();
@@ -1203,16 +1315,30 @@
     var points = data.points || data.pointsEarned || 0;
     state.score = data.totalScore != null ? data.totalScore : (state.score + points);
 
-    // Icon
-    if (correct) {
+    // Icon & heading (rank-aware for Close Call, override-aware for Free Text)
+    var isCloseCall = data.roundType === 'closeCall' && data.rankPicked != null;
+    if (isCloseCall) {
+      var rankLabels = [
+        { icon: '🥇', text: '#1 Best Answer!' },
+        { icon: '🥈', text: '#2 Great Pick!' },
+        { icon: '🥉', text: '#3 Good Pick' },
+        { icon: '4️⃣', text: '#4 Decent Pick' },
+        { icon: '5️⃣', text: '#5 Lowest Rank' },
+      ];
+      var rankInfo = rankLabels[data.rankPicked] || { icon: '✅', text: 'Rank #' + (data.rankPicked + 1) };
+      dom.resultIcon.textContent = rankInfo.icon;
+      dom.resultIcon.className = 'result__icon result__icon--correct';
+      dom.resultHeading.textContent = rankInfo.text;
+      dom.resultHeading.className = 'result__heading result__heading--correct';
+    } else if (correct) {
       dom.resultIcon.textContent = '✅';
       dom.resultIcon.className = 'result__icon result__icon--correct';
-      dom.resultHeading.textContent = 'Correct!';
+      dom.resultHeading.textContent = data.override ? 'Override: Correct!' : 'Correct!';
       dom.resultHeading.className = 'result__heading result__heading--correct';
     } else {
       dom.resultIcon.textContent = '❌';
       dom.resultIcon.className = 'result__icon result__icon--incorrect';
-      dom.resultHeading.textContent = 'Incorrect';
+      dom.resultHeading.textContent = data.override ? 'Override: Incorrect' : 'Incorrect';
       dom.resultHeading.className = 'result__heading result__heading--incorrect';
     }
 
@@ -1221,12 +1347,24 @@
       var answerText = typeof data.correctAnswer === 'string'
         ? data.correctAnswer
         : (data.correctAnswer.text || 'N/A');
-      dom.resultAnswer.textContent = correct
-        ? 'Answer: ' + answerText
-        : 'The answer was: ' + answerText;
+      dom.resultAnswer.textContent = isCloseCall
+        ? '#1 Answer: ' + answerText
+        : (correct ? 'Answer: ' + answerText : 'The answer was: ' + answerText);
       dom.resultAnswer.classList.remove('hidden');
     } else {
       dom.resultAnswer.classList.add('hidden');
+    }
+
+    // AI / Host judgment explanation (Free Text)
+    if (dom.resultExplanation) {
+      if (data.llmExplanation) {
+        dom.resultExplanation.textContent = data.override
+          ? '⚖️ ' + data.llmExplanation
+          : '🤖 ' + data.llmExplanation;
+        dom.resultExplanation.classList.remove('hidden');
+      } else {
+        dom.resultExplanation.classList.add('hidden');
+      }
     }
 
     // Points
