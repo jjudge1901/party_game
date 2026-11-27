@@ -283,6 +283,10 @@ class GameManager {
   // ───────────────────────────────────────────────────────────
 
   async startGame(settings = {}) {
+    if (this.state !== GAME_STATES.LOBBY && this.state !== GAME_STATES.GAME_OVER) {
+      return;
+    }
+
     const testMode = settings.testMode || false;
     const minPlayers = testMode ? 1 : 2;
 
