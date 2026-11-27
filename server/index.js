@@ -13,6 +13,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
@@ -99,41 +100,73 @@ app.get('/api/server-info', (req, res) => {
 
 // ─── Socket.io Setup ───────────────────────────────────────
 
+const HOST_TOKEN = process.env.HOST_TOKEN || crypto.randomBytes(16).toString('hex');
+const allowedOrigins = new Set([
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+  `http://${localIP}:${PORT}`,
+]);
+
+function isLoopbackAddress(addr) {
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+function isAuthorizedHostSocket(socket, suppliedToken) {
+  const token = suppliedToken || (socket.handshake && socket.handshake.query && socket.handshake.query.hostToken);
+  if (token && token === HOST_TOKEN) return true;
+  const addr = socket.handshake && socket.handshake.address;
+  return isLoopbackAddress(addr);
+}
+
 const io = new Server(server, {
-  cors: { origin: '*' },
+  cors: {
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        return cb(null, true);
+      }
+      return cb(new Error('Origin not allowed'));
+    },
+  },
 });
 
 const gameManager = new GameManager(io);
 
+function registerHostSocket(socket, mode, suppliedToken) {
+  if (!isAuthorizedHostSocket(socket, suppliedToken)) {
+    console.warn(`Rejected unauthorized host registration (${mode}): ${socket.id}`);
+    socket.emit(EVENTS.GAME_ERROR, { message: 'Host access requires localhost or valid host token' });
+    return;
+  }
+  if (gameManager.hostSocket && gameManager.hostSocket !== socket && suppliedToken !== HOST_TOKEN && !isLoopbackAddress(socket.handshake && socket.handshake.address)) {
+    socket.emit(EVENTS.GAME_ERROR, { message: 'Host already connected' });
+    return;
+  }
+  gameManager.hostSocket = socket;
+  console.log(`Host registered (${mode}): ${socket.id}`);
+
+  // Send current lobby state to newly connected host
+  socket.emit(EVENTS.LOBBY_UPDATE, {
+    players: Array.from(gameManager.players.values())
+      .filter(p => !p.disconnected)
+      .map(p => ({
+        id: p.id, name: p.name, emoji: p.emoji,
+        score: p.score, wedges: p.wedges, wedgeColors: p.wedgeColors,
+      })),
+  });
+}
+
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);
 
-  // ── Auto-identify host from query param ──
+  // ── Auto-identify host from query param (authorized localhost or token only) ──
   if (socket.handshake.query && socket.handshake.query.role === 'host') {
-    gameManager.hostSocket = socket;
-    console.log(`Host registered (auto): ${socket.id}`);
-
-    // Send current lobby state to newly connected host
-    socket.emit(EVENTS.LOBBY_UPDATE, {
-      players: Array.from(gameManager.players.values()).map(p => ({
-        id: p.id, name: p.name, emoji: p.emoji,
-        score: p.score, wedges: p.wedges, wedgeColors: p.wedgeColors,
-      })),
-    });
+    registerHostSocket(socket, 'auto');
   }
 
   // ── Also support manual registration as fallback ──
-  socket.on('register:host', () => {
-    gameManager.hostSocket = socket;
-    console.log(`Host registered (manual): ${socket.id}`);
-
-    // Send current lobby state to newly connected host
-    socket.emit(EVENTS.LOBBY_UPDATE, {
-      players: Array.from(gameManager.players.values()).map(p => ({
-        id: p.id, name: p.name, emoji: p.emoji,
-        score: p.score, wedges: p.wedges, wedgeColors: p.wedgeColors,
-      })),
-    });
+  socket.on('register:host', (payload) => {
+    const token = (payload && typeof payload === 'object') ? payload.hostToken : undefined;
+    registerHostSocket(socket, 'manual', token);
   });
 
   // ── Player Events ──

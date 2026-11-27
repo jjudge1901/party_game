@@ -77,7 +77,7 @@ test('G2: server/index.js socket handlers do not throw on null, undefined, or pr
   const onConnection = loadServerConnectionHandler();
 
   const hostSocket = createMockSocket('host-1');
-  hostSocket.handshake = { query: { role: 'host' } };
+  hostSocket.handshake = { address: '127.0.0.1', query: { role: 'host' } };
   onConnection(hostSocket);
 
   const playerSocket = createMockSocket('player-1');

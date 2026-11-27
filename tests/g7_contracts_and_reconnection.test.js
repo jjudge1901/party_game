@@ -66,7 +66,7 @@ function loadServerHarness() {
 test('G7: server/index.js handles EVENTS.RETURN_TO_LOBBY from host and returnToLobby broadcasts RETURN_TO_LOBBY', (t) => {
   const onConnection = loadServerHarness();
   const hostSocket = createMockSocket('host-1');
-  hostSocket.handshake = { query: { role: 'host' } };
+  hostSocket.handshake = { address: '127.0.0.1', query: { role: 'host' } };
   onConnection(hostSocket);
 
   assert.ok(
