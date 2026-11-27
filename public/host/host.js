@@ -734,7 +734,29 @@
   // ════════════════════════════════════════════════════════════
 
   function renderAnswerReveal(data) {
-    // data: { correctAnswer, correctIndex, results: [{ playerId, playerName, avatar, answer, correct, points, speedBonus, explanation }], categoryId, roundType }
+    // Handle in-place host override updates without wiping the reveal screen
+    if (data && data.override) {
+      const card = document.querySelector('.reveal-player-card[data-player-id="' + data.playerId + '"]');
+      if (card) {
+        card.classList.toggle('is-correct', !!data.correct);
+        card.classList.toggle('is-incorrect', !data.correct);
+        const verdictEl = card.querySelector('.reveal-verdict');
+        if (verdictEl) verdictEl.textContent = data.correct ? '✅' : '❌';
+        const ptsEl = card.querySelector('.reveal-points');
+        if (ptsEl) {
+          ptsEl.textContent = '+' + (data.points || 0);
+          ptsEl.classList.toggle('zero', !(data.points > 0));
+        }
+      }
+      if (data.scores) {
+        data.scores.forEach((s) => {
+          state.scores[s.id] = s.score;
+        });
+      }
+      return;
+    }
+
+    // data: { correctAnswer, correctIndex, results: [{ playerId, playerName, avatar, answer, correct, points, speedBonus, llmExplanation }], categoryId, roundType }
     showScreen('answerReveal');
     stopTimer();
     AudioManager.playDramaticReveal();
@@ -777,6 +799,7 @@
     results.forEach((r, i) => {
       const card = document.createElement('div');
       card.className = 'reveal-player-card ' + (r.correct ? 'is-correct' : 'is-incorrect');
+      card.setAttribute('data-player-id', r.playerId || '');
       card.style.animationDelay = (i * 0.1) + 's';
 
       let speedHTML = '';
@@ -824,7 +847,7 @@
         row.innerHTML =
           '<span class="override-player-name">' + escapeHTML(r.playerName || '') + '</span>' +
           '<span class="override-answer-text">' + escapeHTML(r.answer || '') + '</span>' +
-          '<span class="override-explanation">' + escapeHTML(r.explanation || '') + '</span>' +
+          '<span class="override-explanation">' + escapeHTML(r.llmExplanation || r.explanation || '') + '</span>' +
           '<button class="' + correctBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="correct" title="Mark correct">✓</button>' +
           '<button class="' + incorrectBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="incorrect" title="Mark incorrect">✗</button>';
 

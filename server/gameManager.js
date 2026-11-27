@@ -49,6 +49,8 @@ class GameManager {
     this.closeCallShuffleMaps = new Map(); // playerId → shuffleMap (for close call)
     this.grabBagState = null;          // { pickedIndices, eliminatedPlayers, turnOrder, currentTurn }
     this.roundPointsThisRound = new Map(); // playerId → points earned this round
+    this.questionEpoch = 0;            // monotonic counter to cancel stale async reveals
+    this.lastRevealVerdicts = new Map(); // playerId → boolean verdict for idempotent overrides
   }
 
   // ───────────────────────────────────────────────────────────
@@ -215,7 +217,9 @@ class GameManager {
     }
 
     this.state = GAME_STATES.QUESTION_ACTIVE;
+    this.questionEpoch++;
     this.answers = new Map();
+    this.lastRevealVerdicts = new Map();
     this.correctAnswerOrder = [];
     this.closeCallShuffleMaps = new Map();
     this.playerCategoryPicks = new Map();
@@ -362,37 +366,58 @@ class GameManager {
     }
 
     this._clearStealWindow();
+    const revealEpoch = this.questionEpoch;
     this.state = GAME_STATES.ANSWER_REVEAL;
+    this.lastRevealVerdicts = new Map();
     const categoryDef = CATEGORIES.find(c => c.id === roundData.category);
     const categoryName = categoryDef ? categoryDef.name : roundData.category;
 
     const results = [];
 
     if (roundData.roundType === 'freeText') {
-      // Use LLM to judge each answer
+      // Use LLM to judge each non-empty answer
       const judgments = [];
       for (const [playerId, answerData] of this.answers) {
         const player = this.players.get(playerId);
         if (!player) continue;
 
+        const rawAnswer = typeof answerData.answer === 'string' ? answerData.answer.trim() : '';
+        if (rawAnswer.length === 0) {
+          judgments.push({
+            playerId,
+            player,
+            answerData,
+            judgment: { correct: false, confidence: 1, explanation: 'No answer submitted' },
+          });
+          continue;
+        }
+
         try {
           const judgment = await geminiClient.judgeAnswer(
             questionData.question,
             questionData.answer,
-            answerData.answer
+            rawAnswer
           );
+          if (this.questionEpoch !== revealEpoch) return;
           judgments.push({ playerId, player, answerData, judgment });
         } catch (err) {
+          if (this.questionEpoch !== revealEpoch) return;
           console.error(`Failed to judge answer for ${player.name}:`, err.message);
-          // Fall back to simple string comparison
-          const isCorrect = answerData.answer.toLowerCase().trim() === questionData.answer.toLowerCase().trim()
-            || questionData.acceptableAnswers.some(a => a.toLowerCase().trim() === answerData.answer.toLowerCase().trim());
+          // Fall back to safe string comparison
+          const normalized = rawAnswer.toLowerCase();
+          const canonical = typeof questionData.answer === 'string' ? questionData.answer.toLowerCase().trim() : '';
+          const acceptable = Array.isArray(questionData.acceptableAnswers) ? questionData.acceptableAnswers : [];
+          const isCorrect = normalized === canonical
+            || acceptable.some(a => typeof a === 'string' && a.toLowerCase().trim() === normalized);
           judgments.push({
             playerId, player, answerData,
             judgment: { correct: isCorrect, confidence: 0.5, explanation: 'Fallback: exact match check' },
           });
         }
       }
+
+      // Abort if host advanced or returned to lobby while awaiting LLM judgments
+      if (this.questionEpoch !== revealEpoch) return;
 
       for (const { playerId, player, answerData, judgment } of judgments) {
         const { correct, points } = roundModule.scoreAnswer(
@@ -401,6 +426,7 @@ class GameManager {
         player.score += points;
         this.roundPointsThisRound.set(playerId,
           (this.roundPointsThisRound.get(playerId) || 0) + points);
+        this.lastRevealVerdicts.set(playerId, Boolean(judgment.correct));
         scoring.updateStats(player.stats, {
           correct: judgment.correct,
           points,
@@ -481,27 +507,30 @@ class GameManager {
           rankPicked: scoreResult.rankPicked,
         });
       }
+    }
 
-      // Handle players who didn't answer (timed out)
-      for (const [playerId, player] of this.players) {
-        if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) continue;
-        if (!this.answers.has(playerId)) {
-          scoring.updateStats(player.stats, {
-            correct: false,
-            points: 0,
-            category: categoryName,
-          });
-          results.push({
-            playerId,
-            playerName: player.name,
-            playerEmoji: player.emoji,
-            answer: null,
-            correct: false,
-            points: 0,
-            totalScore: player.score,
-            timedOut: true,
-          });
+    // Handle players who didn't answer (timed out) across all round types including freeText
+    for (const [playerId, player] of this.players) {
+      if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) continue;
+      if (!this.answers.has(playerId)) {
+        if (roundData.roundType === 'freeText') {
+          this.lastRevealVerdicts.set(playerId, false);
         }
+        scoring.updateStats(player.stats, {
+          correct: false,
+          points: 0,
+          category: categoryName,
+        });
+        results.push({
+          playerId,
+          playerName: player.name,
+          playerEmoji: player.emoji,
+          answer: null,
+          correct: false,
+          points: 0,
+          totalScore: player.score,
+          timedOut: true,
+        });
       }
     }
 
@@ -559,26 +588,37 @@ class GameManager {
     const roundModule = roundTypeModules[roundData.roundType];
 
     if (roundData.roundType === 'freeText') {
-      const answerData = this.answers.get(playerId);
-      if (!answerData) return;
+      const prevCorrect = this.lastRevealVerdicts.get(playerId);
+      const newCorrect = Boolean(correct);
+      if (prevCorrect === undefined || prevCorrect === newCorrect) return;
 
       const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
       if (!questionData) return;
-      const oldResult = roundModule.scoreAnswer(answerData.answer, questionData, 0, !correct);
-      const newResult = roundModule.scoreAnswer(answerData.answer, questionData, 0, correct);
+
+      const answerData = this.answers.get(playerId);
+      const rawAnswer = answerData ? answerData.answer : null;
+      const oldResult = roundModule.scoreAnswer(rawAnswer, questionData, 0, prevCorrect);
+      const newResult = roundModule.scoreAnswer(rawAnswer, questionData, 0, newCorrect);
       const pointDiff = newResult.points - oldResult.points;
 
       player.score += pointDiff;
       this.roundPointsThisRound.set(playerId,
         (this.roundPointsThisRound.get(playerId) || 0) + pointDiff);
+      this.lastRevealVerdicts.set(playerId, newCorrect);
 
-      // Update stats
-      if (correct) {
+      // Update stats accurately
+      player.stats.totalPoints += pointDiff;
+      const categoryDef = CATEGORIES.find(c => c.id === roundData.category);
+      const categoryName = categoryDef ? categoryDef.name : roundData.category;
+      const catAcc = player.stats.categoryAccuracy[categoryName];
+      if (newCorrect) {
         player.stats.totalCorrect++;
         player.stats.totalWrong = Math.max(0, player.stats.totalWrong - 1);
+        if (catAcc) catAcc.correct = Math.min(catAcc.total, catAcc.correct + 1);
       } else {
         player.stats.totalWrong++;
         player.stats.totalCorrect = Math.max(0, player.stats.totalCorrect - 1);
+        if (catAcc) catAcc.correct = Math.max(0, catAcc.correct - 1);
       }
 
       // Emit update
@@ -586,7 +626,7 @@ class GameManager {
         override: true,
         playerId,
         playerName: player.name,
-        correct,
+        correct: newCorrect,
         points: newResult.points,
         totalScore: player.score,
         scores: this._getScoreboard(),
@@ -594,7 +634,7 @@ class GameManager {
 
       player.socket.emit(EVENTS.GAME_ANSWER_RESULT, {
         override: true,
-        correct,
+        correct: newCorrect,
         points: newResult.points,
         totalScore: player.score,
       });
@@ -737,7 +777,9 @@ class GameManager {
   returnToLobby() {
     this._clearTimer();
     this._clearStealWindow();
+    this.questionEpoch++;
     this.state = GAME_STATES.LOBBY;
+    this.lastRevealVerdicts = new Map();
     this.currentRound = 0;
     this.currentQuestionIndex = 0;
     this.questions = null;
