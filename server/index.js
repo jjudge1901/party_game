@@ -203,9 +203,10 @@ io.on('connection', (socket) => {
     gameManager.handleResume();
   });
 
-  socket.on(EVENTS.HOST_ADVANCE, () => {
+  socket.on(EVENTS.HOST_ADVANCE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
-    gameManager.advance();
+    const fromState = (payload && typeof payload === 'object') ? payload.fromState : undefined;
+    gameManager.advance(fromState);
   });
 
   // ── Disconnect ──

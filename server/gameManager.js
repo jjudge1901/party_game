@@ -598,8 +598,10 @@ class GameManager {
 
   /**
    * Host triggers advancement to next round/question.
+   * @param {string} [expectedState] - if provided, ignore stale advance if state already changed
    */
-  advance() {
+  advance(expectedState) {
+    if (expectedState && this.state !== expectedState) return;
     switch (this.state) {
       case GAME_STATES.ROUND_INTRO:
         this._clearTimer();
@@ -622,6 +624,7 @@ class GameManager {
         break;
       case GAME_STATES.ANSWER_REVEAL:
         this._clearTimer();
+        this._clearStealWindow();
         this.currentQuestionIndex++;
         this.startQuestion();
         break;
@@ -678,6 +681,7 @@ class GameManager {
 
   returnToLobby() {
     this._clearTimer();
+    this._clearStealWindow();
     this.state = GAME_STATES.LOBBY;
     this.currentRound = 0;
     this.currentQuestionIndex = 0;

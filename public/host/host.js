@@ -524,7 +524,7 @@
       catBadge.classList.add('hidden');
     }
 
-    // Auto-advance progress bar (4 seconds)
+    // Visual progress bar (4 seconds — server owns the auto-advance timer)
     const progressFill = $('#roundIntroProgress');
     progressFill.style.width = '0%';
     let elapsed = 0;
@@ -538,7 +538,6 @@
 
     roundIntroTimeout = setTimeout(() => {
       clearInterval(roundIntroInterval);
-      advanceFromServer();
     }, totalMs);
   }
 
@@ -849,8 +848,8 @@
       overrideSection.innerHTML = '';
     }
 
-    // Auto-advance bar (5 seconds)
-    startAutoAdvance(5000);
+    // Visual progress bar (5 seconds — server owns the auto-advance timer)
+    startAutoAdvance(5000, false);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -923,8 +922,8 @@
       });
     }
 
-    // Auto-advance after 6 seconds
-    startAutoAdvance(6000);
+    // Auto-advance after 6 seconds (server waits for host on roundResults)
+    startAutoAdvance(6000, true, GAME_STATES.ROUND_RESULTS);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -959,7 +958,7 @@
 
     // Auto-advance to game over after 5 seconds
     autoAdvanceTimeout = setTimeout(() => {
-      advanceFromServer();
+      advanceFromServer(GAME_STATES.ENDGAME);
     }, 5000);
   }
 
@@ -1028,7 +1027,7 @@
   // AUTO-ADVANCE HELPER
   // ════════════════════════════════════════════════════════════
 
-  function startAutoAdvance(durationMs) {
+  function startAutoAdvance(durationMs, emitOnComplete, fromState) {
     clearTimeout(autoAdvanceTimeout);
     clearInterval(autoAdvanceInterval);
 
@@ -1046,13 +1045,15 @@
 
     autoAdvanceTimeout = setTimeout(() => {
       clearInterval(autoAdvanceInterval);
-      advanceFromServer();
+      if (emitOnComplete !== false) {
+        advanceFromServer(fromState);
+      }
     }, durationMs);
   }
 
-  function advanceFromServer() {
+  function advanceFromServer(fromState) {
     if (socket) {
-      socket.emit(EVENTS.HOST_ADVANCE);
+      socket.emit(EVENTS.HOST_ADVANCE, fromState ? { fromState: fromState } : {});
     }
   }
 
@@ -1262,14 +1263,19 @@
         startGame();
       }
     } else if (currentScreen === 'answerReveal' || currentScreen === 'roundResults' || currentScreen === 'endgame') {
-      // Advance early
+      // Advance early (scoped to current screen state to prevent skipping next question)
+      const screenToState = {
+        answerReveal: GAME_STATES.ANSWER_REVEAL,
+        roundResults: GAME_STATES.ROUND_RESULTS,
+        endgame: GAME_STATES.ENDGAME,
+      };
       clearTimeout(autoAdvanceTimeout);
       clearInterval(autoAdvanceInterval);
-      advanceFromServer();
+      advanceFromServer(screenToState[currentScreen]);
     } else if (currentScreen === 'roundIntro') {
       clearTimeout(roundIntroTimeout);
       clearInterval(roundIntroInterval);
-      advanceFromServer();
+      advanceFromServer(GAME_STATES.ROUND_INTRO);
     } else if (currentScreen === 'gameOver') {
       // Convenience: space on game over returns to lobby
       if (socket) socket.emit(EVENTS.RETURN_TO_LOBBY);
