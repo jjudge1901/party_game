@@ -303,7 +303,6 @@ class GameManager {
     this.difficulty = settings.difficulty || 'Standard';
     this.totalRounds = settings.totalRounds || 7;
     this.testMode = testMode;
-    scoring.setTotalRounds(this.totalRounds);
     this.state = GAME_STATES.LOADING;
 
     // Pick endgame type
@@ -869,7 +868,7 @@ class GameManager {
 
       // Check for new wedges earned (account for already-pending unpicked wedges)
       const oldWedgeCount = Object.keys(player.wedges).filter(k => player.wedges[k]).length;
-      const newWedgeCount = scoring.getWedgeCount(player.score);
+      const newWedgeCount = scoring.getWedgeCount(player.score, this.totalRounds);
       const newWedgesEarned = newWedgeCount - (oldWedgeCount + (player.pendingWedges || 0));
 
       if (newWedgesEarned > 0) {

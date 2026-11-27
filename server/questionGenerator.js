@@ -6,15 +6,23 @@ const path = require('path');
 const geminiClient = require('./geminiClient');
 const { CATEGORIES, ROUND_TYPES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
-// Round type configs for question counts
+const standardRound = require('./roundTypes/standardRound');
+const freeTextRound = require('./roundTypes/freeTextRound');
+const blitzRound = require('./roundTypes/blitzRound');
+const closeCallRound = require('./roundTypes/closeCallRound');
+const grabBagRound = require('./roundTypes/grabBagRound');
+const switchagoriesRound = require('./roundTypes/switchagoriesRound');
+const stealRound = require('./roundTypes/stealRound');
+
+// Derive round question counts directly from each round module's config (single source of truth)
 const ROUND_QUESTION_COUNTS = {
-  standard: 5,
-  freeText: 3,
-  blitz: 10,
-  closeCall: 3,
-  grabBag: 3,
-  switchagories: 6,
-  steal: 5,
+  standard: standardRound.config.questionsCount,
+  freeText: freeTextRound.config.questionsCount,
+  blitz: blitzRound.config.questionsCount,
+  closeCall: closeCallRound.config.questionsCount,
+  grabBag: grabBagRound.config.questionsCount,
+  switchagories: switchagoriesRound.config.questionsCount,
+  steal: stealRound.config.questionsCount,
 };
 
 /**

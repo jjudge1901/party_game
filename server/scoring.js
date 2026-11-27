@@ -20,11 +20,13 @@ const MAX_WEDGES = 6;
 let activeTotalRounds = 7;
 
 /**
- * Get the current wedge threshold, scaled to the number of rounds.
+ * Get the wedge threshold scaled to the given (or active default) number of rounds.
  * Ensures a full pie (6 wedges) is achievable in any round count.
+ * @param {number} [totalRounds]
  */
-function getWedgeThreshold() {
-  return Math.round(BASE_WEDGE_THRESHOLD * (activeTotalRounds / 7));
+function getWedgeThreshold(totalRounds) {
+  const rounds = (typeof totalRounds === 'number' && totalRounds > 0) ? totalRounds : activeTotalRounds;
+  return Math.round(BASE_WEDGE_THRESHOLD * (rounds / 7));
 }
 
 function setTotalRounds(rounds) {
@@ -82,9 +84,11 @@ function calculatePoints(roundType, isCorrect, speed, extras = {}) {
 
 /**
  * Calculate how many wedges a player has earned from their total score.
+ * @param {number} totalScore
+ * @param {number} [totalRounds]
  */
-function getWedgeCount(totalScore) {
-  return Math.min(Math.floor(totalScore / getWedgeThreshold()), MAX_WEDGES);
+function getWedgeCount(totalScore, totalRounds) {
+  return Math.min(Math.floor(totalScore / getWedgeThreshold(totalRounds)), MAX_WEDGES);
 }
 
 /**
