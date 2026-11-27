@@ -136,8 +136,8 @@ test('G6: stale async freeText revealAnswer aborts cleanly if host already advan
 
   const { gm, host } = setupFreeTextGame(t);
   gm.startQuestion();
-  await gm.submitAnswer('p1', 'Pacific', Date.now());
-  const revealPromise = gm.submitAnswer('p2', 'Pacific', Date.now());
+  await gm.submitAnswer('p1', 'Big Ocean', Date.now());
+  const revealPromise = gm.submitAnswer('p2', 'Huge Sea', Date.now());
 
   // While judgeAnswer is pending, host advances to question 2
   gm.advance();

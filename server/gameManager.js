@@ -478,8 +478,20 @@ class GameManager {
     if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) return;
     if (roundData.roundType !== 'grabBag' && this.answers.has(playerId)) return;
 
+    // Validate and sanitize answer payload server-side
+    let sanitizedAnswer = answer;
+    if (roundData.roundType === 'freeText') {
+      if (answer !== null && typeof answer !== 'string') return;
+      sanitizedAnswer = typeof answer === 'string' ? answer.trim().slice(0, 200) : null;
+    } else if (answer !== null) {
+      const maxOptions = roundData.roundType === 'closeCall' ? 5 : 4;
+      if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < 0 || answer >= maxOptions) {
+        return;
+      }
+    }
+
     const answerTime = timestamp || Date.now();
-    this.answers.set(playerId, { answer, timestamp: answerTime });
+    this.answers.set(playerId, { answer: sanitizedAnswer, timestamp: answerTime });
 
     // Notify host that player answered
     if (this.hostSocket) {
@@ -555,13 +567,27 @@ class GameManager {
         const player = this.players.get(playerId);
         if (!player) continue;
 
-        const rawAnswer = typeof answerData.answer === 'string' ? answerData.answer.trim() : '';
+        const rawAnswer = typeof answerData.answer === 'string' ? answerData.answer.trim().slice(0, 200) : '';
         if (rawAnswer.length === 0) {
           judgments.push({
             playerId,
             player,
             answerData,
             judgment: { correct: false, confidence: 1, explanation: 'No answer submitted' },
+          });
+          continue;
+        }
+
+        // Short-circuit exact or listed acceptable answers locally without calling Gemini
+        const normalized = rawAnswer.toLowerCase();
+        const canonical = typeof questionData.answer === 'string' ? questionData.answer.toLowerCase().trim() : '';
+        const acceptable = Array.isArray(questionData.acceptableAnswers) ? questionData.acceptableAnswers : [];
+        if (normalized === canonical || acceptable.some(a => typeof a === 'string' && a.toLowerCase().trim() === normalized)) {
+          judgments.push({
+            playerId,
+            player,
+            answerData,
+            judgment: { correct: true, confidence: 1, explanation: 'Exact match' },
           });
           continue;
         }
@@ -577,15 +603,9 @@ class GameManager {
         } catch (err) {
           if (this.questionEpoch !== revealEpoch) return;
           console.error(`Failed to judge answer for ${player.name}:`, err.message);
-          // Fall back to safe string comparison
-          const normalized = rawAnswer.toLowerCase();
-          const canonical = typeof questionData.answer === 'string' ? questionData.answer.toLowerCase().trim() : '';
-          const acceptable = Array.isArray(questionData.acceptableAnswers) ? questionData.acceptableAnswers : [];
-          const isCorrect = normalized === canonical
-            || acceptable.some(a => typeof a === 'string' && a.toLowerCase().trim() === normalized);
           judgments.push({
             playerId, player, answerData,
-            judgment: { correct: isCorrect, confidence: 0.5, explanation: 'Fallback: exact match check' },
+            judgment: { correct: false, confidence: 0.5, explanation: 'Fallback: exact match check' },
           });
         }
       }
