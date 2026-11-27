@@ -339,6 +339,7 @@ class ImposterManager {
     this.lastGuessData = null;
     this.roundPointDeltas = new Map();
     this.clueCycle = 1;
+    this.clueRoundsThisWord = this.settings.clueRoundsPerWord;
     this.currentSpeakerIndex = 0;
 
     this.roundWord = this.words[this.currentRound] || pickBuiltInWords(this.settings.selectedCategories, 1, this.usedWords)[0];
@@ -465,10 +466,15 @@ class ImposterManager {
   // ───────────────────────────────────────────────────────────
 
   startClues(isNextCycle = false) {
+    if (!this.isActive() || !this.roundWord) return;
+    if (isNextCycle && this.state !== IMPOSTER_STATES.INTERMISSION && this.state !== IMPOSTER_STATES.DISCUSSION) {
+      return;
+    }
     this._clearTimer();
     this.state = IMPOSTER_STATES.CLUES;
     if (isNextCycle) {
       this.clueCycle++;
+      this.clueRoundsThisWord = Math.max(this.clueRoundsThisWord || this.settings.clueRoundsPerWord, this.clueCycle);
     }
     this.currentSpeakerIndex = 0;
     this.turnOrder = this.turnOrder.filter((id) => this.players.has(id));
@@ -523,7 +529,7 @@ class ImposterManager {
       roundNumber: this.currentRound + 1,
       totalRounds: this.settings.wordsPerGame,
       clueCycle: this.clueCycle,
-      clueRoundsPerWord: this.settings.clueRoundsPerWord,
+      clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
       speakerIndex: this.currentSpeakerIndex,
       totalSpeakers: this.turnOrder.length,
       speaker: { id: speaker.id, name: speaker.name, emoji: speaker.emoji },
@@ -660,6 +666,14 @@ class ImposterManager {
   // ───────────────────────────────────────────────────────────
 
   startDiscussion() {
+    if (!this.isActive() || !this.roundWord) return;
+    if (
+      this.state !== IMPOSTER_STATES.CLUES &&
+      this.state !== IMPOSTER_STATES.INTERMISSION &&
+      this.state !== IMPOSTER_STATES.ROLE_REVEAL
+    ) {
+      return;
+    }
     this._clearTimer();
     this.state = IMPOSTER_STATES.DISCUSSION;
 
@@ -668,7 +682,7 @@ class ImposterManager {
       roundNumber: this.currentRound + 1,
       totalRounds: this.settings.wordsPerGame,
       clueCycle: this.clueCycle,
-      clueRoundsPerWord: this.settings.clueRoundsPerWord,
+      clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
       timerSeconds: duration,
       players: this._getPlayerSummaryList(),
       category: this.settings.showCategory ? this.roundWord.category : null,
@@ -689,6 +703,15 @@ class ImposterManager {
   // ───────────────────────────────────────────────────────────
 
   startVoting() {
+    if (!this.isActive() || !this.roundWord) return;
+    if (
+      this.state !== IMPOSTER_STATES.DISCUSSION &&
+      this.state !== IMPOSTER_STATES.CLUES &&
+      this.state !== IMPOSTER_STATES.INTERMISSION &&
+      this.state !== IMPOSTER_STATES.ROLE_REVEAL
+    ) {
+      return;
+    }
     this._clearTimer();
     this.state = IMPOSTER_STATES.VOTING;
     this.votes = new Map();

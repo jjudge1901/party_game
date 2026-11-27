@@ -18,7 +18,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
-const { EVENTS, IMPOSTER_EVENTS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
+const { EVENTS, IMPOSTER_EVENTS, GAME_STATES, IMPOSTER_STATES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 const GameManager = require('./gameManager');
 const ImposterManager = require('./imposterManager');
 
@@ -272,8 +272,10 @@ io.on('connection', (socket) => {
     const gameType = cfg.gameType || selectedGame;
     selectedGame = gameType;
     if (gameType === 'imposter') {
+      if (gameManager.state !== GAME_STATES.LOBBY && gameManager.state !== GAME_STATES.GAME_OVER) return;
       imposterManager.startGame(cfg);
     } else {
+      if (imposterManager.isActive() && imposterManager.state !== IMPOSTER_STATES.GAME_OVER) return;
       imposterManager.returnToLobby();
       gameManager.startGame(cfg);
     }
