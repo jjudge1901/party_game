@@ -3,11 +3,11 @@ project: partygame
 topic:   general-audit
 type:    review
 status:  active
-version: "05"
+version: "06"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
-r_id:    R11
+r_id:    R12
 ---
 
 # General Code Audit — `party_game` (Wedge Wars)
@@ -60,14 +60,14 @@ r_id:    R11
 | G14 | crash | Medium | `startGame()` lacks state guard against concurrent calls; double-clicking Start launches parallel Gemini generation batches and overlapping game timers | `server/gameManager.js:112-164` | Low | Fixed (c309650) |
 | G15 | crash | Medium | Speed Demon `answerTimeMs` subtracts phone timestamp from reveal time (inverting fastest/slowest and allowing negative skew); Category Royalty tie-breaker always picks last player (`acc.total > 0` always true) | `server/gameManager.js:355,416`; `server/scoring.js:185-219` | Low | Fixed (5435889) |
 | G16 | crash | Medium | Disconnected players remain in `grabBagState.turnOrder` (stalling 10s per cycle as `'Unknown'`); host 6s `roundResults` auto-advance interrupts players actively picking wedges | `server/gameManager.js:92-106,560-568,1181-1253`; `public/host/host.js:927,1035` | Medium | Fixed (7287f70) |
-| G17 | crash | Medium | Endgame modes (`finalShowdown`, `classicTP`, `suddenDeath`) are unimplemented stubs: 5s banner with mismatched payload keys (`typeName`/`description`/`spotlightPlayers` missing) followed by highest-score win | `server/gameManager.js:624-626,636-673,1255-1268`; `public/host/host.js:934-964` | High | Open |
-| G18 | security | Medium | All 4 Gemini safety thresholds hardcoded to `BLOCK_NONE` even in Family mode; uses deprecated `@google/generative-ai` SDK (CVE status via `npm audit` unverified offline) | `server/geminiClient.js:10-15`; `package.json:11` | Medium | Open |
-| G19 | structure | Medium | Zero automated tests; duplicated round question counts between `questionGenerator.js` and `roundTypes/*Round.js`; mutable module-global `activeTotalRounds` in `scoring.js` | `package.json:6-9`; `server/questionGenerator.js:10-18`; `server/scoring.js:20,30-32` | Low | Open |
-| G20 | crash | Medium | `validateQuestions()` accepts empty arrays `[]` (0-question round) and allows empty `correctIndices` (vacuous Grab Bag completion on 1st pick); `unhandledRejection` handler accesses `err.message` without guarding non-Error values | `server/questionGenerator.js:97-178`; `server/gameManager.js:1199`; `server/index.js:8-10` | Low | Open |
-| G21 | structure | Low | Dead code & unused handlers/exports: `getWedgeColors`, `getCategoryBadgeHTML`, `EVENTS.GAME_ENDGAME_QUESTION`, `EVENTS.PLAYER_JOINED`, and immediately-cleared `_startQuestionTimer` call | `server/scoring.js:93,307`; `public/host/host.js:396,1080,1155`; `public/shared/socket-helpers.js:21,30`; `server/gameManager.js:1120-1122` | Low | Open |
-| G22 | structure | Low | Invalid CSS Modules syntax `composes: answer-btn;` on unused `.close-call-btn` in vanilla CSS; duplicate `'🎪'` emoji in `AVATAR_EMOJIS` | `public/player/player.css:665-667`; `public/shared/socket-helpers.js:75,78` | Low | Open |
-| G23 | perf | Low | Duplicate `<filter id="wedgeGlow">` SVG IDs injected per wedge pie; external Google Fonts `@import` in a LAN-hosted offline-capable app | `public/host/host.js:253`; `public/shared/common.css:5` | Low | Open |
-| G24 | structure | Low | `README.md` drift: documents `Gemini 2.0 Flash` vs `gemini-2.5-flash` in code and omits the `N` force-skip host keyboard shortcut | `README.md:71-77,82`; `server/geminiClient.js:26`; `public/host/host.js:1201-1204` | Low | Open |
+| G17 | crash | Medium | Endgame modes (`finalShowdown`, `classicTP`, `suddenDeath`) are unimplemented stubs: 5s banner with mismatched payload keys (`typeName`/`description`/`spotlightPlayers` missing) followed by highest-score win | `server/gameManager.js:624-626,636-673,1255-1268`; `public/host/host.js:934-964` | High | Fixed (e097f6f) |
+| G18 | security | Medium | All 4 Gemini safety thresholds hardcoded to `BLOCK_NONE` even in Family mode; uses deprecated `@google/generative-ai` SDK (CVE status via `npm audit` unverified offline) | `server/geminiClient.js:10-15`; `package.json:11` | Medium | Fixed (6ccd970) |
+| G19 | structure | Medium | Zero automated tests; duplicated round question counts between `questionGenerator.js` and `roundTypes/*Round.js`; mutable module-global `activeTotalRounds` in `scoring.js` | `package.json:6-9`; `server/questionGenerator.js:10-18`; `server/scoring.js:20,30-32` | Low | Fixed (91ad14a) |
+| G20 | crash | Medium | `validateQuestions()` accepts empty arrays `[]` (0-question round) and allows empty `correctIndices` (vacuous Grab Bag completion on 1st pick); `unhandledRejection` handler accesses `err.message` without guarding non-Error values | `server/questionGenerator.js:97-178`; `server/gameManager.js:1199`; `server/index.js:8-10` | Low | Fixed (58d4958) |
+| G21 | structure | Low | Dead code & unused handlers/exports: `getWedgeColors`, `getCategoryBadgeHTML`, `EVENTS.GAME_ENDGAME_QUESTION`, `EVENTS.PLAYER_JOINED`, and immediately-cleared `_startQuestionTimer` call | `server/scoring.js:93,307`; `public/host/host.js:396,1080,1155`; `public/shared/socket-helpers.js:21,30`; `server/gameManager.js:1120-1122` | Low | Fixed (4e61c12) |
+| G22 | structure | Low | Invalid CSS Modules syntax `composes: answer-btn;` on unused `.close-call-btn` in vanilla CSS; duplicate `'🎪'` emoji in `AVATAR_EMOJIS` | `public/player/player.css:665-667`; `public/shared/socket-helpers.js:75,78` | Low | Fixed (686de13) |
+| G23 | perf | Low | Duplicate `<filter id="wedgeGlow">` SVG IDs injected per wedge pie; external Google Fonts `@import` in a LAN-hosted offline-capable app | `public/host/host.js:253`; `public/shared/common.css:5` | Low | Fixed (aba11cd) |
+| G24 | structure | Low | `README.md` drift: documents `Gemini 2.0 Flash` vs `gemini-2.5-flash` in code and omits the `N` force-skip host keyboard shortcut | `README.md:71-77,82`; `server/geminiClient.js:26`; `public/host/host.js:1201-1204` | Low | Fixed (bf44be0) |
 
 ---
 
@@ -232,3 +232,4 @@ r_id:    R11
 | 03 | 2026-11-27 | antigravity | R9 | Marked `G2` (`0fc01f2`) and `G3` (`1a4f043`) as Fixed during `/fix_code all` |
 | 04 | 2026-11-27 | antigravity | R10 | Marked `G4` (`38891f6`, with Pass 5 review fixes), `G5` (`335e16d`), and `G6` (`8523c90`) as Fixed |
 | 05 | 2026-11-27 | antigravity | R11 | Marked `G7` (`1e19c1f`, with Pass 5 review fixes), `G8` (`d76bc94`), `G9` (`aa6e1e6`), `G10` (`55571e8`), `G11` (`a7a273f`), `G12` (`10e9ea7`), `G13` (`211dc6f`), `G14` (`c309650`), `G15` (`5435889`), and `G16` (`7287f70`) as Fixed |
+| 06 | 2026-11-27 | antigravity | R12 | Marked `G17` (`e097f6f`, Option A with Pass 5 review fixes), `G18` (`6ccd970`), `G19` (`91ad14a`), `G20` (`58d4958`), `G21` (`4e61c12`), `G22` (`686de13`), `G23` (`aba11cd`), and `G24` (`bf44be0`) as Fixed — all 24 findings resolved |
