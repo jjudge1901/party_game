@@ -277,11 +277,13 @@ class ImposterManager {
 
     if (canUseAI) {
       try {
-        const topic = wantsCustomTopic ? this.settings.customTopic : this._getTopicDisplayName();
+        const topic = wantsCustomTopic ? this.settings.customTopic : this._getAITopicList();
+        const difficulty = this._getGeminiDifficulty();
         const aiWords = await geminiClient.generateImposterWords(
           topic,
           count,
-          Array.from(this.usedWords)
+          Array.from(this.usedWords),
+          difficulty
         );
         if (Array.isArray(aiWords) && aiWords.length >= count) {
           const emoji = wantsCustomTopic ? '✨' : '🕵️';
@@ -305,6 +307,23 @@ class ImposterManager {
 
     // 3. Built-in 22-standard / 4-family curated word library (100% offline-capable)
     return pickBuiltInWords(this.settings.selectedCategories, count, this.usedWords);
+  }
+
+  _getAITopicList() {
+    if (this.settings.customTopic) return this.settings.customTopic;
+    if (this.settings.selectedCategories.length === 0) return 'All Categories';
+    return this.settings.selectedCategories
+      .map((id) => (IMPOSTER_WORD_PACKS[id] ? IMPOSTER_WORD_PACKS[id].name : null))
+      .filter(Boolean)
+      .join(', ') || 'All Categories';
+  }
+
+  _getGeminiDifficulty() {
+    const selected = this.settings.selectedCategories;
+    if (selected.length > 0 && selected.every((id) => IMPOSTER_WORD_PACKS[id] && IMPOSTER_WORD_PACKS[id].group === 'family')) {
+      return 'Family';
+    }
+    return 'Standard';
   }
 
   _getTopicDisplayName() {
@@ -931,7 +950,7 @@ class ImposterManager {
         let judgeTimeout = null;
         try {
           const verdict = await Promise.race([
-            geminiClient.judgeImposterGuess(this.roundWord.word, guess),
+            geminiClient.judgeImposterGuess(this.roundWord.word, guess, this._getGeminiDifficulty()),
             new Promise((_, reject) => {
               judgeTimeout = setTimeout(() => reject(new Error('Judge timeout')), 4500);
             }),
