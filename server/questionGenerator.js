@@ -28,7 +28,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
     return generateTestQuestions(rounds);
   }
 
-  // Build all generation promises
+  // Build lazy generation thunks so each batch actually starts only when awaited
   const generationTasks = rounds.map((round) => {
     const count = ROUND_QUESTION_COUNTS[round.roundType] || 5;
 
@@ -40,7 +40,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
     return {
       roundType: round.roundType,
       category: round.category,
-      promise: geminiClient.generateQuestions(categoryName, round.roundType, difficulty, count),
+      run: () => geminiClient.generateQuestions(categoryName, round.roundType, difficulty, count),
     };
   });
 
@@ -50,7 +50,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
 
   for (let i = 0; i < generationTasks.length; i += BATCH_SIZE) {
     const batch = generationTasks.slice(i, i + BATCH_SIZE);
-    const batchResults = await Promise.all(batch.map(task => task.promise));
+    const batchResults = await Promise.all(batch.map(task => task.run()));
 
     for (let j = 0; j < batch.length; j++) {
       results.push({
