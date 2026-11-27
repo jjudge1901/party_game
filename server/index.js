@@ -137,7 +137,8 @@ io.on('connection', (socket) => {
   });
 
   // ── Player Events ──
-  socket.on(EVENTS.PLAYER_JOIN, ({ name, emoji }) => {
+  socket.on(EVENTS.PLAYER_JOIN, (payload) => {
+    const { name, emoji } = (payload && typeof payload === 'object') ? payload : {};
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Please enter a valid name' });
       return;
@@ -145,7 +146,8 @@ io.on('connection', (socket) => {
     gameManager.addPlayer(socket, name.trim(), emoji || '🎮');
   });
 
-  socket.on(EVENTS.PLAYER_ANSWER, ({ answer, timestamp }) => {
+  socket.on(EVENTS.PLAYER_ANSWER, (payload) => {
+    const { answer, timestamp } = (payload && typeof payload === 'object') ? payload : {};
     // Route to appropriate handler based on round type
     if (gameManager.questions && gameManager.currentRound < gameManager.questions.rounds.length) {
       const roundData = gameManager.questions.rounds[gameManager.currentRound];
@@ -163,27 +165,31 @@ io.on('connection', (socket) => {
     gameManager.handleBuzz(socket.id);
   });
 
-  socket.on(EVENTS.PLAYER_CATEGORY_PICK, ({ categoryId }) => {
+  socket.on(EVENTS.PLAYER_CATEGORY_PICK, (payload) => {
+    const { categoryId } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.handleCategoryPick(socket.id, categoryId);
   });
 
-  socket.on(EVENTS.PLAYER_WEDGE_PICK, ({ categoryId }) => {
+  socket.on(EVENTS.PLAYER_WEDGE_PICK, (payload) => {
+    const { categoryId } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.handleWedgePick(socket.id, categoryId);
   });
 
   // Steal answer (player submits after buzzing)
-  socket.on('player:stealAnswer', ({ answer }) => {
+  socket.on('player:stealAnswer', (payload) => {
+    const { answer } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.submitStealAnswer(socket.id, answer);
   });
 
   // ── Host Events ──
   socket.on(EVENTS.HOST_START_GAME, (settings) => {
     if (socket !== gameManager.hostSocket) return;
-    gameManager.startGame(settings || {});
+    gameManager.startGame((settings && typeof settings === 'object') ? settings : {});
   });
 
-  socket.on(EVENTS.HOST_OVERRIDE, ({ playerId, correct }) => {
+  socket.on(EVENTS.HOST_OVERRIDE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
+    const { playerId, correct } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.overrideVerdict(playerId, correct);
   });
 

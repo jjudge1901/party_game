@@ -271,7 +271,8 @@ class GameManager {
     if (!player) return;
 
     // Check if player already answered (except grab bag which allows multiple picks)
-    const roundData = this.questions.rounds[this.currentRound];
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData) return;
     if (roundData.roundType !== 'grabBag' && this.answers.has(playerId)) return;
 
     const answerTime = timestamp || Date.now();
@@ -306,9 +307,11 @@ class GameManager {
     this._clearTimer();
     this.state = GAME_STATES.ANSWER_REVEAL;
 
-    const roundData = this.questions.rounds[this.currentRound];
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData) return;
     const roundModule = roundTypeModules[roundData.roundType];
-    const questionData = roundData.questions[this.currentQuestionIndex];
+    const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
+    if (!questionData) return;
     const categoryDef = CATEGORIES.find(c => c.id === roundData.category);
     const categoryName = categoryDef ? categoryDef.name : roundData.category;
 
@@ -492,18 +495,21 @@ class GameManager {
   }
 
   overrideVerdict(playerId, correct) {
+    if (this.state !== GAME_STATES.ANSWER_REVEAL) return;
     const player = this.players.get(playerId);
     if (!player) return;
 
     // Recalculate points based on override
-    const roundData = this.questions.rounds[this.currentRound];
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData) return;
     const roundModule = roundTypeModules[roundData.roundType];
 
     if (roundData.roundType === 'freeText') {
       const answerData = this.answers.get(playerId);
       if (!answerData) return;
 
-      const questionData = roundData.questions[this.currentQuestionIndex];
+      const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
+      if (!questionData) return;
       const oldResult = roundModule.scoreAnswer(answerData.answer, questionData, 0, !correct);
       const newResult = roundModule.scoreAnswer(answerData.answer, questionData, 0, correct);
       const pointDiff = newResult.points - oldResult.points;
@@ -829,12 +835,15 @@ class GameManager {
   }
 
   submitStealAnswer(playerId, answer) {
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData || roundData.roundType !== 'steal') return;
+    const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
+    if (!questionData) return;
+
     this._clearStealWindow();
     this.answers.set(playerId, { answer, timestamp: Date.now(), isSteal: true });
 
-    const roundData = this.questions.rounds[this.currentRound];
     const roundModule = roundTypeModules[roundData.roundType];
-    const questionData = roundData.questions[this.currentQuestionIndex];
 
     const scoreResult = roundModule.scoreAnswer(
       answer, questionData, 0, null, null, null, true
@@ -886,9 +895,11 @@ class GameManager {
     if (eliminatedPlayers.has(playerId)) return;
     if (pickedIndices.has(optionIndex)) return; // already picked
 
-    const roundData = this.questions.rounds[this.currentRound];
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData) return;
     const roundModule = roundTypeModules[roundData.roundType];
-    const questionData = roundData.questions[this.currentQuestionIndex];
+    const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
+    if (!questionData) return;
 
     const scoreResult = roundModule.scoreAnswer(optionIndex, questionData, 0);
     pickedIndices.add(optionIndex);
