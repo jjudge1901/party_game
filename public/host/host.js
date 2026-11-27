@@ -1,0 +1,1428 @@
+/* ============================================================
+   Double J's Arcade Wedge Wars — Host Display Logic
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  // ════════════════════════════════════════════════════════════
+  // DOM REFERENCES
+  // ════════════════════════════════════════════════════════════
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  const screens = {
+    lobby: $('#lobby'),
+    loading: $('#loading'),
+    roundIntro: $('#roundIntro'),
+    question: $('#question'),
+    answerReveal: $('#answerReveal'),
+    roundResults: $('#roundResults'),
+    endgame: $('#endgame'),
+    gameOver: $('#gameOver'),
+  };
+
+  // ════════════════════════════════════════════════════════════
+  // STATE
+  // ════════════════════════════════════════════════════════════
+
+  let currentScreen = 'lobby';
+  let socket = null;
+  let isPaused = false;
+  let timerInterval = null;
+  let autoAdvanceTimeout = null;
+  let autoAdvanceInterval = null;
+  let roundIntroTimeout = null;
+  let roundIntroInterval = null;
+
+  const state = {
+    players: [],
+    settings: { rounds: 5, difficulty: 'standard', testMode: false },
+    currentRound: 0,
+    currentQuestion: null,
+    currentCategory: null,
+    scores: {},
+    wedges: {},
+    answeredPlayers: new Set(),
+    isEndgame: false,
+  };
+
+  // ════════════════════════════════════════════════════════════
+  // AUDIO MANAGER (Web Audio API — procedural sounds)
+  // ════════════════════════════════════════════════════════════
+
+  const AudioManager = {
+    ctx: null,
+
+    _init() {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    },
+
+    _osc(freq, type, startTime, duration, gain) {
+      this._init();
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, startTime);
+      g.gain.setValueAtTime(gain || 0.15, startTime);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start(startTime);
+      o.stop(startTime + duration);
+    },
+
+    playCorrect() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(523.25, 'sine', t, 0.15, 0.18);       // C5
+      this._osc(659.25, 'sine', t + 0.1, 0.15, 0.18);  // E5
+      this._osc(783.99, 'sine', t + 0.2, 0.3, 0.2);    // G5
+    },
+
+    playIncorrect() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(311.13, 'sawtooth', t, 0.2, 0.1);      // Eb4
+      this._osc(277.18, 'sawtooth', t + 0.15, 0.3, 0.1); // Db4
+    },
+
+    playTick() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(800, 'sine', t, 0.05, 0.08);
+    },
+
+    playUrgentTick() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(1200, 'square', t, 0.06, 0.12);
+    },
+
+    playDramaticReveal() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(220, 'sine', t, 0.4, 0.12);
+      this._osc(277, 'sine', t + 0.2, 0.4, 0.12);
+      this._osc(330, 'sine', t + 0.4, 0.4, 0.15);
+      this._osc(440, 'sine', t + 0.6, 0.6, 0.18);
+    },
+
+    playRoundStart() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(392, 'sine', t, 0.15, 0.15);        // G4
+      this._osc(440, 'sine', t + 0.12, 0.15, 0.15);  // A4
+      this._osc(523.25, 'sine', t + 0.24, 0.15, 0.18); // C5
+      this._osc(659.25, 'sine', t + 0.36, 0.3, 0.2);   // E5
+    },
+
+    playWedgeEarned() {
+      this._init();
+      const t = this.ctx.currentTime;
+      const notes = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5 D5 E5 G5 C6
+      notes.forEach((f, i) => {
+        this._osc(f, 'sine', t + i * 0.08, 0.2, 0.15);
+      });
+    },
+
+    playGameOver() {
+      this._init();
+      const t = this.ctx.currentTime;
+      // Triumphant chord sequence
+      [523.25, 659.25, 783.99].forEach((f) => {
+        this._osc(f, 'sine', t, 0.5, 0.12);
+      });
+      [587.33, 739.99, 880].forEach((f) => {
+        this._osc(f, 'sine', t + 0.4, 0.5, 0.12);
+      });
+      [659.25, 830.61, 1046.5].forEach((f) => {
+        this._osc(f, 'sine', t + 0.8, 0.8, 0.15);
+      });
+    },
+
+    playCountdownFinal() {
+      this._init();
+      const t = this.ctx.currentTime;
+      this._osc(110, 'sine', t, 0.4, 0.2);
+      this._osc(110, 'square', t, 0.4, 0.05);
+    },
+  };
+
+  // ════════════════════════════════════════════════════════════
+  // CONFETTI EFFECT (Canvas-based)
+  // ════════════════════════════════════════════════════════════
+
+  const Confetti = {
+    canvas: null,
+    ctx: null,
+    particles: [],
+    animId: null,
+
+    init() {
+      this.canvas = $('#confettiCanvas');
+      this.ctx = this.canvas.getContext('2d');
+      this._resize();
+      window.addEventListener('resize', () => this._resize());
+    },
+
+    _resize() {
+      this.canvas.width = window.innerWidth;
+      this.canvas.height = window.innerHeight;
+    },
+
+    fire(count) {
+      count = count || 120;
+      const colors = CATEGORIES.map((c) => c.color);
+      for (let i = 0; i < count; i++) {
+        this.particles.push({
+          x: Math.random() * this.canvas.width,
+          y: Math.random() * -this.canvas.height,
+          w: Math.random() * 10 + 4,
+          h: Math.random() * 6 + 3,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vy: Math.random() * 3 + 2,
+          vx: (Math.random() - 0.5) * 2,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10,
+          opacity: 1,
+        });
+      }
+      if (!this.animId) this._loop();
+    },
+
+    _loop() {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.rotationSpeed;
+        p.opacity -= 0.003;
+
+        if (p.opacity <= 0 || p.y > this.canvas.height + 20) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+
+        this.ctx.save();
+        this.ctx.translate(p.x, p.y);
+        this.ctx.rotate((p.rotation * Math.PI) / 180);
+        this.ctx.globalAlpha = p.opacity;
+        this.ctx.fillStyle = p.color;
+        this.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        this.ctx.restore();
+      }
+
+      if (this.particles.length > 0) {
+        this.animId = requestAnimationFrame(() => this._loop());
+      } else {
+        this.animId = null;
+      }
+    },
+  };
+
+  // ════════════════════════════════════════════════════════════
+  // WEDGE PIE RENDERER (SVG)
+  // ════════════════════════════════════════════════════════════
+
+  function createWedgePie(wedges, size) {
+    // wedges = { geo: true, ent: false, hist: true, art: false, sci: false, sport: false }
+    size = size || 80;
+    const r = size / 2 - 4;
+    const cx = size / 2;
+    const cy = size / 2;
+    const sliceAngle = 60; // degrees per slice
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    svg.classList.add('wedge-pie-svg');
+
+    // Glow filter definition
+    const defs = document.createElementNS(ns, 'defs');
+    const filter = document.createElementNS(ns, 'filter');
+    filter.setAttribute('id', 'wedgeGlow');
+    filter.setAttribute('x', '-50%');
+    filter.setAttribute('y', '-50%');
+    filter.setAttribute('width', '200%');
+    filter.setAttribute('height', '200%');
+    const blur = document.createElementNS(ns, 'feGaussianBlur');
+    blur.setAttribute('stdDeviation', '2');
+    blur.setAttribute('result', 'coloredBlur');
+    const merge = document.createElementNS(ns, 'feMerge');
+    const mn1 = document.createElementNS(ns, 'feMergeNode');
+    mn1.setAttribute('in', 'coloredBlur');
+    const mn2 = document.createElementNS(ns, 'feMergeNode');
+    mn2.setAttribute('in', 'SourceGraphic');
+    merge.appendChild(mn1);
+    merge.appendChild(mn2);
+    filter.appendChild(blur);
+    filter.appendChild(merge);
+    defs.appendChild(filter);
+    svg.appendChild(defs);
+
+    CATEGORIES.forEach((cat, i) => {
+      const startAngle = i * sliceAngle - 90; // start from top
+      const endAngle = startAngle + sliceAngle;
+      const startRad = (startAngle * Math.PI) / 180;
+      const endRad = (endAngle * Math.PI) / 180;
+
+      const x1 = cx + r * Math.cos(startRad);
+      const y1 = cy + r * Math.sin(startRad);
+      const x2 = cx + r * Math.cos(endRad);
+      const y2 = cy + r * Math.sin(endRad);
+
+      const path = document.createElementNS(ns, 'path');
+      const d = 'M' + cx + ',' + cy + ' L' + x1 + ',' + y1 + ' A' + r + ',' + r + ' 0 0,1 ' + x2 + ',' + y2 + ' Z';
+      path.setAttribute('d', d);
+      path.setAttribute('fill', cat.color);
+      path.setAttribute('stroke', 'rgba(10,14,26,0.8)');
+      path.setAttribute('stroke-width', '1.5');
+
+      const filled = wedges && wedges[cat.id];
+      path.classList.add(filled ? 'wedge-slice-filled' : 'wedge-slice-empty');
+      path.setAttribute('data-category', cat.id);
+
+      svg.appendChild(path);
+    });
+
+    const container = document.createElement('div');
+    container.classList.add('wedge-pie-container');
+    container.appendChild(svg);
+    return container;
+  }
+
+  // Animate a new wedge being earned on an existing pie
+  function animateWedgeEarn(pieContainer, categoryId) {
+    const slice = pieContainer.querySelector('[data-category="' + categoryId + '"]');
+    if (!slice) return;
+    slice.classList.remove('wedge-slice-empty');
+    slice.classList.add('wedge-slice-filled', 'wedge-slice-earned');
+    AudioManager.playWedgeEarned();
+    Confetti.fire(40);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // SCREEN MANAGEMENT
+  // ════════════════════════════════════════════════════════════
+
+  function showScreen(screenId) {
+    // Clear any pending auto-advances
+    clearTimeout(autoAdvanceTimeout);
+    clearInterval(autoAdvanceInterval);
+    clearTimeout(roundIntroTimeout);
+    clearInterval(roundIntroInterval);
+
+    Object.keys(screens).forEach((id) => {
+      screens[id].classList.remove('active');
+      screens[id].classList.add('hidden');
+    });
+
+    if (screens[screenId]) {
+      screens[screenId].classList.remove('hidden');
+      // Force reflow to restart CSS animations
+      void screens[screenId].offsetWidth;
+      screens[screenId].classList.add('active');
+    }
+    currentScreen = screenId;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // TIMER
+  // ════════════════════════════════════════════════════════════
+
+  function startTimer(seconds, onComplete) {
+    clearInterval(timerInterval);
+    const timerCircle = $('#timerCircle');
+    const timerProgress = $('#timerProgress');
+    const timerText = $('#timerText');
+
+    if (!timerCircle || !timerProgress || !timerText) return;
+
+    const circumference = 2 * Math.PI * 45; // r=45
+    let remaining = seconds;
+
+    timerText.textContent = remaining;
+    timerProgress.style.strokeDasharray = circumference;
+    timerProgress.style.strokeDashoffset = '0';
+    timerCircle.classList.remove('timer-urgent');
+
+    timerInterval = setInterval(() => {
+      remaining--;
+      if (remaining < 0) remaining = 0;
+
+      const fraction = 1 - remaining / seconds;
+      timerProgress.style.strokeDashoffset = (fraction * circumference).toString();
+      timerText.textContent = remaining;
+
+      if (remaining <= 5 && remaining > 0) {
+        timerCircle.classList.add('timer-urgent');
+        AudioManager.playUrgentTick();
+      } else if (remaining > 5) {
+        AudioManager.playTick();
+      }
+
+      if (remaining <= 0) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        AudioManager.playCountdownFinal();
+        if (onComplete) onComplete();
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // HELPER: Category Lookup
+  // ════════════════════════════════════════════════════════════
+
+  function getCategoryById(id) {
+    return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0];
+  }
+
+  function getCategoryBadgeHTML(categoryId) {
+    const cat = getCategoryById(categoryId);
+    return '<span class="category-badge ' + cat.id + '">' + cat.emoji + ' ' + cat.name + '</span>';
+  }
+
+  function getRoundTypeById(id) {
+    return ROUND_TYPES.find((r) => r.id === id) || ROUND_TYPES[0];
+  }
+
+  const ROUND_TYPE_ICONS = {
+    standard: '📝',
+    freeText: '⌨️',
+    blitz: '⚡',
+    closeCall: '🎯',
+    grabBag: '🎒',
+    switchagories: '🔀',
+    steal: '🏴‍☠️',
+  };
+
+  // ════════════════════════════════════════════════════════════
+  // HELPER: Point Popup
+  // ════════════════════════════════════════════════════════════
+
+  function showPointPopup(targetEl, points) {
+    if (!targetEl || !points) return;
+    const rect = targetEl.getBoundingClientRect();
+    const popup = document.createElement('div');
+    popup.className = 'point-popup';
+    popup.textContent = '+' + points;
+    popup.style.left = rect.left + rect.width / 2 + 'px';
+    popup.style.top = rect.top + 'px';
+    document.body.appendChild(popup);
+    setTimeout(() => popup.remove(), 1300);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: LOBBY
+  // ════════════════════════════════════════════════════════════
+
+  function renderLobbyPlayers(players) {
+    const grid = $('#playerList');
+    const countBadge = $('#playerCount');
+    state.players = players || [];
+
+    countBadge.textContent = state.players.length;
+
+    if (state.players.length === 0) {
+      grid.innerHTML = '<div class="player-empty-state"><span class="empty-icon">📱</span><p>Waiting for players to join...</p></div>';
+    } else {
+      grid.innerHTML = state.players
+        .map(
+          (p) =>
+            '<div class="player-card">' +
+            '<span class="player-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+            '<span class="player-name">' + escapeHTML(p.name) + '</span>' +
+            '</div>'
+        )
+        .join('');
+    }
+
+    updateStartButton();
+  }
+
+  function updateStartButton() {
+    const btn = $('#startGameBtn');
+    const hint = $('#startHint');
+    const minPlayers = state.settings.testMode ? 1 : 2;
+    const canStart = state.players.length >= minPlayers;
+    btn.disabled = !canStart;
+    hint.textContent = canStart ? 'Ready to start!' : `Need at least ${minPlayers} player${minPlayers > 1 ? 's' : ''}`;
+    hint.style.color = canStart ? 'var(--color-correct)' : '';
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: LOADING
+  // ════════════════════════════════════════════════════════════
+
+  const LOADING_TIPS = [
+    'Did you know? The first modern trivia game was invented in 1979.',
+    'Tip: Speed matters! The fastest correct answer earns bonus points.',
+    'Fun fact: "Trivia" comes from the Latin "trivium" — the three-way intersection.',
+    'Pro tip: In Close Call rounds, all answers are correct — pick the BEST one!',
+    'Did you know? The average person knows about 100,000 words.',
+    'Tip: In Grab Bag rounds, wrong picks eliminate you — choose wisely!',
+    'Fun fact: Jeopardy! has aired over 9,000 episodes since 1984.',
+    'Pro tip: Free Text answers are judged by AI — close counts!',
+  ];
+
+  function renderLoading(progress) {
+    showScreen('loading');
+    const fill = $('#loadingProgress');
+    const tip = $('#loadingTip');
+    fill.style.width = (progress || 0) + '%';
+    tip.textContent = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: ROUND INTRO
+  // ════════════════════════════════════════════════════════════
+
+  function renderRoundIntro(data) {
+    // data: { roundNum, roundType, category }
+    showScreen('roundIntro');
+    AudioManager.playRoundStart();
+
+    state.currentRound = data.roundNum || 1;
+    state.currentCategory = data.category || null;
+
+    const roundType = getRoundTypeById(data.roundType);
+
+    $('#roundNumber').textContent = data.roundNum || '1';
+    $('#roundTypeName').textContent = roundType.name;
+    $('#roundTypeDesc').textContent = roundType.description;
+    $('#roundTypeIcon').textContent = ROUND_TYPE_ICONS[data.roundType] || '📝';
+
+    const catBadge = $('#roundCategory');
+    if (data.category) {
+      const cat = getCategoryById(data.category);
+      catBadge.className = 'category-badge round-intro-category ' + cat.id;
+      catBadge.innerHTML = cat.emoji + ' ' + cat.name;
+      catBadge.classList.remove('hidden');
+    } else {
+      catBadge.classList.add('hidden');
+    }
+
+    // Auto-advance progress bar (4 seconds)
+    const progressFill = $('#roundIntroProgress');
+    progressFill.style.width = '0%';
+    let elapsed = 0;
+    const totalMs = 4000;
+    const step = 50;
+
+    roundIntroInterval = setInterval(() => {
+      elapsed += step;
+      progressFill.style.width = Math.min(100, (elapsed / totalMs) * 100) + '%';
+    }, step);
+
+    roundIntroTimeout = setTimeout(() => {
+      clearInterval(roundIntroInterval);
+      advanceFromServer();
+    }, totalMs);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: QUESTION
+  // ════════════════════════════════════════════════════════════
+
+  function renderQuestion(data) {
+    // Normalize field names: server sends roundType/questionNumber/timerSeconds/category
+    // but older code used type/questionNum/timeLimit/categoryId
+    const type = data.roundType || data.type || 'standard';
+    const questionNum = data.questionNumber || data.questionNum || 1;
+    const totalQuestions = data.totalQuestions || 5;
+    const timeLimit = data.timerSeconds || data.timeLimit || 30;
+    const categoryId = data.category || data.categoryId || '';
+
+    showScreen('question');
+    state.currentQuestion = data;
+    state.answeredPlayers = new Set();
+
+    // Category badge
+    const catBadge = $('#questionCategory');
+    if (categoryId) {
+      const cat = getCategoryById(categoryId);
+      catBadge.className = 'category-badge ' + cat.id;
+      catBadge.innerHTML = cat.emoji + ' ' + cat.name;
+    }
+
+    // Question number
+    $('#questionNumber').textContent = 'Question ' + questionNum + ' of ' + totalQuestions;
+
+    // Question text
+    $('#questionText').textContent = data.question || 'Loading question...';
+
+    // Blitz header
+    const blitzHeader = $('#blitzHeader');
+    if (type === 'blitz') {
+      blitzHeader.classList.remove('hidden');
+      $('#blitzCount').textContent = (data.blitzNum || questionNum) + ' / ' + (data.blitzTotal || totalQuestions);
+    } else {
+      blitzHeader.classList.add('hidden');
+    }
+
+    // Answer area
+    const answerArea = $('#answerArea');
+    answerArea.innerHTML = '';
+
+    if (type === 'standard' || type === 'blitz' || type === 'switchagories' || type === 'steal') {
+      renderMCOptions(answerArea, data.options, categoryId);
+    } else if (type === 'freeText') {
+      renderFreeTextWaiting(answerArea);
+    } else if (type === 'grabBag') {
+      renderGrabBagGrid(answerArea, data.options || data.allOptions);
+    } else if (type === 'closeCall') {
+      renderCloseCallOptions(answerArea, data.options || data.rankedAnswers);
+    } else {
+      // Fallback: MC
+      renderMCOptions(answerArea, data.options, categoryId);
+    }
+
+    // Player answer indicators
+    renderPlayerIndicators();
+
+    // Start timer
+    startTimer(timeLimit, () => {
+      // Time's up — server will handle, we just wait
+    });
+
+    // Set category-colored border on MC options
+    if (data.categoryId) {
+      const cat = getCategoryById(data.categoryId);
+      const optionEls = answerArea.querySelectorAll('.mc-option');
+      optionEls.forEach((el) => {
+        el.style.borderLeftColor = cat.color;
+        el.style.borderLeftWidth = '4px';
+      });
+      const letterEls = answerArea.querySelectorAll('.mc-option-letter');
+      letterEls.forEach((el) => {
+        el.style.background = cat.color + '22';
+        el.style.color = cat.color;
+      });
+    }
+  }
+
+  function renderMCOptions(container, options, categoryId) {
+    if (!options || options.length === 0) return;
+    const letters = ['A', 'B', 'C', 'D'];
+    const grid = document.createElement('div');
+    grid.className = 'mc-options';
+
+    options.forEach((opt, i) => {
+      const div = document.createElement('div');
+      div.className = 'mc-option';
+      div.setAttribute('data-index', i);
+      div.innerHTML =
+        '<span class="mc-option-letter">' + letters[i] + '</span>' +
+        '<span class="mc-option-text">' + escapeHTML(typeof opt === 'string' ? opt : opt.text || '') + '</span>';
+      grid.appendChild(div);
+    });
+
+    container.appendChild(grid);
+  }
+
+  function renderFreeTextWaiting(container) {
+    const div = document.createElement('div');
+    div.className = 'free-text-waiting';
+    div.innerHTML =
+      '<p class="free-text-waiting-text">Players are typing' +
+      '<span class="typing-dots"><span></span><span></span><span></span></span></p>';
+    container.appendChild(div);
+  }
+
+  function renderGrabBagGrid(container, options) {
+    if (!options) return;
+    const grid = document.createElement('div');
+    grid.className = 'grab-bag-grid';
+
+    options.forEach((opt, i) => {
+      const tile = document.createElement('div');
+      tile.className = 'grab-bag-tile';
+      tile.style.animationDelay = (i * 0.04) + 's';
+      tile.setAttribute('data-index', i);
+      tile.textContent = typeof opt === 'string' ? opt : opt.text || '';
+      grid.appendChild(tile);
+    });
+
+    container.appendChild(grid);
+  }
+
+  function renderCloseCallOptions(container, options) {
+    if (!options) return;
+    const list = document.createElement('div');
+    list.className = 'close-call-options';
+
+    options.forEach((opt, i) => {
+      const div = document.createElement('div');
+      div.className = 'close-call-option';
+      div.style.animationDelay = (i * 0.08) + 's';
+      div.setAttribute('data-index', i);
+      div.innerHTML =
+        '<span class="close-call-rank">' + (i + 1) + '</span>' +
+        '<span class="close-call-text">' + escapeHTML(typeof opt === 'string' ? opt : opt.text || '') + '</span>';
+      list.appendChild(div);
+    });
+
+    container.appendChild(list);
+  }
+
+  function renderPlayerIndicators() {
+    const row = $('#playerAnswerRow');
+    // Sort by score descending to match scoreboard order
+    const sorted = state.players.slice().sort((a, b) => (state.scores[b.id] || 0) - (state.scores[a.id] || 0));
+
+    row.innerHTML = '';
+    sorted.forEach((p) => {
+      const div = document.createElement('div');
+      div.className = 'player-indicator';
+      div.setAttribute('data-player-id', p.id);
+
+      // Mini pie
+      const wedgeData = state.wedges[p.id] || {};
+      const miniPie = createWedgePie(wedgeData, 28);
+
+      div.innerHTML =
+        '<span class="indicator-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+        '<span class="indicator-name">' + escapeHTML(p.name) + '</span>' +
+        '<span class="indicator-pie"></span>';
+
+      const pieSlot = div.querySelector('.indicator-pie');
+      pieSlot.appendChild(miniPie);
+      row.appendChild(div);
+    });
+  }
+
+  function markPlayerAnswered(playerId) {
+    state.answeredPlayers.add(playerId);
+    const indicator = document.querySelector('.player-indicator[data-player-id="' + playerId + '"]');
+    if (indicator) {
+      indicator.classList.add('answered');
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: ANSWER REVEAL
+  // ════════════════════════════════════════════════════════════
+
+  function renderAnswerReveal(data) {
+    // data: { correctAnswer, correctIndex, results: [{ playerId, playerName, avatar, answer, correct, points, speedBonus, explanation }], categoryId, roundType }
+    showScreen('answerReveal');
+    stopTimer();
+    AudioManager.playDramaticReveal();
+
+    // Category badge
+    const catBadge = $('#revealCategory');
+    if (data.categoryId) {
+      const cat = getCategoryById(data.categoryId);
+      catBadge.className = 'category-badge ' + cat.id;
+      catBadge.innerHTML = cat.emoji + ' ' + cat.name;
+    }
+
+    // Correct answer — server sends an object { text, index } or { text, acceptableAnswers } etc.
+    const correctText = typeof data.correctAnswer === 'string'
+      ? data.correctAnswer
+      : (data.correctAnswer && data.correctAnswer.text) || 'N/A';
+    $('#correctAnswerText').textContent = correctText;
+
+    // Highlight correct MC option in previous screen (for visual memory)
+    // Not needed since we switched screens
+
+    // Player results
+    const resultsContainer = $('#revealPlayerResults');
+    resultsContainer.innerHTML = '';
+
+    const results = data.results || [];
+    const anyCorrect = results.some(r => r.correct);
+    const anyIncorrect = results.some(r => !r.correct);
+
+    // Play a single result sound instead of per-player sounds
+    setTimeout(() => {
+      if (anyCorrect && !anyIncorrect) {
+        AudioManager.playCorrect();
+      } else if (!anyCorrect && anyIncorrect) {
+        AudioManager.playIncorrect();
+      }
+      // Mixed results: dramatic reveal is enough
+    }, 400);
+
+    results.forEach((r, i) => {
+      const card = document.createElement('div');
+      card.className = 'reveal-player-card ' + (r.correct ? 'is-correct' : 'is-incorrect');
+      card.style.animationDelay = (i * 0.1) + 's';
+
+      let speedHTML = '';
+      if (r.speedBonus && r.speedBonus > 0) {
+        speedHTML = '<span class="speed-bonus-badge">⚡+' + r.speedBonus + '</span>';
+      }
+
+      const pointsClass = r.points > 0 ? 'reveal-points' : 'reveal-points zero';
+      const verdictIcon = r.correct ? '✅' : '❌';
+
+      card.innerHTML =
+        '<span class="reveal-player-avatar">' + (r.playerEmoji || r.avatar || '🎮') + '</span>' +
+        '<div class="reveal-player-info">' +
+        '<div class="reveal-player-name">' + escapeHTML(r.playerName || '') + '</div>' +
+        '<div class="reveal-player-answer">' + escapeHTML(r.answer || 'No answer') + '</div>' +
+        '</div>' +
+        '<span class="reveal-verdict">' + verdictIcon + '</span>' +
+        '<span class="' + pointsClass + '">+' + (r.points || 0) + '</span>' +
+        speedHTML;
+
+      resultsContainer.appendChild(card);
+
+      // Point popup animation for correct answers
+      if (r.correct && r.points > 0) {
+        setTimeout(() => {
+          showPointPopup(card, r.points);
+        }, 300 + i * 200);
+      }
+    });
+
+    // Override section (for freeText rounds)
+    const overrideSection = $('#overrideSection');
+    if (data.roundType === 'freeText' && results.length > 0) {
+      overrideSection.classList.remove('hidden');
+      overrideSection.innerHTML = '<h3 style="margin-bottom:8px; font-family:var(--font-display); font-size:var(--font-size-md);">Host Overrides (press <kbd>O</kbd>)</h3>';
+
+      results.forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'override-row';
+
+        const currentlyCorrect = r.correct;
+        const correctBtnClass = currentlyCorrect ? 'override-btn correct-override' : 'override-btn';
+        const incorrectBtnClass = !currentlyCorrect ? 'override-btn incorrect-override' : 'override-btn';
+
+        row.innerHTML =
+          '<span class="override-player-name">' + escapeHTML(r.playerName || '') + '</span>' +
+          '<span class="override-answer-text">' + escapeHTML(r.answer || '') + '</span>' +
+          '<span class="override-explanation">' + escapeHTML(r.explanation || '') + '</span>' +
+          '<button class="' + correctBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="correct" title="Mark correct">✓</button>' +
+          '<button class="' + incorrectBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="incorrect" title="Mark incorrect">✗</button>';
+
+        overrideSection.appendChild(row);
+      });
+
+      // Override button click handlers
+      overrideSection.querySelectorAll('.override-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const playerId = btn.getAttribute('data-player-id');
+          const verdict = btn.getAttribute('data-verdict');
+          const isCorrect = verdict === 'correct';
+
+          // Update button states in the same row
+          const row = btn.closest('.override-row');
+          const buttons = row.querySelectorAll('.override-btn');
+          buttons.forEach((b) => {
+            b.classList.remove('correct-override', 'incorrect-override');
+          });
+          btn.classList.add(isCorrect ? 'correct-override' : 'incorrect-override');
+
+          // Send override to server
+          if (socket) {
+            socket.emit(EVENTS.HOST_OVERRIDE, { playerId: playerId, correct: isCorrect });
+          }
+        });
+      });
+    } else {
+      overrideSection.classList.add('hidden');
+      overrideSection.innerHTML = '';
+    }
+
+    // Auto-advance bar (5 seconds)
+    startAutoAdvance(5000);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: ROUND RESULTS
+  // ════════════════════════════════════════════════════════════
+
+  function renderRoundResults(data) {
+    // data: { roundNum, scores: [{ playerId, name, avatar, score, roundPoints, wedges: {} }], mvp: { name, avatar, points }, wedgeUpdates: [{ playerId, categoryId }] }
+    showScreen('roundResults');
+
+    $('#roundResultsTitle').textContent = 'ROUND ' + (data.roundNum || state.currentRound) + ' RESULTS';
+
+    // MVP
+    const mvpEl = $('#roundMvp');
+    if (data.mvp) {
+      mvpEl.innerHTML =
+        '<span style="font-size:2rem">' + (data.mvp.emoji || data.mvp.avatar || '🌟') + '</span>' +
+        '<div>' +
+        '<div class="mvp-label">⭐ Round MVP</div>' +
+        '<div class="mvp-name">' + escapeHTML(data.mvp.name || '') + '</div>' +
+        '<div class="mvp-points">+' + (data.mvp.points || 0) + ' pts this round</div>' +
+        '</div>';
+      mvpEl.classList.remove('hidden');
+    } else {
+      mvpEl.classList.add('hidden');
+    }
+
+    // Scoreboard
+    const scoreboard = $('#roundScoreboard');
+    scoreboard.innerHTML = '';
+
+    const scores = (data.scores || []).slice().sort((a, b) => b.score - a.score);
+
+    scores.forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = 'score-card' + (i === 0 ? ' first-place' : '');
+      card.style.animationDelay = (i * 0.12) + 's';
+
+      const wedgePie = createWedgePie(s.wedges || {}, 64);
+
+      card.innerHTML =
+        '<span class="score-card-rank">#' + (i + 1) + '</span>' +
+        '<span class="score-card-avatar">' + (s.emoji || s.avatar || '🎮') + '</span>' +
+        '<span class="score-card-name">' + escapeHTML(s.name || '') + '</span>' +
+        '<div class="score-card-pie"></div>' +
+        '<span class="score-card-score">' + (s.score || 0) + '</span>';
+
+      const pieSlot = card.querySelector('.score-card-pie');
+      pieSlot.appendChild(wedgePie);
+
+      scoreboard.appendChild(card);
+
+      // Update local state
+      state.scores[s.playerId] = s.score;
+      state.wedges[s.playerId] = s.wedges || {};
+    });
+
+    // Animate wedge earns
+    if (data.wedgeUpdates && data.wedgeUpdates.length > 0) {
+      data.wedgeUpdates.forEach((wu, i) => {
+        setTimeout(() => {
+          const cards = scoreboard.querySelectorAll('.score-card');
+          // Find the card for this player
+          const playerScore = scores.findIndex((s) => s.playerId === wu.playerId);
+          if (playerScore >= 0 && cards[playerScore]) {
+            const pie = cards[playerScore].querySelector('.wedge-pie-container');
+            if (pie) animateWedgeEarn(pie, wu.categoryId);
+          }
+        }, 1500 + i * 800);
+      });
+    }
+
+    // Auto-advance after 6 seconds
+    startAutoAdvance(6000);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: ENDGAME
+  // ════════════════════════════════════════════════════════════
+
+  function renderEndgame(data) {
+    // data: { type, typeName, description, spotlightPlayers: [{ id, name, avatar, score }] }
+    showScreen('endgame');
+    state.isEndgame = true;
+
+    $('#endgameTypeName').textContent = data.typeName || 'Final Round';
+    $('#endgameTypeDesc').textContent = data.description || '';
+
+    const spotlight = $('#endgameSpotlight');
+    spotlight.innerHTML = '';
+
+    if (data.spotlightPlayers && data.spotlightPlayers.length > 0) {
+      data.spotlightPlayers.forEach((p, i) => {
+        const card = document.createElement('div');
+        card.className = 'spotlight-card';
+        card.style.animationDelay = (0.3 + i * 0.15) + 's';
+        card.innerHTML =
+          '<span class="spotlight-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+          '<span class="spotlight-name">' + escapeHTML(p.name || '') + '</span>' +
+          '<span class="spotlight-score">' + (p.score || 0) + ' pts</span>';
+        spotlight.appendChild(card);
+      });
+    }
+
+    AudioManager.playDramaticReveal();
+
+    // Auto-advance to game over after 5 seconds
+    autoAdvanceTimeout = setTimeout(() => {
+      advanceFromServer();
+    }, 5000);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // RENDER: GAME OVER
+  // ════════════════════════════════════════════════════════════
+
+  function renderGameOver(data) {
+    // data: { winner: { name, avatar, score }, finalScores: [...], awards: [{ icon, name, winner, stat }] }
+    showScreen('gameOver');
+    AudioManager.playGameOver();
+    Confetti.fire(200);
+    state.isEndgame = false;
+
+    // Winner
+    const winner = data.winner || {};
+    $('#winnerName').textContent = (winner.emoji || winner.avatar || '🏆') + ' ' + (winner.name || 'Winner');
+
+    // Final scoreboard
+    const scoreboard = $('#finalScoreboard');
+    scoreboard.innerHTML = '';
+
+    const finalScores = (data.finalScores || []).slice().sort((a, b) => b.score - a.score);
+
+    finalScores.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.className = 'final-score-row' + (i === 0 ? ' winner-row' : '');
+      row.style.animationDelay = (0.3 + i * 0.12) + 's';
+
+      const wedgePie = createWedgePie(s.wedges || {}, 48);
+
+      row.innerHTML =
+        '<span class="final-rank">' + (i === 0 ? '👑' : '#' + (i + 1)) + '</span>' +
+        '<span class="final-avatar">' + (s.emoji || s.avatar || '🎮') + '</span>' +
+        '<span class="final-name">' + escapeHTML(s.name || '') + '</span>' +
+        '<span class="final-pie"></span>' +
+        '<span class="final-score-value">' + (s.score || 0) + '</span>';
+
+      const pieSlot = row.querySelector('.final-pie');
+      pieSlot.appendChild(wedgePie);
+
+      scoreboard.appendChild(row);
+    });
+
+    // Awards
+    const awardsGrid = $('#awardsGrid');
+    awardsGrid.innerHTML = '';
+
+    const awards = data.awards || [];
+    awards.forEach((a) => {
+      const card = document.createElement('div');
+      card.className = 'award-card';
+      card.innerHTML =
+        '<span class="award-icon">' + (a.icon || '🎖️') + '</span>' +
+        '<span class="award-name">' + escapeHTML(a.name || '') + '</span>' +
+        '<span class="award-winner">' + escapeHTML(a.winner || '') + '</span>' +
+        '<span class="award-stat">' + escapeHTML(a.stat || '') + '</span>';
+      awardsGrid.appendChild(card);
+    });
+
+    // Second burst of confetti
+    setTimeout(() => Confetti.fire(80), 2000);
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // AUTO-ADVANCE HELPER
+  // ════════════════════════════════════════════════════════════
+
+  function startAutoAdvance(durationMs) {
+    clearTimeout(autoAdvanceTimeout);
+    clearInterval(autoAdvanceInterval);
+
+    const fill = $('#revealAdvanceBar');
+    if (!fill) return;
+
+    let elapsed = 0;
+    const step = 50;
+    fill.style.width = '0%';
+
+    autoAdvanceInterval = setInterval(() => {
+      elapsed += step;
+      fill.style.width = Math.min(100, (elapsed / durationMs) * 100) + '%';
+    }, step);
+
+    autoAdvanceTimeout = setTimeout(() => {
+      clearInterval(autoAdvanceInterval);
+      advanceFromServer();
+    }, durationMs);
+  }
+
+  function advanceFromServer() {
+    if (socket) {
+      socket.emit(EVENTS.HOST_ADVANCE);
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // SOCKET CONNECTION & EVENT HANDLERS
+  // ════════════════════════════════════════════════════════════
+
+  function connectSocket() {
+    socket = io({ query: { role: 'host' } });
+
+    socket.on('connect', () => {
+      console.log('[Host] Connected to server');
+    });
+
+    socket.on('disconnect', () => {
+      console.log('[Host] Disconnected from server');
+    });
+
+    socket.on('reconnect', () => {
+      console.log('[Host] Reconnected to server');
+    });
+
+    // ── Player Events ──
+
+    socket.on(EVENTS.PLAYER_JOINED, (data) => {
+      // data: { players: [...] } or { player: {...} }
+      if (data.players) {
+        renderLobbyPlayers(data.players);
+      } else if (data.player) {
+        state.players.push(data.player);
+        renderLobbyPlayers(state.players);
+      }
+    });
+
+    socket.on(EVENTS.PLAYER_LEFT, (data) => {
+      if (data.players) {
+        renderLobbyPlayers(data.players);
+      } else if (data.playerId) {
+        state.players = state.players.filter((p) => p.id !== data.playerId);
+        renderLobbyPlayers(state.players);
+      }
+    });
+
+    socket.on(EVENTS.LOBBY_UPDATE, (data) => {
+      if (data.players) {
+        renderLobbyPlayers(data.players);
+      }
+    });
+
+    // ── Game Flow Events ──
+
+    socket.on(EVENTS.GAME_LOADING, (data) => {
+      renderLoading(data.progress || 10);
+    });
+
+    socket.on(EVENTS.GAME_ROUND_INTRO, (data) => {
+      renderRoundIntro(data);
+    });
+
+    socket.on(EVENTS.GAME_QUESTION, (data) => {
+      renderQuestion(data);
+    });
+
+    socket.on(EVENTS.GAME_PLAYER_ANSWERED, (data) => {
+      // data: { playerId }
+      if (data.playerId) {
+        markPlayerAnswered(data.playerId);
+      }
+    });
+
+    socket.on(EVENTS.GAME_ANSWER_REVEAL, (data) => {
+      renderAnswerReveal(data);
+    });
+
+    socket.on(EVENTS.GAME_ROUND_RESULTS, (data) => {
+      renderRoundResults(data);
+    });
+
+    socket.on(EVENTS.GAME_WEDGE_AWARDED, (data) => {
+      // Update local wedge state
+      if (data.playerId && data.categoryId) {
+        if (!state.wedges[data.playerId]) state.wedges[data.playerId] = {};
+        state.wedges[data.playerId][data.categoryId] = true;
+      }
+      // Play wedge earned sound
+      AudioManager.playWedgeEarned();
+      // Update scoreboard if currently showing round results
+      if (data.scores) {
+        data.scores.forEach((s) => {
+          state.scores[s.id] = s.score;
+          state.wedges[s.id] = s.wedges || {};
+        });
+      }
+    });
+
+    socket.on(EVENTS.GAME_ENDGAME, (data) => {
+      renderEndgame(data);
+    });
+
+    socket.on(EVENTS.GAME_ENDGAME_QUESTION, (data) => {
+      // Endgame questions reuse the question renderer
+      renderQuestion(data);
+    });
+
+    socket.on(EVENTS.GAME_OVER, (data) => {
+      renderGameOver(data);
+    });
+
+    socket.on(EVENTS.GAME_PAUSED, () => {
+      isPaused = true;
+      $('#pauseOverlay').classList.remove('hidden');
+    });
+
+    socket.on(EVENTS.GAME_RESUMED, () => {
+      isPaused = false;
+      $('#pauseOverlay').classList.add('hidden');
+    });
+
+    socket.on(EVENTS.GAME_ERROR, (data) => {
+      console.error('[Host] Game error:', data);
+    });
+
+    socket.on(EVENTS.RETURN_TO_LOBBY, (data) => {
+      showScreen('lobby');
+      if (data && data.players) {
+        renderLobbyPlayers(data.players);
+      }
+    });
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // KEYBOARD SHORTCUTS
+  // ════════════════════════════════════════════════════════════
+
+  document.addEventListener('keydown', (e) => {
+    // Resume audio context on any key press
+    if (AudioManager.ctx && AudioManager.ctx.state === 'suspended') {
+      AudioManager.ctx.resume();
+    }
+
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        handleSpacePress();
+        break;
+      case 'KeyN':
+        e.preventDefault();
+        handleForceSkip();
+        break;
+      case 'KeyP':
+        handlePauseToggle();
+        break;
+      case 'KeyO':
+        handleOverrideToggle();
+        break;
+      case 'Escape':
+        handleEscape();
+        break;
+    }
+  });
+
+  function handleForceSkip() {
+    if (currentScreen === 'lobby' || currentScreen === 'gameOver') return;
+    // Force advance — clears all timers and tells server to move on
+    clearTimeout(autoAdvanceTimeout);
+    clearInterval(autoAdvanceInterval);
+    clearTimeout(roundIntroTimeout);
+    clearInterval(roundIntroInterval);
+    stopTimer();
+    advanceFromServer();
+    console.log('[Host] Force-skipped via N key');
+  }
+
+  function handleSpacePress() {
+    if (currentScreen === 'lobby') {
+      const btn = $('#startGameBtn');
+      if (!btn.disabled) {
+        startGame();
+      }
+    } else if (currentScreen === 'answerReveal' || currentScreen === 'roundResults' || currentScreen === 'endgame') {
+      // Advance early
+      clearTimeout(autoAdvanceTimeout);
+      clearInterval(autoAdvanceInterval);
+      advanceFromServer();
+    } else if (currentScreen === 'roundIntro') {
+      clearTimeout(roundIntroTimeout);
+      clearInterval(roundIntroInterval);
+      advanceFromServer();
+    } else if (currentScreen === 'gameOver') {
+      // Convenience: space on game over returns to lobby
+      if (socket) socket.emit(EVENTS.RETURN_TO_LOBBY);
+      showScreen('lobby');
+    }
+  }
+
+  function handlePauseToggle() {
+    if (!socket) return;
+    if (isPaused) {
+      socket.emit(EVENTS.HOST_RESUME);
+    } else {
+      socket.emit(EVENTS.HOST_PAUSE);
+    }
+  }
+
+  function handleOverrideToggle() {
+    if (currentScreen !== 'answerReveal') return;
+    const section = $('#overrideSection');
+    if (section) {
+      section.classList.toggle('hidden');
+    }
+  }
+
+  function handleEscape() {
+    if (currentScreen !== 'lobby') {
+      if (confirm('Return to lobby? Current game will be lost.')) {
+        if (socket) {
+          socket.emit(EVENTS.RETURN_TO_LOBBY);
+        }
+        showScreen('lobby');
+      }
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // LOBBY CONTROLS
+  // ════════════════════════════════════════════════════════════
+
+  function initLobbyControls() {
+    // Round count buttons
+    const roundBtns = $$('#roundCountButtons .setting-btn');
+    roundBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        roundBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.settings.rounds = parseInt(btn.getAttribute('data-value'), 10);
+        updateEstimatedDuration();
+      });
+    });
+
+    // Difficulty buttons
+    const diffBtns = $$('#difficultyButtons .setting-btn');
+    diffBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        diffBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.settings.difficulty = btn.getAttribute('data-value');
+        updateEstimatedDuration();
+      });
+    });
+
+    // Mode buttons (Live / Test)
+    const modeBtns = $$('#modeButtons .setting-btn');
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.settings.testMode = btn.getAttribute('data-value') === 'test';
+        const hint = document.getElementById('modeHint');
+        if (hint) {
+          hint.textContent = state.settings.testMode
+            ? '1 player OK · No API calls · Hardcoded questions'
+            : '';
+        }
+        updateStartButton();
+      });
+    });
+
+    // Start game button
+    $('#startGameBtn').addEventListener('click', startGame);
+
+    // Play Again / Back to Lobby
+    $('#playAgainBtn').addEventListener('click', () => {
+      startGame();
+    });
+
+    $('#backToLobbyBtn').addEventListener('click', () => {
+      if (socket) {
+        socket.emit(EVENTS.RETURN_TO_LOBBY);
+      }
+      showScreen('lobby');
+    });
+
+    // Initial duration estimate
+    updateEstimatedDuration();
+  }
+
+  /**
+   * Estimate game duration based on settings.
+   * Avg per round: ~2.5 min (questions + timer + reveals + intro + results)
+   * Plus ~1 min for loading + endgame
+   */
+  function updateEstimatedDuration() {
+    const rounds = state.settings.rounds || 5;
+    // Average round time: questions × (timer + reveal) + intro + results
+    // Standard: 5q × (15s+5s) + 4s + 10s = ~114s ≈ 2 min
+    // Free Text: 3q × (30s+5s) + 4s + 10s = ~119s ≈ 2 min
+    // Blitz: 10q × 6s + 4s + 10s = ~74s ≈ 1.2 min
+    // Close Call: 3q × (15s+5s) + 4s + 10s = ~74s ≈ 1.2 min
+    // Switchagories: 6q × (15s+5s) + 4s + 10s = ~134s ≈ 2.2 min
+    // Average across types ≈ 2 min/round + overhead
+    const avgMinPerRound = 2.5;
+    const overhead = 1.5; // loading + endgame + game over
+    const totalMin = Math.round(rounds * avgMinPerRound + overhead);
+    const low = Math.max(totalMin - 2, rounds);
+    const high = totalMin + 3;
+    const el = document.getElementById('durationText');
+    if (el) {
+      el.textContent = 'Est. ~' + low + '–' + high + ' min';
+    }
+  }
+
+  function startGame() {
+    const minPlayers = state.settings.testMode ? 1 : 2;
+    if (state.players.length < minPlayers) return;
+    if (socket) {
+      socket.emit(EVENTS.HOST_START_GAME, {
+        rounds: state.settings.rounds,
+        difficulty: state.settings.difficulty,
+        testMode: state.settings.testMode,
+        totalRounds: state.settings.rounds,
+      });
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // SERVER INFO / QR CODE
+  // ════════════════════════════════════════════════════════════
+
+  function fetchServerInfo() {
+    fetch('/api/server-info')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.qrDataUrl) {
+          $('#qrCode').src = data.qrDataUrl;
+        }
+        if (data.playerUrl) {
+          $('#joinUrl').textContent = data.playerUrl;
+        }
+      })
+      .catch((err) => {
+        console.warn('[Host] Could not fetch server info:', err);
+        $('#joinUrl').textContent = 'Server info unavailable';
+      });
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // INIT
+  // ════════════════════════════════════════════════════════════
+
+  function init() {
+    Confetti.init();
+    connectSocket();
+    initLobbyControls();
+    fetchServerInfo();
+    showScreen('lobby');
+
+    // Resume AudioContext on first user interaction
+    document.addEventListener(
+      'click',
+      () => {
+        AudioManager._init();
+      },
+      { once: true }
+    );
+  }
+
+  // Wait for DOM
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

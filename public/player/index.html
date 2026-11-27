@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <title>Wedge Wars — Player</title>
+  <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/player/player.css">
+</head>
+<body>
+
+  <!-- ─── Timer Bar (fixed at top, visible during questions) ─── -->
+  <div id="timerBar" class="timer-bar hidden">
+    <div id="timerBarFill" class="timer-bar__fill"></div>
+  </div>
+
+  <!-- ─── Connection Status ─── -->
+  <div id="connectionStatus" class="connection-status hidden">
+    <span class="connection-dot"></span>
+    <span id="connectionText">Reconnecting…</span>
+  </div>
+
+  <!-- ─── Reconnection Overlay ─── -->
+  <div id="reconnectOverlay" class="reconnect-overlay hidden">
+    <div class="reconnect-overlay__content glass-panel">
+      <div class="animate-spin" style="font-size:2rem;">⏳</div>
+      <p>Connection lost</p>
+      <p class="text-muted">Reconnecting…</p>
+    </div>
+  </div>
+
+  <!-- ─── Score Popup (floats up on correct answer) ─── -->
+  <div id="scorePopup" class="score-popup hidden"></div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: JOIN
+       ════════════════════════════════════════════════════════════ -->
+  <section id="join" class="screen screen--active">
+    <div class="screen__inner">
+      <div class="join__header">
+        <h1 class="join__title">Double J's Arcade<br><span class="join__title-accent">Wedge Wars</span></h1>
+        <p class="text-muted">Enter your name and pick an avatar to join!</p>
+      </div>
+
+      <div class="join__form glass-panel">
+        <!-- Selected emoji preview -->
+        <div class="join__emoji-preview" id="emojiPreview">❓</div>
+
+        <!-- Username -->
+        <input
+          type="text"
+          id="usernameInput"
+          class="join__input"
+          placeholder="Enter your name"
+          maxlength="20"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="words"
+          spellcheck="false"
+        >
+
+        <!-- Emoji picker -->
+        <div class="join__emoji-grid" id="emojiGrid">
+          <!-- Filled by JS from AVATAR_EMOJIS -->
+        </div>
+
+        <!-- Error message -->
+        <p id="joinError" class="join__error hidden"></p>
+
+        <!-- Join button -->
+        <button id="joinBtn" class="btn btn-primary join__btn" disabled>
+          Join Game
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: WAITING (after join, before game starts)
+       ════════════════════════════════════════════════════════════ -->
+  <section id="waiting" class="screen hidden">
+    <div class="screen__inner screen__inner--center">
+      <div class="waiting__card glass-panel">
+        <div class="waiting__emoji" id="waitingEmoji">🎮</div>
+        <h2 class="waiting__heading">You're in! 🎉</h2>
+        <p class="waiting__name" id="waitingName">Player</p>
+        <div class="waiting__divider"></div>
+        <p class="waiting__status animate-pulse">Waiting for host to start the game…</p>
+        <p class="waiting__count" id="playerCount">0 players connected</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: QUESTION (all round types rendered here)
+       ════════════════════════════════════════════════════════════ -->
+  <section id="question" class="screen hidden">
+    <div class="screen__inner">
+      <!-- Category + round info header -->
+      <div class="question__header">
+        <div id="categoryBadge" class="category-badge">Category</div>
+        <div id="roundTypeBadge" class="question__round-type">Standard</div>
+        <div id="questionCounter" class="question__counter hidden">1/10</div>
+      </div>
+
+      <!-- Question text -->
+      <div class="question__text-wrap glass-panel">
+        <p id="questionText" class="question__text">Question goes here?</p>
+      </div>
+
+      <!-- Answer area (filled dynamically by JS) -->
+      <div id="answerArea" class="question__answers stagger-children">
+        <!-- MC buttons, free-text input, buzz button, etc. rendered here -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: WAITING FOR RESULTS (after submitting answer)
+       ════════════════════════════════════════════════════════════ -->
+  <section id="waitingResults" class="screen hidden">
+    <div class="screen__inner screen__inner--center">
+      <div class="waiting-results__card glass-panel">
+        <div class="waiting-results__icon">✅</div>
+        <h2>Answer submitted!</h2>
+        <p class="text-muted waiting-results__dots">Waiting for other players<span class="dots"></span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: RESULT (brief per-question result)
+       ════════════════════════════════════════════════════════════ -->
+  <section id="result" class="screen hidden">
+    <div class="screen__inner screen__inner--center">
+      <div class="result__card glass-panel">
+        <div id="resultIcon" class="result__icon">✅</div>
+        <h2 id="resultHeading" class="result__heading">Correct!</h2>
+        <p id="resultAnswer" class="result__answer hidden"></p>
+        <div id="resultPoints" class="result__points">+100</div>
+        <p class="result__total">Total: <span id="resultTotal">0</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: ROUND RESULTS
+       ════════════════════════════════════════════════════════════ -->
+  <section id="roundResults" class="screen hidden">
+    <div class="screen__inner screen__inner--center">
+      <div class="round-results__card glass-panel">
+        <h2 class="round-results__heading">Round Complete!</h2>
+        <div id="roundRank" class="round-results__rank">#1</div>
+        <div id="roundScore" class="round-results__score">0</div>
+        <p class="round-results__score-label">points</p>
+
+        <!-- Mini wedge pie -->
+        <div id="wedgePie" class="round-results__pie">
+          <svg viewBox="0 0 100 100" class="wedge-svg">
+            <circle cx="50" cy="50" r="46" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+            <!-- 6 wedge paths filled by JS -->
+            <path id="wedge-geo" d="M50,50 L50,4 A46,46 0 0,1 89.84,27 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+            <path id="wedge-ent" d="M50,50 L89.84,27 A46,46 0 0,1 89.84,73 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+            <path id="wedge-hist" d="M50,50 L89.84,73 A46,46 0 0,1 50,96 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+            <path id="wedge-art" d="M50,50 L50,96 A46,46 0 0,1 10.16,73 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+            <path id="wedge-sci" d="M50,50 L10.16,73 A46,46 0 0,1 10.16,27 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+            <path id="wedge-sport" d="M50,50 L10.16,27 A46,46 0 0,1 50,4 Z" fill="transparent" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+          </svg>
+        </div>
+
+        <!-- New wedge earned (hidden by default) -->
+        <div id="wedgeEarned" class="round-results__wedge-earned hidden">
+          <span id="wedgeEarnedEmoji" class="round-results__wedge-emoji">🌍</span>
+          <span id="wedgeEarnedText">Geography wedge earned!</span>
+        </div>
+
+        <p class="round-results__next animate-pulse">Next round starting soon…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: GAME OVER
+       ════════════════════════════════════════════════════════════ -->
+  <section id="gameOver" class="screen hidden">
+    <div class="screen__inner screen__inner--center">
+      <div class="game-over__card glass-panel">
+        <div id="confettiContainer" class="game-over__confetti"></div>
+        <div id="gameOverRank" class="game-over__rank">1st</div>
+        <h2 class="game-over__heading">Game Over!</h2>
+        <div id="gameOverScore" class="game-over__score">0</div>
+        <p class="game-over__score-label">Final Score</p>
+
+        <div id="gameOverWedges" class="game-over__wedges">
+          <!-- Small wedge indicators -->
+        </div>
+
+        <div id="gameOverAwards" class="game-over__awards">
+          <!-- Personal awards listed here -->
+        </div>
+
+        <button id="playAgainBtn" class="btn btn-primary join__btn">
+          Play Again
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scripts -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/socket-helpers.js"></script>
+  <script src="/player/player.js"></script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Double J's Arcade Wedge Wars — Host Display</title>
+  <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/host/host.css">
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════
+       CONFETTI CANVAS OVERLAY
+       ══════════════════════════════════════════════════════════ -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- ══════════════════════════════════════════════════════════
+       LOBBY SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="lobby" class="screen active">
+    <div class="lobby-container">
+      <!-- Title Area -->
+      <div class="lobby-header">
+        <h1 class="game-title">Double J's Arcade<br><span class="title-accent">Wedge Wars</span></h1>
+        <p class="game-subtitle">🎯 The Ultimate Trivia Showdown</p>
+      </div>
+
+      <div class="lobby-body">
+        <!-- Left: QR Code & Join Info -->
+        <div class="lobby-join glass-panel">
+          <h2 class="join-heading">Join the Game</h2>
+          <div class="qr-code-wrapper">
+            <img id="qrCode" src="" alt="QR Code to join" class="qr-code-img">
+          </div>
+          <p class="join-url" id="joinUrl">Searching for server...</p>
+          <p class="join-hint">Scan QR code or visit the URL on your phone</p>
+        </div>
+
+        <!-- Center: Players -->
+        <div class="lobby-players">
+          <h2 class="section-label">Players <span id="playerCount" class="player-count-badge">0</span></h2>
+          <div id="playerList" class="player-grid">
+            <div class="player-empty-state">
+              <span class="empty-icon">📱</span>
+              <p>Waiting for players to join...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Settings -->
+        <div class="lobby-settings glass-panel">
+          <h2 class="section-label">Game Settings</h2>
+
+          <div class="setting-group">
+            <label class="setting-label">Rounds</label>
+            <div class="setting-buttons" id="roundCountButtons">
+              <button class="btn btn-glass setting-btn" data-value="3">3</button>
+              <button class="btn btn-glass setting-btn active" data-value="5">5</button>
+              <button class="btn btn-glass setting-btn" data-value="7">7</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Difficulty</label>
+            <div class="setting-buttons" id="difficultyButtons">
+              <button class="btn btn-glass setting-btn active" data-value="standard">Standard</button>
+              <button class="btn btn-glass setting-btn" data-value="family">Family</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Mode</label>
+            <div class="setting-buttons" id="modeButtons">
+              <button class="btn btn-glass setting-btn active" data-value="live">🎯 Live</button>
+              <button class="btn btn-glass setting-btn" data-value="test">🧪 Test</button>
+            </div>
+            <p class="setting-hint" id="modeHint"></p>
+          </div>
+
+          <button id="startGameBtn" class="btn btn-primary start-btn" disabled>
+            <span>Start Game</span>
+          </button>
+          <p class="start-hint" id="startHint">Need at least 2 players</p>
+          <div class="estimated-duration" id="estimatedDuration">
+            <span class="duration-icon">⏱️</span>
+            <span class="duration-text" id="durationText">Est. ~15 min</span>
+          </div>
+          <p class="keyboard-hint">Press <kbd>SPACE</kbd> to start · <kbd>N</kbd> to skip</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       LOADING SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="loading" class="screen hidden">
+    <div class="loading-container">
+      <div class="loading-spinner">
+        <svg viewBox="0 0 120 120" class="spinner-wedge-pie">
+          <g class="spinner-group">
+            <path d="M60,60 L60,10 A50,50 0 0,1 103.3,35 Z" fill="#00b4ff" opacity="0.8"/>
+            <path d="M60,60 L103.3,35 A50,50 0 0,1 103.3,85 Z" fill="#ff4da6" opacity="0.8"/>
+            <path d="M60,60 L103.3,85 A50,50 0 0,1 60,110 Z" fill="#ffd700" opacity="0.8"/>
+            <path d="M60,60 L60,110 A50,50 0 0,1 16.7,85 Z" fill="#a855f7" opacity="0.8"/>
+            <path d="M60,60 L16.7,85 A50,50 0 0,1 16.7,35 Z" fill="#22c55e" opacity="0.8"/>
+            <path d="M60,60 L16.7,35 A50,50 0 0,1 60,10 Z" fill="#ff8c00" opacity="0.8"/>
+          </g>
+        </svg>
+      </div>
+      <h2 class="loading-text">Generating Questions<span class="loading-dots">...</span></h2>
+      <div class="loading-progress-bar">
+        <div class="loading-progress-fill" id="loadingProgress"></div>
+      </div>
+      <p class="loading-tip" id="loadingTip">Did you know? The first modern trivia game was invented in 1979.</p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       ROUND INTRO SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="roundIntro" class="screen hidden">
+    <div class="round-intro-container">
+      <p class="round-intro-label">ROUND</p>
+      <h1 class="round-intro-number" id="roundNumber">1</h1>
+      <div class="round-intro-type">
+        <span class="round-type-icon" id="roundTypeIcon">📝</span>
+        <h2 class="round-type-name" id="roundTypeName">Standard</h2>
+      </div>
+      <p class="round-type-desc" id="roundTypeDesc">Multiple choice — everyone answers at once.</p>
+      <div id="roundCategory" class="category-badge round-intro-category"></div>
+      <div class="round-intro-progress-bar">
+        <div class="round-intro-progress-fill" id="roundIntroProgress"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       QUESTION SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="question" class="screen hidden">
+    <div class="question-container">
+      <!-- Top Bar: Category + Question Number + Timer -->
+      <div class="question-top-bar">
+        <div id="questionCategory" class="category-badge"></div>
+        <span class="question-number" id="questionNumber">Question 1 of 5</span>
+        <div class="timer-circle" id="timerCircle">
+          <svg viewBox="0 0 100 100">
+            <circle class="timer-bg" cx="50" cy="50" r="45"/>
+            <circle class="timer-progress" id="timerProgress" cx="50" cy="50" r="45"/>
+          </svg>
+          <div class="timer-text" id="timerText">30</div>
+        </div>
+      </div>
+
+      <!-- Blitz Header (hidden unless blitz round) -->
+      <div id="blitzHeader" class="blitz-header hidden">
+        <span class="blitz-label">⚡ BLITZ</span>
+        <span class="blitz-count" id="blitzCount">1 / 10</span>
+      </div>
+
+      <!-- Question Text -->
+      <h2 class="question-text" id="questionText">Loading question...</h2>
+
+      <!-- Answer Area (dynamically filled by JS) -->
+      <div id="answerArea" class="answer-area"></div>
+
+      <!-- Player Answer Indicators -->
+      <div class="player-answer-row" id="playerAnswerRow"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       ANSWER REVEAL SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="answerReveal" class="screen hidden">
+    <div class="reveal-container">
+      <div class="reveal-header">
+        <div id="revealCategory" class="category-badge"></div>
+        <h2 class="reveal-label">Answer</h2>
+      </div>
+
+      <!-- Correct Answer Display -->
+      <div class="correct-answer-card glass-panel-strong" id="correctAnswerCard">
+        <span class="correct-icon">✓</span>
+        <span class="correct-text" id="correctAnswerText">Correct Answer</span>
+      </div>
+
+      <!-- Player Results -->
+      <div class="reveal-player-results stagger-children" id="revealPlayerResults"></div>
+
+      <!-- Free-text Overrides (shown only for freeText rounds) -->
+      <div id="overrideSection" class="override-section hidden"></div>
+
+      <!-- Auto-advance bar -->
+      <div class="auto-advance-bar">
+        <div class="auto-advance-fill" id="revealAdvanceBar"></div>
+      </div>
+      <p class="advance-hint">Press <kbd>SPACE</kbd> to continue</p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       ROUND RESULTS SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="roundResults" class="screen hidden">
+    <div class="round-results-container">
+      <h1 class="round-results-title" id="roundResultsTitle">ROUND 1 RESULTS</h1>
+      <div class="round-mvp glass-panel" id="roundMvp"></div>
+      <div class="scoreboard" id="roundScoreboard"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       ENDGAME SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="endgame" class="screen hidden">
+    <div class="endgame-container">
+      <h1 class="endgame-title">⚔️ FINAL ROUND</h1>
+      <h2 class="endgame-type-name" id="endgameTypeName">Final Showdown</h2>
+      <p class="endgame-type-desc" id="endgameTypeDesc">The top players face off in a final showdown!</p>
+      <div class="endgame-spotlight" id="endgameSpotlight"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       GAME OVER SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="gameOver" class="screen hidden">
+    <div class="gameover-container">
+      <div class="trophy-area">
+        <span class="trophy-icon">🏆</span>
+      </div>
+      <h1 class="winner-name" id="winnerName">Winner!</h1>
+      <p class="winner-subtitle">Trivia Champion</p>
+
+      <!-- Final Scoreboard -->
+      <div class="final-scoreboard" id="finalScoreboard"></div>
+
+      <!-- Awards -->
+      <h2 class="awards-title">🎖️ Post-Game Awards</h2>
+      <div class="awards-grid stagger-children" id="awardsGrid"></div>
+
+      <!-- Actions -->
+      <div class="gameover-actions">
+        <button id="playAgainBtn" class="btn btn-primary">Play Again</button>
+        <button id="backToLobbyBtn" class="btn btn-glass">Back to Lobby</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       PAUSE OVERLAY
+       ══════════════════════════════════════════════════════════ -->
+  <div id="pauseOverlay" class="pause-overlay hidden">
+    <div class="pause-content glass-panel-strong">
+      <h1>⏸️ Game Paused</h1>
+      <p>Press <kbd>P</kbd> to resume</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SCRIPTS
+       ══════════════════════════════════════════════════════════ -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/socket-helpers.js"></script>
+  <script src="/host/host.js"></script>
+</body>
+</html>

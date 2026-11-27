@@ -1,0 +1,17 @@
+{
+  "name": "wedge-wars",
+  "version": "1.0.0",
+  "description": "Double J's Arcade Wedge Wars - A locally-hosted multiplayer trivia party game",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  }
+}

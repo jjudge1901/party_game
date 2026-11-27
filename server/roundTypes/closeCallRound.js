@@ -1,0 +1,63 @@
+/* ============================================================
+   Double J's Arcade Wedge Wars — Close Call Round Type
+   ============================================================ */
+
+const { calculatePoints } = require('../scoring');
+
+const config = {
+  questionsCount: 3,
+  timerSeconds: 20,
+  inputType: 'closeCall',
+};
+
+/**
+ * Format question data for the host/TV display.
+ * Host sees the ranked order.
+ */
+function formatQuestionForHost(questionData) {
+  return {
+    question: questionData.question,
+    rankedAnswers: questionData.rankedAnswers,
+    category: questionData.category,
+  };
+}
+
+/**
+ * Format question data for the player's phone.
+ * Players see the options shuffled — they must pick the best one.
+ * We attach shuffleMap so we can map back to the original rank.
+ */
+function formatQuestionForPlayer(questionData) {
+  // Create a shuffled version of the ranked answers
+  const indices = [0, 1, 2, 3, 4];
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  const shuffledOptions = indices.map(i => questionData.rankedAnswers[i]);
+
+  return {
+    question: questionData.question,
+    options: shuffledOptions,
+    category: questionData.category,
+    _shuffleMap: indices, // internal: maps shuffled index → original rank
+  };
+}
+
+/**
+ * Score a player's answer.
+ * @param {number} answer - selected index in the shuffled list
+ * @param {object} questionData - original question data
+ * @param {number} answerOrder - not used for closeCall
+ * @param {*} _isCorrect - not used
+ * @param {number[]} shuffleMap - maps shuffled index → original rank
+ * @returns {{ correct: boolean, points: number, rankPicked: number }}
+ */
+function scoreAnswer(answer, questionData, answerOrder, _isCorrect, shuffleMap) {
+  const rankPicked = shuffleMap ? shuffleMap[answer] : answer;
+  // All answers are "correct" in close call, but points vary by rank
+  const points = calculatePoints('closeCall', true, 0, { rankPicked });
+  return { correct: true, points, rankPicked };
+}
+
+module.exports = { config, formatQuestionForHost, formatQuestionForPlayer, scoreAnswer };
