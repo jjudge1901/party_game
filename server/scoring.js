@@ -92,21 +92,6 @@ function getWedgeCount(totalScore, totalRounds) {
 }
 
 /**
- * Get wedge colors assigned round-robin from category colors.
- */
-function getWedgeColors(wedgeCount) {
-  const colors = [];
-  for (let i = 0; i < wedgeCount; i++) {
-    colors.push({
-      color: CATEGORIES[i % CATEGORIES.length].color,
-      categoryId: CATEGORIES[i % CATEGORIES.length].id,
-      categoryName: CATEGORIES[i % CATEGORIES.length].name,
-    });
-  }
-  return colors;
-}
-
-/**
  * Create a fresh player stats object.
  */
 function createPlayerStats() {
@@ -310,7 +295,6 @@ module.exports = {
   setTotalRounds,
   calculatePoints,
   getWedgeCount,
-  getWedgeColors,
   createPlayerStats,
   updateStats,
   generateAwards,

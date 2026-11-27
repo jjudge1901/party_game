@@ -403,11 +403,6 @@
     return CATEGORIES.find((c) => c.id.toLowerCase() === key || c.name.toLowerCase() === key) || CATEGORIES[0];
   }
 
-  function getCategoryBadgeHTML(categoryId) {
-    const cat = getCategoryById(categoryId);
-    return '<span class="category-badge ' + cat.id + '">' + cat.emoji + ' ' + cat.name + '</span>';
-  }
-
   function getRoundTypeById(id) {
     return ROUND_TYPES.find((r) => r.id === id) || ROUND_TYPES[0];
   }
@@ -1136,16 +1131,6 @@
 
     // ── Player Events ──
 
-    socket.on(EVENTS.PLAYER_JOINED, (data) => {
-      // data: { players: [...] } or { player: {...} }
-      if (data.players) {
-        renderLobbyPlayers(data.players);
-      } else if (data.player) {
-        state.players.push(data.player);
-        renderLobbyPlayers(state.players);
-      }
-    });
-
     socket.on(EVENTS.PLAYER_LEFT, (data) => {
       if (data.players) {
         renderLobbyPlayers(data.players);
@@ -1242,11 +1227,6 @@
 
     socket.on(EVENTS.GAME_ENDGAME, (data) => {
       renderEndgame(data);
-    });
-
-    socket.on(EVENTS.GAME_ENDGAME_QUESTION, (data) => {
-      // Endgame questions reuse the question renderer
-      renderQuestion(data);
     });
 
     socket.on(EVENTS.GAME_OVER, (data) => {
