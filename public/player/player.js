@@ -26,12 +26,18 @@
     // Imposter private state
     impRole: null,
     impRoleVisible: false,
+    impHasPeeked: false,
     impReadySent: false,
     impWhispers: [],
+    impNotes: [],
+    impUnreadWhispers: 0,
     impIntSubmitted: false,
     impIntMode: 'note',
     impVoteSent: false,
+    impVoteOpen: false,
+    impSelectedCandidate: null,
     impGuessSent: false,
+    phoneToastTimer: null,
   };
 
   // ─── DOM cache ───
@@ -79,9 +85,11 @@
     dom.connectionText  = document.getElementById('connectionText');
     dom.reconnectOverlay = document.getElementById('reconnectOverlay');
     dom.scorePopup      = document.getElementById('scorePopup');
+    dom.phoneToast      = document.getElementById('phoneToast');
 
     // Join
     dom.joinScreen      = document.getElementById('join');
+    dom.joinTitleAccent = document.getElementById('joinTitleAccent');
     dom.usernameInput   = document.getElementById('usernameInput');
     dom.emojiGrid       = document.getElementById('emojiGrid');
     dom.emojiPreview    = document.getElementById('emojiPreview');
@@ -114,6 +122,7 @@
     dom.impTurnEmoji      = document.getElementById('impTurnEmoji');
     dom.impTurnHeading    = document.getElementById('impTurnHeading');
     dom.impTurnSub        = document.getElementById('impTurnSub');
+    dom.impGlobalPeek     = document.getElementById('impGlobalPeek');
     dom.impPeekToggleBtn  = document.getElementById('impPeekToggleBtn');
     dom.impPeekDrawer     = document.getElementById('impPeekDrawer');
     dom.impPeekRoleLine   = document.getElementById('impPeekRoleLine');
@@ -131,9 +140,14 @@
     dom.impIntSkipBtn     = document.getElementById('impIntSkipBtn');
     dom.impIntStatus      = document.getElementById('impIntStatus');
 
+    dom.impVoteSub        = document.getElementById('impVoteSub');
     dom.impVoteGrid       = document.getElementById('impVoteGrid');
+    dom.impVoteConfirmWrap = document.getElementById('impVoteConfirmWrap');
+    dom.impVoteConfirmBtn = document.getElementById('impVoteConfirmBtn');
     dom.impVoteLocked     = document.getElementById('impVoteLocked');
     dom.impVoteLockedText = document.getElementById('impVoteLockedText');
+    dom.impVoteLockedSub  = document.getElementById('impVoteLockedSub');
+    dom.impVoteChangeBtn  = document.getElementById('impVoteChangeBtn');
 
     dom.impGuessActiveCard  = document.getElementById('impGuessActiveCard');
     dom.impGuessCatHint     = document.getElementById('impGuessCatHint');
@@ -204,6 +218,19 @@
       target.classList.add('screen--active');
     }
     state.currentScreen = id;
+
+    // Show shared collapsible peek dock on Clues/Discussion, Intermission, and Voting
+    var allowPeek = Boolean(state.impRole) && (
+      id === 'imposterClues' ||
+      id === 'imposterIntermission' ||
+      id === 'imposterVote'
+    );
+    if (dom.impGlobalPeek) {
+      dom.impGlobalPeek.classList.toggle('hidden', !allowPeek);
+      document.body.classList.toggle('has-imp-peek', allowPeek);
+      if (dom.impPeekDrawer) dom.impPeekDrawer.classList.add('hidden');
+      updatePeekToggleButton();
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -277,10 +304,17 @@
   }
 
   function bindImposterPhoneEvents() {
-    // Tap-to-peek role card
+    // Tap-to-peek role card (must peek once before Ready is enabled)
     if (dom.impRoleCard) {
       dom.impRoleCard.addEventListener('click', function () {
         state.impRoleVisible = !state.impRoleVisible;
+        if (state.impRoleVisible && !state.impHasPeeked) {
+          state.impHasPeeked = true;
+          if (!state.impReadySent && dom.impReadyBtn) {
+            dom.impReadyBtn.disabled = false;
+            dom.impReadyBtn.textContent = "I'm Ready ✓";
+          }
+        }
         renderImpRoleCardVisibility();
       });
     }
@@ -288,7 +322,7 @@
     // Ready button
     if (dom.impReadyBtn) {
       dom.impReadyBtn.addEventListener('click', function () {
-        if (state.impReadySent) return;
+        if (state.impReadySent || !state.impHasPeeked) return;
         state.impReadySent = true;
         // Hide secret card automatically when tapping Ready to prevent leaks
         state.impRoleVisible = false;
@@ -299,13 +333,45 @@
       });
     }
 
-    // Collapsible Peek drawer during Clues & Discussion
+    // Collapsible Peek drawer across Clues, Discussion, Intermission & Voting
     if (dom.impPeekToggleBtn) {
       dom.impPeekToggleBtn.addEventListener('click', function () {
         var hidden = dom.impPeekDrawer.classList.toggle('hidden');
-        dom.impPeekToggleBtn.textContent = hidden
-          ? '👁️ Tap to Peek at My Role'
-          : '🙈 Tap to Hide My Role';
+        if (!hidden && state.impUnreadWhispers > 0) {
+          state.impUnreadWhispers = 0;
+        }
+        updatePeekToggleButton();
+      });
+    }
+
+    // Confirm selected vote
+    if (dom.impVoteConfirmBtn) {
+      dom.impVoteConfirmBtn.addEventListener('click', function () {
+        if (!state.impVoteOpen || !state.impSelectedCandidate) return;
+        var candidate = state.impSelectedCandidate;
+        state.impVoteSent = true;
+        dom.impVoteGrid.classList.add('hidden');
+        dom.impVoteConfirmWrap.classList.add('hidden');
+        dom.impVoteLocked.classList.remove('hidden');
+        dom.impVoteLockedText.textContent = 'Voted for ' + (candidate.emoji || '🎮') + ' ' + candidate.name;
+        if (dom.impVoteLockedSub) dom.impVoteLockedSub.textContent = 'Waiting for everyone else to vote…';
+        if (dom.impVoteChangeBtn) dom.impVoteChangeBtn.classList.remove('hidden');
+        if (socket) {
+          socket.emit(IMPOSTER_EVENTS.PLAYER_VOTE, { targetId: candidate.id });
+        }
+      });
+    }
+
+    // Allow changing vote before voting closes
+    if (dom.impVoteChangeBtn) {
+      dom.impVoteChangeBtn.addEventListener('click', function () {
+        if (!state.impVoteOpen) return;
+        state.impVoteSent = false;
+        dom.impVoteLocked.classList.add('hidden');
+        dom.impVoteGrid.classList.remove('hidden');
+        if (state.impSelectedCandidate) {
+          dom.impVoteConfirmWrap.classList.remove('hidden');
+        }
       });
     }
 
@@ -369,6 +435,14 @@
   function showError(msg) {
     dom.joinError.textContent = msg;
     dom.joinError.classList.remove('hidden');
+    if (state.currentScreen !== 'join' && dom.phoneToast) {
+      dom.phoneToast.textContent = msg;
+      dom.phoneToast.classList.remove('hidden');
+      if (state.phoneToastTimer) clearTimeout(state.phoneToastTimer);
+      state.phoneToastTimer = setTimeout(function () {
+        dom.phoneToast.classList.add('hidden');
+      }, 4500);
+    }
   }
 
   function hideError() {
@@ -420,7 +494,9 @@
 
       dom.waitingEmoji.textContent = state.playerEmoji;
       dom.waitingName.textContent = state.playerName;
-      showScreen('waiting');
+      if (!data.reconnected || state.currentScreen === 'join') {
+        showScreen('waiting');
+      }
     });
 
     socket.on(EVENTS.JOIN_ERROR, function (data) {
@@ -478,11 +554,16 @@
 
       socket.on(IMPOSTER_EVENTS.VOTE_REVEAL, function () {
         clearTimer();
+        state.impVoteOpen = false;
+        if (dom.impVoteGrid) dom.impVoteGrid.classList.add('hidden');
+        if (dom.impVoteConfirmWrap) dom.impVoteConfirmWrap.classList.add('hidden');
+        if (dom.impVoteChangeBtn) dom.impVoteChangeBtn.classList.add('hidden');
         if (dom.impVoteLocked) {
           dom.impVoteLocked.classList.remove('hidden');
           dom.impVoteLockedText.textContent = 'Votes are in — look at the TV!';
         }
-        if (dom.impVoteGrid) dom.impVoteGrid.classList.add('hidden');
+        if (dom.impVoteLockedSub) dom.impVoteLockedSub.textContent = 'See who the room accused on the big screen.';
+        showScreen('imposterVote');
       });
 
       socket.on(IMPOSTER_EVENTS.IMPOSTER_GUESS_START, function (data) {
@@ -1316,19 +1397,25 @@
     var score = data.score != null ? data.score : state.score;
     animateCounter(dom.gameOverScore, score);
 
-    // Wedges display
-    var wedges = data.wedges || state.wedges;
-    dom.gameOverWedges.innerHTML = '';
-    var catIds = ['geo', 'ent', 'hist', 'art', 'sci', 'sport'];
-    for (var i = 0; i < catIds.length; i++) {
-      var dot = document.createElement('div');
-      dot.className = 'game-over__wedge-dot';
-      if (wedges[catIds[i]]) {
-        dot.classList.add('game-over__wedge-dot--earned');
-        dot.style.background = catColorMap[catIds[i]];
-        dot.textContent = catEmojiMap[catIds[i]];
+    // Wedges display (hidden in Imposter mode)
+    if (data.hideWedges) {
+      dom.gameOverWedges.innerHTML = '';
+      dom.gameOverWedges.classList.add('hidden');
+    } else {
+      dom.gameOverWedges.classList.remove('hidden');
+      var wedges = data.wedges || state.wedges;
+      dom.gameOverWedges.innerHTML = '';
+      var catIds = ['geo', 'ent', 'hist', 'art', 'sci', 'sport'];
+      for (var i = 0; i < catIds.length; i++) {
+        var dot = document.createElement('div');
+        dot.className = 'game-over__wedge-dot';
+        if (wedges[catIds[i]]) {
+          dot.classList.add('game-over__wedge-dot--earned');
+          dot.style.background = catColorMap[catIds[i]];
+          dot.textContent = catEmojiMap[catIds[i]];
+        }
+        dom.gameOverWedges.appendChild(dot);
       }
-      dom.gameOverWedges.appendChild(dot);
     }
 
     // Awards
@@ -1379,6 +1466,10 @@
     state.selectedGame = gameType === 'imposter' ? 'imposter' : 'wedgeWars';
     var isImp = state.selectedGame === 'imposter';
     document.body.classList.toggle('theme-imposter', isImp);
+    document.title = isImp ? 'Imposter — Player' : 'Wedge Wars — Player';
+    if (dom.joinTitleAccent) {
+      dom.joinTitleAccent.textContent = isImp ? 'Imposter' : 'Wedge Wars';
+    }
     if (dom.waitingGameBadge) {
       dom.waitingGameBadge.textContent = isImp ? '🕵️ Imposter' : '🎯 Wedge Wars';
     }
@@ -1386,6 +1477,20 @@
       dom.waitingStatus.textContent = isImp
         ? 'Waiting for host to start Imposter…'
         : 'Waiting for host to start Wedge Wars…';
+    }
+  }
+
+  function updatePeekToggleButton() {
+    if (!dom.impPeekToggleBtn || !dom.impPeekDrawer) return;
+    var isHidden = dom.impPeekDrawer.classList.contains('hidden');
+    var hasUnread = isHidden && state.impUnreadWhispers > 0;
+    dom.impPeekToggleBtn.classList.toggle('imp-peek-toggle--unread', hasUnread);
+    if (!isHidden) {
+      dom.impPeekToggleBtn.textContent = '🙈 Tap to Hide My Role';
+    } else if (hasUnread) {
+      dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek · 💬 New';
+    } else {
+      dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek at My Role';
     }
   }
 
@@ -1421,8 +1526,11 @@
     updateSelectedGameBadge('imposter');
     state.impRole = data;
     state.impRoleVisible = false;
-    state.impReadySent = false;
-    state.impWhispers = [];
+    state.impHasPeeked = Boolean(data.alreadyReady);
+    state.impReadySent = Boolean(data.alreadyReady);
+    state.impWhispers = Array.isArray(data.whispers) ? data.whispers.slice() : [];
+    state.impNotes = [];
+    state.impUnreadWhispers = 0;
 
     dom.impPhoneRoundPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
     dom.impPhoneCluesPill.textContent = data.clueRoundsPerWord + ' Clue Round' + (data.clueRoundsPerWord !== 1 ? 's' : '');
@@ -1457,11 +1565,16 @@
       dom.impRolePartners.classList.add('hidden');
     }
 
-    // Populate collapsible peek drawer for Clues/Discussion
+    // Populate collapsible peek drawer
     syncPeekDrawer();
 
-    dom.impReadyBtn.disabled = false;
-    dom.impReadyBtn.textContent = "I'm Ready ✓";
+    if (data.alreadyReady) {
+      dom.impReadyBtn.disabled = true;
+      dom.impReadyBtn.textContent = '✓ Ready — waiting for others…';
+    } else {
+      dom.impReadyBtn.disabled = true;
+      dom.impReadyBtn.textContent = 'Tap card above to view role';
+    }
     renderImpRoleCardVisibility();
     showScreen('imposterRole');
   }
@@ -1497,6 +1610,11 @@
       dom.impPeekWhispers.innerHTML = state.impWhispers.map(function (w) {
         return '<div class="imp-whisper-bubble"><strong>' + escapeHtml(w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
       }).join('');
+    } else if (state.impNotes.length > 0) {
+      dom.impPeekWhispers.classList.remove('hidden');
+      dom.impPeekWhispers.innerHTML = state.impNotes.map(function (note) {
+        return '<div class="imp-whisper-bubble"><strong>📝 My Note:</strong> ' + escapeHtml(note) + '</div>';
+      }).join('');
     } else {
       dom.impPeekWhispers.classList.add('hidden');
       dom.impPeekWhispers.innerHTML = '';
@@ -1506,7 +1624,7 @@
   function handleImpClueTurn(data) {
     clearTimer();
     dom.impPeekDrawer.classList.add('hidden');
-    dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek at My Role';
+    updatePeekToggleButton();
 
     dom.impPhonePhasePill.textContent = 'CLUE ROUND ' + data.clueCycle + ' OF ' + data.clueRoundsPerWord;
     dom.impPhoneWordPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
@@ -1527,17 +1645,22 @@
   }
 
   function handleImpIntermissionStart(data) {
-    state.impIntSubmitted = false;
+    state.impIntSubmitted = Boolean(data.alreadySubmitted);
     state.impIntMode = data.mode || 'note';
     dom.impIntRoundPill.textContent = 'AFTER CLUE ROUND ' + data.completedClueRound;
     dom.impIntNextPill.textContent = 'Next: Clue Round ' + data.nextClueRound;
 
     dom.impIntInput.value = '';
-    dom.impIntInput.disabled = false;
-    dom.impIntSubmitBtn.disabled = false;
-    dom.impIntSkipBtn.disabled = false;
-    dom.impIntStatus.classList.add('hidden');
-    dom.impIntStatus.textContent = '';
+    dom.impIntInput.disabled = state.impIntSubmitted;
+    dom.impIntSubmitBtn.disabled = state.impIntSubmitted;
+    dom.impIntSkipBtn.disabled = state.impIntSubmitted;
+    if (state.impIntSubmitted) {
+      dom.impIntStatus.textContent = '✓ Locked in — waiting for next clue round…';
+      dom.impIntStatus.classList.remove('hidden');
+    } else {
+      dom.impIntStatus.classList.add('hidden');
+      dom.impIntStatus.textContent = '';
+    }
 
     if (data.mode === 'whisper') {
       var partners = (data.coImposters || []).map(function (c) { return (c.emoji || '🕵️') + ' ' + c.name; }).join(', ');
@@ -1549,10 +1672,10 @@
       renderIntermissionFeed();
     } else {
       dom.impIntTitle.textContent = '📝 Private Suspicion Note';
-      dom.impIntSub.textContent = 'Jot down who seems suspicious — stays 100% private on your phone.';
+      dom.impIntSub.textContent = 'Jot down who seems suspicious — saved privately in your Peek drawer.';
       dom.impIntInput.placeholder = 'Who is acting sus? (optional)…';
       dom.impIntSubmitBtn.textContent = 'Lock Note';
-      dom.impIntFeed.innerHTML = '';
+      renderIntermissionFeed();
     }
 
     startVisualTimerOnly(data.timerSeconds);
@@ -1561,20 +1684,26 @@
 
   function renderIntermissionFeed() {
     if (!dom.impIntFeed) return;
-    if (state.impIntMode !== 'whisper') {
-      dom.impIntFeed.innerHTML = '';
-      return;
+    if (state.impIntMode === 'whisper') {
+      dom.impIntFeed.innerHTML = state.impWhispers.map(function (w) {
+        return '<div class="imp-whisper-bubble"><strong>' + escapeHtml(w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
+      }).join('');
+    } else {
+      dom.impIntFeed.innerHTML = state.impNotes.map(function (note) {
+        return '<div class="imp-whisper-bubble"><strong>📝 My Note:</strong> ' + escapeHtml(note) + '</div>';
+      }).join('');
     }
-    dom.impIntFeed.innerHTML = state.impWhispers.map(function (w) {
-      return '<div class="imp-whisper-bubble"><strong>' + escapeHtml(w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
-    }).join('');
     dom.impIntFeed.scrollTop = dom.impIntFeed.scrollHeight;
   }
 
   function handleImpWhisperReceived(msg) {
     state.impWhispers.push(msg);
+    if (msg.fromId !== state.playerId) {
+      state.impUnreadWhispers++;
+    }
     renderIntermissionFeed();
     syncPeekDrawer();
+    updatePeekToggleButton();
     if (navigator.vibrate) navigator.vibrate(60);
   }
 
@@ -1591,7 +1720,14 @@
         ? '✓ Whisper sent (1/1) — waiting for next clue round…'
         : '✓ Ready — waiting for next clue round…';
     } else {
-      dom.impIntStatus.textContent = '✓ Locked in — waiting for next clue round…';
+      if (!skip && text) {
+        state.impNotes.push(text);
+        renderIntermissionFeed();
+        syncPeekDrawer();
+        dom.impIntStatus.textContent = '✓ Note saved to your Peek drawer — waiting…';
+      } else {
+        dom.impIntStatus.textContent = '✓ Locked in — waiting for next clue round…';
+      }
     }
     dom.impIntStatus.classList.remove('hidden');
 
@@ -1606,7 +1742,7 @@
   function handleImpDiscussion(data) {
     clearTimer();
     dom.impPeekDrawer.classList.add('hidden');
-    dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek at My Role';
+    updatePeekToggleButton();
     dom.impPhonePhasePill.textContent = '💬 DISCUSSION';
     dom.impPhoneWordPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
     dom.impTurnCard.classList.remove('imp-turn-card--yours');
@@ -1618,9 +1754,9 @@
   }
 
   function handleImpVotingStart(data) {
-    state.impVoteSent = false;
-    dom.impVoteLocked.classList.add('hidden');
-    dom.impVoteGrid.classList.remove('hidden');
+    state.impVoteSent = Boolean(data.votedTarget);
+    state.impVoteOpen = true;
+    state.impSelectedCandidate = data.votedTarget || null;
     dom.impVoteGrid.innerHTML = '';
 
     var candidates = data.candidates || [];
@@ -1628,27 +1764,41 @@
       var c = candidates[i];
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'imp-vote-card';
+      btn.className = 'imp-vote-card' + (state.impSelectedCandidate && state.impSelectedCandidate.id === c.id ? ' imp-vote-card--selected' : '');
       btn.setAttribute('data-target-id', c.id);
       btn.setAttribute('data-letter', (c.name || 'P').trim().charAt(0).toUpperCase());
       btn.innerHTML =
         '<span class="imp-vote-emoji">' + escapeHtml(c.emoji || '🎮') + '</span>' +
         '<span class="imp-vote-name">' + escapeHtml(c.name) + '</span>';
 
-      btn.addEventListener('click', (function (candidate) {
+      btn.addEventListener('click', (function (candidate, buttonEl) {
         return function () {
-          if (state.impVoteSent) return;
-          state.impVoteSent = true;
-          dom.impVoteGrid.classList.add('hidden');
-          dom.impVoteLocked.classList.remove('hidden');
-          dom.impVoteLockedText.textContent = 'Voted for ' + (candidate.emoji || '🎮') + ' ' + candidate.name;
-          if (socket) {
-            socket.emit(IMPOSTER_EVENTS.PLAYER_VOTE, { targetId: candidate.id });
+          if (!state.impVoteOpen) return;
+          state.impSelectedCandidate = candidate;
+          var allCards = dom.impVoteGrid.querySelectorAll('.imp-vote-card');
+          for (var k = 0; k < allCards.length; k++) {
+            allCards[k].classList.remove('imp-vote-card--selected');
           }
+          buttonEl.classList.add('imp-vote-card--selected');
+          dom.impVoteConfirmBtn.textContent = 'Confirm Vote: ' + (candidate.emoji || '🎮') + ' ' + candidate.name;
+          dom.impVoteConfirmWrap.classList.remove('hidden');
         };
-      })(c));
+      })(c, btn));
 
       dom.impVoteGrid.appendChild(btn);
+    }
+
+    if (data.votedTarget) {
+      dom.impVoteGrid.classList.add('hidden');
+      dom.impVoteConfirmWrap.classList.add('hidden');
+      dom.impVoteLocked.classList.remove('hidden');
+      dom.impVoteLockedText.textContent = 'Voted for ' + (data.votedTarget.emoji || '🎮') + ' ' + data.votedTarget.name;
+      if (dom.impVoteLockedSub) dom.impVoteLockedSub.textContent = 'Waiting for everyone else to vote…';
+      if (dom.impVoteChangeBtn) dom.impVoteChangeBtn.classList.remove('hidden');
+    } else {
+      dom.impVoteLocked.classList.add('hidden');
+      dom.impVoteConfirmWrap.classList.add('hidden');
+      dom.impVoteGrid.classList.remove('hidden');
     }
 
     startVisualTimerOnly(data.timerSeconds);
@@ -1756,6 +1906,7 @@
       rank: myRank,
       score: myScore,
       wedges: {},
+      hideWedges: true,
       awards: (data.awards || []).map(function (a) {
         return a.icon + ' ' + a.name + ': ' + a.winner;
       }),

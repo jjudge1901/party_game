@@ -2619,3 +2619,47 @@ body.theme-imposter .start-btn:not(:disabled) {
     height: 350px;
   }
 }
+
+/* ─── TV Error / Status Toast ─── */
+.host-toast {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  padding: 14px 26px;
+  border-radius: 16px;
+  background: rgba(185, 28, 28, 0.94);
+  border: 1px solid rgba(254, 202, 202, 0.45);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+/* ─── Vote Reveal Auto-Advance Bar ─── */
+.imp-vote-reveal-bar {
+  width: min(420px, 70vw);
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+/* ─── Active Override Verdict Highlight ─── */
+.imp-override-btn {
+  opacity: 0.55;
+  transition: opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.imp-override-btn:hover {
+  opacity: 0.9;
+}
+
+.imp-override-btn--active {
+  opacity: 1;
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 8px 20px rgba(0, 0, 0, 0.4);
+}

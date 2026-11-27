@@ -121,7 +121,8 @@ class ImposterManager {
 
     // Between-clue-rounds intermission (zero-tell 1-text whisper)
     this.intermissionDone = new Set();
-    this.intermissionWhisperSent = new Set(); // strictly max 1 whisper per imposter per intermission
+    this.intermissionWhisperSent = new Set();
+    this.intermissionHadWhisper = false; // strictly max 1 whisper per imposter per intermission
     this.roundWhispers = []; // { fromId, fromName, fromEmoji, text, clueCycle }
 
     // Voting & guess state
@@ -130,6 +131,9 @@ class ImposterManager {
     this.caughtImposterId = null;
     this.lastVoteOutcome = null;
     this.lastGuessData = null;
+    this.lastVoteRevealPayload = null;
+    this.lastRoundResultsPayload = null;
+    this.lastGameOverPayload = null;
     this.roundPointDeltas = new Map();
 
     // Timers & async race guards
@@ -140,6 +144,7 @@ class ImposterManager {
     this.isPaused = false;
     this.sessionEpoch = 0;
     this.guessJudgingInFlight = false;
+    this.disconnectTimers = new Map();
   }
 
   get players() {
@@ -352,12 +357,16 @@ class ImposterManager {
     this.readyPlayers = new Set();
     this.intermissionDone = new Set();
     this.intermissionWhisperSent = new Set();
+    this.intermissionHadWhisper = false;
     this.roundWhispers = [];
     this.votes = new Map();
     this.accusedPlayerId = null;
     this.caughtImposterId = null;
     this.lastVoteOutcome = null;
     this.lastGuessData = null;
+    this.lastVoteRevealPayload = null;
+    this.lastRoundResultsPayload = null;
+    this.lastGameOverPayload = null;
     this.roundPointDeltas = new Map();
     this.clueCycle = 1;
     this.clueRoundsThisWord = this.settings.clueRoundsPerWord;
@@ -575,6 +584,7 @@ class ImposterManager {
     this.state = IMPOSTER_STATES.INTERMISSION;
     this.intermissionDone = new Set();
     this.intermissionWhisperSent = new Set();
+    this.intermissionHadWhisper = false;
 
     const duration = this.settings.intermissionSeconds;
     const imposterList = Array.from(this.imposterIds).map((id) => {
@@ -639,6 +649,7 @@ class ImposterManager {
         return;
       }
       this.intermissionWhisperSent.add(playerId);
+      this.intermissionHadWhisper = true;
 
       const whisperMsg = {
         fromId: player.id,
@@ -668,10 +679,11 @@ class ImposterManager {
       totalPlayers: this.players.size,
     });
 
-    // When everyone has submitted/skipped, give co-imposters a 2s beat to read before moving on
+    // Give co-imposters a full 5s read beat when a whisper was sent (1.5s otherwise)
     if (doneIds.length >= this.players.size) {
+      const readBeatMs = this.intermissionHadWhisper ? 5000 : 1500;
       this._clearTimer();
-      this._setTimer(2000, () => {
+      this._setTimer(readBeatMs, () => {
         this.endIntermission();
       });
     }
@@ -768,7 +780,6 @@ class ImposterManager {
     if (this.state !== IMPOSTER_STATES.VOTING) return;
     if (!this.players.has(voterId)) return;
     if (!this.players.has(targetId) || voterId === targetId) return;
-    if (this.votes.has(voterId)) return;
 
     this.votes.set(voterId, targetId);
 
@@ -864,7 +875,7 @@ class ImposterManager {
 
     const publicVoteBreakdown = voteBreakdown.map(({ votedForImposter, ...rest }) => rest);
 
-    this.io.emit(IMPOSTER_EVENTS.VOTE_REVEAL, {
+    const voteRevealPayload = {
       isTie,
       accused: accused ? { id: accused.playerId, name: accused.name, emoji: accused.emoji, voteCount: accused.voteCount } : null,
       accusedIsImposter,
@@ -873,7 +884,10 @@ class ImposterManager {
       willTriggerGuess,
       tallies,
       voteBreakdown: publicVoteBreakdown,
-    });
+      autoAdvanceMs: 4800,
+    };
+    this.lastVoteRevealPayload = voteRevealPayload;
+    this.io.emit(IMPOSTER_EVENTS.VOTE_REVEAL, voteRevealPayload);
 
     this._setTimer(4800, () => {
       if (willTriggerGuess) {
@@ -997,6 +1011,7 @@ class ImposterManager {
 
     this._applyRoundScoring(outcome);
     const payload = this._buildRoundResultsPayload(outcome);
+    this.lastRoundResultsPayload = payload;
     this.io.emit(IMPOSTER_EVENTS.ROUND_RESULTS, payload);
 
     this.currentRound++;
@@ -1029,6 +1044,7 @@ class ImposterManager {
     this._applyRoundScoring(newOutcome);
     const payload = this._buildRoundResultsPayload(newOutcome, true);
     payload.override = true;
+    this.lastRoundResultsPayload = payload;
     this.io.emit(IMPOSTER_EVENTS.ROUND_RESULTS, payload);
   }
 
@@ -1124,12 +1140,14 @@ class ImposterManager {
     const winner = finalScores.length > 0 ? finalScores[0] : null;
     const awards = this._generateAwards();
 
-    this.io.emit(IMPOSTER_EVENTS.GAME_OVER, {
+    const payload = {
       winner,
       finalScores,
       awards,
       totalRounds: this.settings.wordsPerGame,
-    });
+    };
+    this.lastGameOverPayload = payload;
+    this.io.emit(IMPOSTER_EVENTS.GAME_OVER, payload);
   }
 
   _generateAwards() {
@@ -1194,7 +1212,8 @@ class ImposterManager {
   // Host Controls: Advance / Pause / Resume / Reset
   // ───────────────────────────────────────────────────────────
 
-  advance() {
+  advance(fromState) {
+    if (fromState && fromState !== this.state) return;
     switch (this.state) {
       case IMPOSTER_STATES.ROLE_REVEAL:
         this.startClues(false);
@@ -1276,6 +1295,16 @@ class ImposterManager {
     this.sessionEpoch++;
     this.guessJudgingInFlight = false;
     this._clearTimer();
+    for (const t of this.disconnectTimers.values()) {
+      clearTimeout(t);
+    }
+    this.disconnectTimers.clear();
+    // Prune any soft-disconnected players when returning to lobby
+    for (const [id, p] of this.players) {
+      if (p.disconnected) {
+        this.players.delete(id);
+      }
+    }
     this.state = IMPOSTER_STATES.IDLE;
     this.isPaused = false;
     this.currentRound = 0;
@@ -1287,16 +1316,46 @@ class ImposterManager {
     this.readyPlayers = new Set();
     this.intermissionDone = new Set();
     this.intermissionWhisperSent = new Set();
+    this.intermissionHadWhisper = false;
     this.roundWhispers = [];
     this.votes = new Map();
     this.accusedPlayerId = null;
     this.caughtImposterId = null;
     this.lastVoteOutcome = null;
     this.lastGuessData = null;
+    this.lastVoteRevealPayload = null;
+    this.lastRoundResultsPayload = null;
+    this.lastGameOverPayload = null;
     this.roundPointDeltas = new Map();
   }
 
-  handlePlayerDisconnect(playerId) {
+  handlePlayerDisconnect(playerId, options = {}) {
+    if (!this.isActive()) return;
+
+    if (this.disconnectTimers.has(playerId)) {
+      clearTimeout(this.disconnectTimers.get(playerId));
+      this.disconnectTimers.delete(playerId);
+    }
+
+    const graceMs = options && options.graceMs > 0 ? options.graceMs : 0;
+    if (graceMs > 0 && this.players.has(playerId)) {
+      const epoch = this.sessionEpoch;
+      const timer = setTimeout(() => {
+        this.disconnectTimers.delete(playerId);
+        if (epoch !== this.sessionEpoch || !this.isActive()) return;
+        const p = this.players.get(playerId);
+        if (!p || !p.disconnected) return;
+        this.players.delete(playerId);
+        this._finalizePlayerDisconnect(playerId);
+      }, graceMs);
+      this.disconnectTimers.set(playerId, timer);
+      return;
+    }
+
+    this._finalizePlayerDisconnect(playerId);
+  }
+
+  _finalizePlayerDisconnect(playerId) {
     if (!this.isActive()) return;
 
     const wasImposter = this.imposterIds.has(playerId);
@@ -1389,6 +1448,355 @@ class ImposterManager {
       }
     } else if (this.state === IMPOSTER_STATES.IMPOSTER_GUESS && playerId === this.caughtImposterId) {
       this.finishRound('crewWin');
+    }
+  }
+
+  reconnectPlayer(socket, name, reconnectId) {
+    if (!this.isActive()) return false;
+
+    let existingEntry = null;
+    if (reconnectId && this.players.has(reconnectId)) {
+      const candidate = this.players.get(reconnectId);
+      if (candidate) existingEntry = [reconnectId, candidate];
+    }
+    if (!existingEntry && name) {
+      const lower = name.toLowerCase();
+      for (const [oldId, candidate] of this.players) {
+        if (candidate.disconnected && candidate.name.toLowerCase() === lower) {
+          existingEntry = [oldId, candidate];
+          break;
+        }
+      }
+    }
+
+    if (!existingEntry) return false;
+
+    const [oldId, player] = existingEntry;
+    if (this.disconnectTimers.has(oldId)) {
+      clearTimeout(this.disconnectTimers.get(oldId));
+      this.disconnectTimers.delete(oldId);
+    }
+
+    this.players.delete(oldId);
+    player.id = socket.id;
+    player.socket = socket;
+    player.disconnected = false;
+    delete player.disconnectedAt;
+    this.players.set(socket.id, player);
+
+    this._rebindPlayerId(oldId, socket.id);
+
+    socket.emit(EVENTS.JOIN_SUCCESS, {
+      id: socket.id,
+      playerId: socket.id,
+      name: player.name,
+      emoji: player.emoji,
+      score: this.scores.get(socket.id) || 0,
+      wedges: player.wedges || {},
+      reconnected: true,
+    });
+    socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: 'imposter' });
+
+    this.syncPlayerState(socket.id);
+    this.syncHostState();
+    console.log(`[Imposter] Player reconnected: ${player.name} (${oldId} -> ${socket.id})`);
+    return true;
+  }
+
+  _rebindPlayerId(oldId, newId) {
+    if (oldId === newId) return;
+
+    const remapMap = (m) => {
+      if (m && m.has(oldId)) {
+        const val = m.get(oldId);
+        m.delete(oldId);
+        m.set(newId, val);
+      }
+    };
+    const remapSet = (s) => {
+      if (s && s.has(oldId)) {
+        s.delete(oldId);
+        s.add(newId);
+      }
+    };
+
+    remapMap(this.scores);
+    remapMap(this.stats);
+    remapMap(this.roundPointDeltas);
+    remapSet(this.imposterIds);
+    remapSet(this.lastImposterIds);
+    remapSet(this.readyPlayers);
+    remapSet(this.intermissionDone);
+    remapSet(this.intermissionWhisperSent);
+
+    this.turnOrder = this.turnOrder.map((id) => (id === oldId ? newId : id));
+
+    // Rebind both voter keys and target values in votes
+    const nextVotes = new Map();
+    for (const [voterId, targetId] of this.votes) {
+      nextVotes.set(voterId === oldId ? newId : voterId, targetId === oldId ? newId : targetId);
+    }
+    this.votes = nextVotes;
+
+    if (this.accusedPlayerId === oldId) this.accusedPlayerId = newId;
+    if (this.caughtImposterId === oldId) this.caughtImposterId = newId;
+    if (this.lastGuessData && this.lastGuessData.playerId === oldId) {
+      this.lastGuessData.playerId = newId;
+    }
+    this.roundWhispers.forEach((w) => {
+      if (w.fromId === oldId) w.fromId = newId;
+    });
+    if (this.lastRoundResultsPayload && Array.isArray(this.lastRoundResultsPayload.scoreboard)) {
+      this.lastRoundResultsPayload.scoreboard.forEach((s) => {
+        if (s.id === oldId) s.id = newId;
+      });
+    }
+    if (this.lastGameOverPayload && Array.isArray(this.lastGameOverPayload.finalScores)) {
+      this.lastGameOverPayload.finalScores.forEach((s) => {
+        if (s.id === oldId) s.id = newId;
+      });
+    }
+  }
+
+  _getRemainingTimerSeconds(fallback = 0) {
+    if (this.isPaused && this.timerRemaining != null) {
+      return Math.max(1, Math.ceil(this.timerRemaining / 1000));
+    }
+    if (this.timerEndTime) {
+      return Math.max(1, Math.ceil((this.timerEndTime - Date.now()) / 1000));
+    }
+    return fallback;
+  }
+
+  _buildPrivateRolePayload(playerId) {
+    const isImposter = this.imposterIds.has(playerId);
+    const imposterList = Array.from(this.imposterIds).map((id) => {
+      const p = this.players.get(id);
+      return p ? { id: p.id, name: p.name, emoji: p.emoji } : null;
+    }).filter(Boolean);
+    const coImposters = (isImposter && this.settings.impostersKnowEachOther)
+      ? imposterList.filter((imp) => imp.id !== playerId)
+      : [];
+    const isMysteryCount = this.settings.imposterMode !== 'fixed';
+
+    return {
+      roundNumber: this.currentRound + 1,
+      totalRounds: this.settings.wordsPerGame,
+      clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+      isImposter,
+      word: isImposter ? null : (this.roundWord ? this.roundWord.word : null),
+      category: (this.settings.showCategory && this.roundWord) ? this.roundWord.category : null,
+      categoryEmoji: (this.settings.showCategory && this.roundWord) ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+      hint: (isImposter && this.settings.showHint && this.roundWord) ? this.roundWord.hint : null,
+      showCategory: this.settings.showCategory,
+      showHint: this.settings.showHint,
+      impostersKnowEachOther: this.settings.impostersKnowEachOther,
+      imposterCountDisplay: isMysteryCount ? '?' : this.imposterIds.size,
+      coImposters,
+      alreadyReady: this.readyPlayers.has(playerId),
+      whispers: (isImposter && this.settings.impostersKnowEachOther) ? this.roundWhispers : [],
+    };
+  }
+
+  syncPlayerState(playerId) {
+    const player = this.players.get(playerId);
+    if (!player || !player.socket || !this.isActive()) return;
+    const sock = player.socket;
+
+    if (this.state === IMPOSTER_STATES.LOADING) {
+      sock.emit(IMPOSTER_EVENTS.LOADING, { message: 'Shuffling secret words…' });
+      return;
+    }
+
+    // Restore private role card data so Peek drawer works after reconnect
+    if (this.roundWord && this.state !== IMPOSTER_STATES.GAME_OVER) {
+      sock.emit(IMPOSTER_EVENTS.ROLE_REVEAL, this._buildPrivateRolePayload(playerId));
+    }
+
+    if (this.state === IMPOSTER_STATES.ROLE_REVEAL) {
+      return;
+    }
+
+    if (this.state === IMPOSTER_STATES.CLUES) {
+      const speakerId = this.turnOrder[this.currentSpeakerIndex];
+      const speaker = this.players.get(speakerId);
+      if (speaker) {
+        sock.emit(IMPOSTER_EVENTS.CLUE_TURN, {
+          roundNumber: this.currentRound + 1,
+          totalRounds: this.settings.wordsPerGame,
+          clueCycle: this.clueCycle,
+          clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+          speakerIndex: this.currentSpeakerIndex,
+          totalSpeakers: this.turnOrder.length,
+          speaker: { id: speaker.id, name: speaker.name, emoji: speaker.emoji },
+          category: this.settings.showCategory && this.roundWord ? this.roundWord.category : null,
+          categoryEmoji: this.settings.showCategory && this.roundWord ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+        });
+      }
+    } else if (this.state === IMPOSTER_STATES.INTERMISSION) {
+      const canImpostersWhisper = this.settings.impostersKnowEachOther && this.imposterIds.size >= 2;
+      const isWhisperEligible = canImpostersWhisper && this.imposterIds.has(playerId);
+      const coImposters = isWhisperEligible
+        ? Array.from(this.imposterIds)
+            .filter((id) => id !== playerId)
+            .map((id) => this.players.get(id))
+            .filter(Boolean)
+            .map((p) => ({ id: p.id, name: p.name, emoji: p.emoji }))
+        : [];
+      sock.emit(IMPOSTER_EVENTS.INTERMISSION_START, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        completedClueRound: this.clueCycle,
+        nextClueRound: this.clueCycle + 1,
+        clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+        timerSeconds: this._getRemainingTimerSeconds(this.settings.intermissionSeconds),
+        mode: isWhisperEligible ? 'whisper' : 'note',
+        coImposters,
+        previousWhispers: isWhisperEligible ? this.roundWhispers : [],
+        alreadySubmitted: this.intermissionDone.has(playerId),
+      });
+    } else if (this.state === IMPOSTER_STATES.DISCUSSION) {
+      sock.emit(IMPOSTER_EVENTS.DISCUSSION, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        clueCycle: this.clueCycle,
+        clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+        timerSeconds: this.settings.discussionSeconds > 0 ? this._getRemainingTimerSeconds(this.settings.discussionSeconds) : 0,
+        players: this._getPlayerSummaryList(),
+        category: this.settings.showCategory && this.roundWord ? this.roundWord.category : null,
+        categoryEmoji: this.settings.showCategory && this.roundWord ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+      });
+    } else if (this.state === IMPOSTER_STATES.VOTING) {
+      const votedTargetId = this.votes.get(playerId);
+      const targetPlayer = votedTargetId ? this.players.get(votedTargetId) : null;
+      sock.emit(IMPOSTER_EVENTS.VOTING_START, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        timerSeconds: this._getRemainingTimerSeconds(VOTING_SECONDS),
+        candidates: this._getPlayerSummaryList().filter((p) => p.id !== playerId),
+        votedTarget: targetPlayer ? { id: targetPlayer.id, name: targetPlayer.name, emoji: targetPlayer.emoji } : null,
+      });
+    } else if (this.state === IMPOSTER_STATES.VOTE_REVEAL && this.lastVoteRevealPayload) {
+      sock.emit(IMPOSTER_EVENTS.VOTE_REVEAL, this.lastVoteRevealPayload);
+    } else if (this.state === IMPOSTER_STATES.IMPOSTER_GUESS) {
+      const imposter = this.players.get(this.caughtImposterId);
+      if (imposter) {
+        sock.emit(IMPOSTER_EVENTS.IMPOSTER_GUESS_START, {
+          isGuesser: playerId === this.caughtImposterId,
+          imposter: { id: imposter.id, name: imposter.name, emoji: imposter.emoji },
+          category: this.settings.showCategory && this.roundWord ? this.roundWord.category : null,
+          timerSeconds: this._getRemainingTimerSeconds(GUESS_SECONDS),
+        });
+      }
+    } else if (this.state === IMPOSTER_STATES.ROUND_RESULTS && this.lastRoundResultsPayload) {
+      sock.emit(IMPOSTER_EVENTS.ROUND_RESULTS, this.lastRoundResultsPayload);
+    } else if (this.state === IMPOSTER_STATES.GAME_OVER && this.lastGameOverPayload) {
+      sock.emit(IMPOSTER_EVENTS.GAME_OVER, this.lastGameOverPayload);
+    }
+
+    if (this.isPaused) {
+      sock.emit(EVENTS.GAME_PAUSED, {});
+    }
+  }
+
+  syncHostState(targetSocket = this.hostSocket) {
+    if (!targetSocket || !this.isActive()) return;
+
+    if (this.state === IMPOSTER_STATES.LOADING) {
+      targetSocket.emit(IMPOSTER_EVENTS.LOADING, { message: 'Shuffling secret words…' });
+    } else if (this.state === IMPOSTER_STATES.ROLE_REVEAL && this.roundWord) {
+      const isMysteryCount = this.settings.imposterMode !== 'fixed';
+      targetSocket.emit(IMPOSTER_EVENTS.ROLE_REVEAL, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+        category: this.settings.showCategory ? this.roundWord.category : null,
+        categoryEmoji: this.settings.showCategory ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+        imposterMode: this.settings.imposterMode,
+        imposterCountDisplay: isMysteryCount ? '?' : this.imposterIds.size,
+        players: this._getPlayerSummaryList(),
+        readyIds: Array.from(this.readyPlayers),
+      });
+    } else if (this.state === IMPOSTER_STATES.CLUES && this.roundWord) {
+      const speakerId = this.turnOrder[this.currentSpeakerIndex];
+      const speaker = this.players.get(speakerId);
+      if (speaker) {
+        const orderList = this.turnOrder.map((id, idx) => {
+          const p = this.players.get(id);
+          return p ? {
+            id: p.id,
+            name: p.name,
+            emoji: p.emoji,
+            status: idx < this.currentSpeakerIndex ? 'done' : idx === this.currentSpeakerIndex ? 'active' : 'upcoming',
+          } : null;
+        }).filter(Boolean);
+        targetSocket.emit(IMPOSTER_EVENTS.CLUE_TURN, {
+          roundNumber: this.currentRound + 1,
+          totalRounds: this.settings.wordsPerGame,
+          clueCycle: this.clueCycle,
+          clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+          speakerIndex: this.currentSpeakerIndex,
+          totalSpeakers: this.turnOrder.length,
+          speaker: { id: speaker.id, name: speaker.name, emoji: speaker.emoji },
+          turnOrder: orderList,
+          category: this.settings.showCategory ? this.roundWord.category : null,
+          categoryEmoji: this.settings.showCategory ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+        });
+      }
+    } else if (this.state === IMPOSTER_STATES.INTERMISSION) {
+      targetSocket.emit(IMPOSTER_EVENTS.INTERMISSION_START, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        completedClueRound: this.clueCycle,
+        nextClueRound: this.clueCycle + 1,
+        clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+        timerSeconds: this._getRemainingTimerSeconds(this.settings.intermissionSeconds),
+        players: this._getPlayerSummaryList(),
+        doneIds: Array.from(this.intermissionDone),
+      });
+    } else if (this.state === IMPOSTER_STATES.DISCUSSION && this.roundWord) {
+      targetSocket.emit(IMPOSTER_EVENTS.DISCUSSION, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        clueCycle: this.clueCycle,
+        clueRoundsPerWord: this.clueRoundsThisWord || this.settings.clueRoundsPerWord,
+        timerSeconds: this.settings.discussionSeconds > 0 ? this._getRemainingTimerSeconds(this.settings.discussionSeconds) : 0,
+        players: this._getPlayerSummaryList(),
+        category: this.settings.showCategory ? this.roundWord.category : null,
+        categoryEmoji: this.settings.showCategory ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+      });
+    } else if (this.state === IMPOSTER_STATES.VOTING) {
+      targetSocket.emit(IMPOSTER_EVENTS.VOTING_START, {
+        roundNumber: this.currentRound + 1,
+        totalRounds: this.settings.wordsPerGame,
+        timerSeconds: this._getRemainingTimerSeconds(VOTING_SECONDS),
+        players: this._getPlayerSummaryList(),
+        votedIds: Array.from(this.votes.keys()),
+      });
+    } else if (this.state === IMPOSTER_STATES.VOTE_REVEAL && this.lastVoteRevealPayload) {
+      const remainingMs = this.timerEndTime ? Math.max(500, this.timerEndTime - Date.now()) : 4800;
+      targetSocket.emit(IMPOSTER_EVENTS.VOTE_REVEAL, {
+        ...this.lastVoteRevealPayload,
+        autoAdvanceMs: remainingMs,
+      });
+    } else if (this.state === IMPOSTER_STATES.IMPOSTER_GUESS) {
+      const imposter = this.players.get(this.caughtImposterId);
+      if (imposter) {
+        targetSocket.emit(IMPOSTER_EVENTS.IMPOSTER_GUESS_START, {
+          imposter: { id: imposter.id, name: imposter.name, emoji: imposter.emoji },
+          category: this.settings.showCategory && this.roundWord ? this.roundWord.category : null,
+          categoryEmoji: this.settings.showCategory && this.roundWord ? (this.roundWord.categoryEmoji || '🕵️') : '🤫',
+          timerSeconds: this._getRemainingTimerSeconds(GUESS_SECONDS),
+        });
+      }
+    } else if (this.state === IMPOSTER_STATES.ROUND_RESULTS && this.lastRoundResultsPayload) {
+      targetSocket.emit(IMPOSTER_EVENTS.ROUND_RESULTS, this.lastRoundResultsPayload);
+    } else if (this.state === IMPOSTER_STATES.GAME_OVER && this.lastGameOverPayload) {
+      targetSocket.emit(IMPOSTER_EVENTS.GAME_OVER, this.lastGameOverPayload);
+    }
+
+    if (this.isPaused) {
+      targetSocket.emit(EVENTS.GAME_PAUSED, {});
     }
   }
 

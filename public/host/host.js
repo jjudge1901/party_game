@@ -1076,6 +1076,8 @@
     state.isEndgame = false;
 
     // Winner
+    const subtitle = $('.winner-subtitle');
+    if (subtitle) subtitle.textContent = data.subtitle || 'Wedge Wars Champion';
     const winner = data.winner || {};
     $('#winnerName').textContent = (winner.emoji || winner.avatar || '🏆') + ' ' + (winner.name || 'Winner');
 
@@ -1090,17 +1092,17 @@
       row.className = 'final-score-row' + (i === 0 ? ' winner-row' : '');
       row.style.animationDelay = (0.3 + i * 0.12) + 's';
 
-      const wedgePie = createWedgePie(s.wedges || {}, 48);
-
       row.innerHTML =
         '<span class="final-rank">' + (i === 0 ? '👑' : '#' + (i + 1)) + '</span>' +
         '<span class="final-avatar">' + escapeHTML(s.emoji || s.avatar || '🎮') + '</span>' +
         '<span class="final-name">' + escapeHTML(s.name || '') + '</span>' +
-        '<span class="final-pie"></span>' +
+        (data.hideWedges ? '' : '<span class="final-pie"></span>') +
         '<span class="final-score-value">' + (s.score || 0) + '</span>';
 
-      const pieSlot = row.querySelector('.final-pie');
-      pieSlot.appendChild(wedgePie);
+      if (!data.hideWedges) {
+        const pieSlot = row.querySelector('.final-pie');
+        pieSlot.appendChild(createWedgePie(s.wedges || {}, 48));
+      }
 
       scoreboard.appendChild(row);
     });
@@ -1368,8 +1370,21 @@
       }
     });
 
+    let hostToastTimer = null;
+    function showHostToast(message) {
+      const toast = $('#hostToast');
+      if (!toast) return;
+      toast.textContent = message || 'Something went wrong.';
+      toast.classList.remove('hidden');
+      clearTimeout(hostToastTimer);
+      hostToastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 4500);
+    }
+
     socket.on(EVENTS.GAME_ERROR, (data) => {
       console.error('[Host] Game error:', data);
+      showHostToast((data && data.message) || 'Game error occurred.');
     });
 
     socket.on(EVENTS.RETURN_TO_LOBBY, (data) => {
@@ -1594,6 +1609,17 @@
         '</div>'
       );
     }).join('') || '<p class="imp-screen-subtitle">No votes were cast.</p>';
+
+    // Animate visual countdown bar matching server auto-advance (4.8s)
+    const revealBar = $('#impVoteRevealBar');
+    if (revealBar) {
+      const durationMs = (data && data.autoAdvanceMs) || 4800;
+      revealBar.style.transition = 'none';
+      revealBar.style.width = '0%';
+      void revealBar.offsetWidth;
+      revealBar.style.transition = 'width ' + durationMs + 'ms linear';
+      revealBar.style.width = '100%';
+    }
   }
 
   function renderImposterGuess(data) {
@@ -1655,6 +1681,10 @@
       const guessStr = data.guessData.guess ? '"' + data.guessData.guess + '"' : '(No guess submitted)';
       $('#impGuessSummaryValue').textContent = guessStr + ' — ' + (data.guessData.correct ? '✅ Accepted' : '❌ Rejected');
       $('#impGuessSummaryExplain').textContent = data.guessData.explanation || '';
+      const acceptBtn = $('#impOverrideAcceptBtn');
+      const rejectBtn = $('#impOverrideRejectBtn');
+      if (acceptBtn) acceptBtn.classList.toggle('imp-override-btn--active', Boolean(data.guessData.correct));
+      if (rejectBtn) rejectBtn.classList.toggle('imp-override-btn--active', !data.guessData.correct);
     } else {
       guessCard.classList.add('hidden');
     }
@@ -1675,9 +1705,9 @@
 
   function renderImposterGameOver(data) {
     stopImposterTimer();
-    const subtitle = $('.winner-subtitle');
-    if (subtitle) subtitle.textContent = 'Imposter Champion';
     renderGameOver({
+      subtitle: 'Imposter Champion',
+      hideWedges: true,
       winner: data.winner,
       finalScores: (data.finalScores || []).map((s) => ({ ...s, wedges: {} })),
       awards: data.awards || [],
@@ -1755,9 +1785,20 @@
       clearInterval(autoAdvanceInterval);
       advanceFromServer(screenToState[currentScreen]);
     } else if (currentScreen.startsWith('imposter')) {
+      // Scope SPACE to the active Imposter screen state, and never accidentally skip Voting or Last-Chance Guess
+      const impScreenToState = typeof IMPOSTER_STATES !== 'undefined' ? {
+        imposterRoleReveal: IMPOSTER_STATES.ROLE_REVEAL,
+        imposterClues: IMPOSTER_STATES.CLUES,
+        imposterIntermission: IMPOSTER_STATES.INTERMISSION,
+        imposterDiscussion: IMPOSTER_STATES.DISCUSSION,
+        imposterVoteReveal: IMPOSTER_STATES.VOTE_REVEAL,
+        imposterRoundResults: IMPOSTER_STATES.ROUND_RESULTS,
+      } : {};
+      const scopedState = impScreenToState[currentScreen];
+      if (!scopedState) return;
       clearTimeout(autoAdvanceTimeout);
       clearInterval(autoAdvanceInterval);
-      advanceFromServer();
+      advanceFromServer(scopedState);
     } else if (currentScreen === 'roundIntro') {
       clearTimeout(roundIntroTimeout);
       clearInterval(roundIntroInterval);

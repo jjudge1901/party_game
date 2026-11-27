@@ -1541,3 +1541,79 @@ body.theme-imposter .glass-panel {
   font-weight: 900;
   color: #4ade80;
 }
+
+/* Floating Toast for Mid-Game Errors */
+.phone-toast {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 12px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  max-width: min(92vw, 380px);
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(185, 28, 28, 0.94);
+  border: 1px solid rgba(254, 202, 202, 0.4);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.game-over__wait-hint {
+  margin-top: var(--space-md);
+  font-size: var(--font-size-sm);
+}
+
+/* Shared Bottom Peek Dock (Clues, Intermission, Voting) */
+.imp-global-peek {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 400;
+  padding: 10px 16px calc(env(safe-area-inset-bottom, 12px) + 10px);
+  background: linear-gradient(180deg, rgba(12, 8, 23, 0) 0%, rgba(12, 8, 23, 0.95) 28%, #0c0817 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.imp-global-peek > * {
+  width: 100%;
+  max-width: 440px;
+}
+
+.imp-peek-toggle--unread {
+  border-color: #c084fc !important;
+  background: rgba(124, 58, 237, 0.35) !important;
+  color: #f3e8ff !important;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.45);
+}
+
+body.has-imp-peek #imposterClues .screen__inner,
+body.has-imp-peek #imposterIntermission .screen__inner,
+body.has-imp-peek #imposterVote .screen__inner {
+  padding-bottom: 100px;
+}
+
+.imp-vote-confirm-wrap {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.imp-vote-change-btn {
+  margin-top: 8px;
+  padding: 10px 20px !important;
+  font-size: 0.9rem;
+}
+
+body.theme-imposter .join__title-accent {
+  background: linear-gradient(135deg, #c084fc, #a855f7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}

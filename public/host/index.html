@@ -568,7 +568,10 @@
       </div>
       <div class="imp-tally-list" id="impTallyList"></div>
       <div class="imp-footer-actions">
-        <p class="advance-hint">Press <kbd>SPACE</kbd> to continue</p>
+        <div class="auto-advance-bar imp-vote-reveal-bar">
+          <div id="impVoteRevealBar" class="auto-advance-fill"></div>
+        </div>
+        <p class="advance-hint">Auto-advancing… Press <kbd>SPACE</kbd> to continue now</p>
       </div>
     </div>
   </section>
@@ -592,7 +595,7 @@
         <p class="imp-speaker-prompt">Was caught! One shot to guess the secret word and steal the round…</p>
       </div>
       <div class="imp-footer-actions">
-        <p class="advance-hint">Press <kbd>SPACE</kbd> to skip guess</p>
+        <p class="advance-hint">Waiting for guess… Press <kbd>N</kbd> to force-skip</p>
       </div>
     </div>
   </section>
@@ -637,6 +640,9 @@
       </div>
     </div>
   </section>
+
+  <!-- ─── Host Error / Status Toast ─── -->
+  <div id="hostToast" class="host-toast hidden"></div>
 
   <!-- ══════════════════════════════════════════════════════════
        PAUSE OVERLAY

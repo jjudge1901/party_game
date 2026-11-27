@@ -194,9 +194,18 @@ class GameManager {
     console.log(`Player joined: ${name} (${safeEmoji})`);
   }
 
-  removePlayer(socketId) {
+  removePlayer(socketId, isExternalGameActive = false) {
     const player = this.players.get(socketId);
     if (!player) return;
+
+    if (isExternalGameActive) {
+      // Preserve player entry during external game (e.g. Imposter) so brief phone sleep can reconnect
+      player.disconnected = true;
+      player.disconnectedAt = Date.now();
+      this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, playerId: socketId, name: player.name, disconnected: true });
+      console.log(`Player disconnected mid-game (external): ${player.name}`);
+      return;
+    }
 
     if (this.state === GAME_STATES.LOBBY) {
       this.players.delete(socketId);

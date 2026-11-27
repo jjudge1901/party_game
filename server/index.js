@@ -161,10 +161,18 @@ function registerHostSocket(socket, mode, suppliedToken) {
       })),
     selectedGame,
   });
+
+  // Restore active Imposter TV screen if host refreshed mid-game
+  if (imposterManager.isActive()) {
+    imposterManager.syncHostState(socket);
+  }
 }
 
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);
+
+  // Immediately inform newly connected clients which lobby game is active
+  socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
 
   // ── Auto-identify host from query param (authorized localhost or token only) ──
   if (socket.handshake.query && socket.handshake.query.role === 'host') {
@@ -184,8 +192,16 @@ io.on('connection', (socket) => {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Please enter a valid name' });
       return;
     }
-    const maxPlayers = selectedGame === 'imposter' ? 12 : 8;
-    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, imposterManager.isActive(), maxPlayers);
+    if (imposterManager.isActive()) {
+      if (imposterManager.reconnectPlayer(socket, name.trim(), reconnectId)) {
+        return;
+      }
+      socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is already in progress' });
+      return;
+    }
+    // Allow up to 12 players in lobby so large Imposter groups can scan before host switches tabs
+    const maxPlayers = 12;
+    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, false, maxPlayers);
     if (gameManager.players.has(socket.id)) {
       socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
     }
@@ -271,6 +287,11 @@ io.on('connection', (socket) => {
       imposterManager.startGame(cfg);
     } else {
       if (imposterManager.isActive() && imposterManager.state !== IMPOSTER_STATES.GAME_OVER) return;
+      const connectedCount = Array.from(gameManager.players.values()).filter(p => !p.disconnected).length;
+      if (connectedCount > 8) {
+        socket.emit(EVENTS.GAME_ERROR, { message: 'Wedge Wars supports up to 8 players (Imposter supports up to 12)' });
+        return;
+      }
       imposterManager.returnToLobby();
       gameManager.startGame(cfg);
     }
@@ -302,10 +323,10 @@ io.on('connection', (socket) => {
 
   socket.on(EVENTS.HOST_ADVANCE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
+    const fromState = (payload && typeof payload === 'object') ? payload.fromState : undefined;
     if (imposterManager.isActive()) {
-      imposterManager.advance();
+      imposterManager.advance(fromState);
     } else {
-      const fromState = (payload && typeof payload === 'object') ? payload.fromState : undefined;
       gameManager.advance(fromState);
     }
   });
@@ -360,8 +381,11 @@ io.on('connection', (socket) => {
       gameManager.hostSocket = null;
       console.log('Host disconnected');
     }
-    gameManager.removePlayer(socket.id);
-    imposterManager.handlePlayerDisconnect(socket.id);
+    const impActive = imposterManager.isActive();
+    gameManager.removePlayer(socket.id, impActive);
+    if (impActive) {
+      imposterManager.handlePlayerDisconnect(socket.id, { graceMs: 45000 });
+    }
   });
 });
 

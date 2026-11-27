@@ -35,13 +35,16 @@
   <!-- ─── Score Popup (floats up on correct answer) ─── -->
   <div id="scorePopup" class="score-popup hidden"></div>
 
+  <!-- ─── Floating Error / Info Toast (visible on any screen) ─── -->
+  <div id="phoneToast" class="phone-toast hidden"></div>
+
   <!-- ════════════════════════════════════════════════════════════
        SCREEN: JOIN
        ════════════════════════════════════════════════════════════ -->
   <section id="join" class="screen screen--active">
     <div class="screen__inner">
       <div class="join__header">
-        <h1 class="join__title">Double J's Arcade<br><span class="join__title-accent">Wedge Wars</span></h1>
+        <h1 class="join__title">Double J's Arcade<br><span id="joinTitleAccent" class="join__title-accent">Wedge Wars</span></h1>
         <p class="text-muted">Enter your name and pick an avatar to join!</p>
       </div>
 
@@ -203,7 +206,8 @@
           <!-- Personal awards listed here -->
         </div>
 
-        <button id="playAgainBtn" class="btn btn-primary join__btn">
+        <p id="gameOverWaitHint" class="text-muted game-over__wait-hint">Waiting for host to return to lobby…</p>
+        <button id="playAgainBtn" class="btn btn-primary join__btn hidden" disabled>
           Play Again
         </button>
       </div>
@@ -257,16 +261,6 @@
         <h2 class="imp-turn-heading" id="impTurnHeading">Listen Carefully</h2>
         <p class="imp-turn-sub" id="impTurnSub">Someone is giving a clue…</p>
       </div>
-
-      <button type="button" id="impPeekToggleBtn" class="imp-peek-toggle">
-        👁️ Tap to Peek at My Role
-      </button>
-      <div id="impPeekDrawer" class="imp-peek-drawer hidden">
-        <div class="imp-peek-role-line" id="impPeekRoleLine"></div>
-        <div class="imp-peek-word-line" id="impPeekWordLine"></div>
-        <div class="imp-peek-meta-line" id="impPeekMetaLine"></div>
-        <div id="impPeekWhispers" class="imp-peek-whispers hidden"></div>
-      </div>
     </div>
   </section>
 
@@ -311,16 +305,37 @@
       </div>
       <div class="imp-vote-header">
         <h2>Who is the Imposter?</h2>
-        <p class="text-muted">Tap a player to lock in your vote</p>
+        <p class="text-muted" id="impVoteSub">Tap a player, then confirm your vote</p>
       </div>
       <div id="impVoteGrid" class="imp-vote-grid"></div>
+      <div id="impVoteConfirmWrap" class="imp-vote-confirm-wrap hidden">
+        <button type="button" id="impVoteConfirmBtn" class="btn btn-imp-phone join__btn">
+          Confirm Vote
+        </button>
+      </div>
       <div id="impVoteLocked" class="imp-vote-locked glass-panel hidden">
         <div style="font-size:2.5rem;">🗳️</div>
         <h3 id="impVoteLockedText">Vote locked!</h3>
-        <p class="text-muted">Waiting for everyone else to vote…</p>
+        <p class="text-muted" id="impVoteLockedSub">Waiting for everyone else to vote…</p>
+        <button type="button" id="impVoteChangeBtn" class="btn btn-glass imp-vote-change-btn">
+          Change Vote
+        </button>
       </div>
     </div>
   </section>
+
+  <!-- Shared Collapsible Role/Notes/Whispers Peek Dock (Clues, Intermission, Voting) -->
+  <div id="impGlobalPeek" class="imp-global-peek hidden">
+    <div id="impPeekDrawer" class="imp-peek-drawer hidden">
+      <div class="imp-peek-role-line" id="impPeekRoleLine"></div>
+      <div class="imp-peek-word-line" id="impPeekWordLine"></div>
+      <div class="imp-peek-meta-line" id="impPeekMetaLine"></div>
+      <div id="impPeekWhispers" class="imp-peek-whispers hidden"></div>
+    </div>
+    <button type="button" id="impPeekToggleBtn" class="imp-peek-toggle">
+      👁️ Tap to Peek at My Role
+    </button>
+  </div>
 
   <!-- 5. Last-Chance Word Guess -->
   <section id="imposterGuess" class="screen hidden">
