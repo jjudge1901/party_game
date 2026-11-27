@@ -3,11 +3,11 @@ project: partygame
 topic:   general-audit
 type:    review
 status:  active
-version: "02"
+version: "03"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
-r_id:    R7
+r_id:    R9
 ---
 
 # General Code Audit — `party_game` (Wedge Wars)
@@ -45,8 +45,8 @@ r_id:    R7
 | ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
 |---|---|---|---|---|---|---|
 | G1 | crash / security | High | `GAME_QUESTION` and `GAME_QUESTION_PLAYER` alias `'game:question'`; `io.emit` broadcasts host answers to all players, double-fires phone handlers, and wipes Grab Bag state (same aliasing on `GAME_ROUND_RESULTS` / `GAME_OVER`) | `public/shared/socket-helpers.js:25,28,31,40,42,43`; `server/gameManager.js:235-261,589-590,671-672,1141-1168,1234-1245`; `public/player/player.js:288-290,312-314`; `public/host/host.js:1115-1117` | High | Fixed (e77eb13) |
-| G2 | crash | High | Unchecked destructuring in 6 Socket.IO handlers crashes the Node process on null/empty payloads; `submitStealAnswer` and `overrideVerdict` dereference `this.questions` without state/null checks | `server/index.js:8-10,140,148,166,170,175,185`; `node_modules/socket.io/dist/socket.js:692-697`; `server/gameManager.js:496-501,833-839` | Low | Open |
-| G3 | crash | High | Server and host client run identical 4s/5s auto-advance timers, racing `HOST_ADVANCE` into `QUESTION_ACTIVE` and force-skipping questions; `advance()` in `ANSWER_REVEAL` leaks `stealWindow` | `server/gameManager.js:199-201,490-493,604-623`; `public/host/host.js:531-542,853,1047-1050` | Medium | Open |
+| G2 | crash | High | Unchecked destructuring in 6 Socket.IO handlers crashes the Node process on null/empty payloads; `submitStealAnswer` and `overrideVerdict` dereference `this.questions` without state/null checks | `server/index.js:8-10,140,148,166,170,175,185`; `node_modules/socket.io/dist/socket.js:692-697`; `server/gameManager.js:496-501,833-839` | Low | Fixed (0fc01f2) |
+| G3 | crash | High | Server and host client run identical 4s/5s auto-advance timers, racing `HOST_ADVANCE` into `QUESTION_ACTIVE` and force-skipping questions; `advance()` in `ANSWER_REVEAL` leaks `stealWindow` | `server/gameManager.js:199-201,490-493,604-623`; `public/host/host.js:531-542,853,1047-1050` | Medium | Fixed (1a4f043) |
 | G4 | crash | High | Steal round is structurally unreachable: `_startStealWindow` runs in `ANSWER_REVEAL`, excludes all players who answered, `handleBuzz` requires `QUESTION_ACTIVE`, and phone never renders steal options or emits `player:stealAnswer` | `server/gameManager.js:309,480-486,801-830,1064-1088`; `public/player/player.js:656-670`; `server/index.js:175` | High | Open |
 | G5 | crash | High | Switchagories category pick and 2× bonus are broken: client sends `category`, server reads `categoryId` (`undefined`), and scorer compares category ID (`'geo'`) to display name (`'Geography'`) | `public/player/player.js:581-584`; `server/index.js:166-168`; `server/gameManager.js:388-395,1128`; `server/testQuestions.js:57-62`; `server/geminiClient.js:177-179` | Medium | Open |
 | G6 | crash | High | Free-Text timeout `null` crashes fallback matcher and softlocks the round; timed-out players omitted; `overrideVerdict` adds/subtracts 150 on repeated clicks, wipes TV reveal screen, and mismatches `llmExplanation` vs `explanation` | `public/player/player.js:727-731`; `server/gameManager.js:319-370,433-451,496-544`; `public/host/host.js:728-854,1126-1128` | Medium | Open |
@@ -229,3 +229,4 @@ r_id:    R7
 |---|---|---|---|---|
 | 01 | 2026-11-27 | antigravity | R4 | Created — general read-only code audit of `party_game` (Wedge Wars) with independent Pass 3 verification of G1–G11 |
 | 02 | 2026-11-27 | antigravity | R7 | Marked `G1` as `Fixed (e77eb13)` after Pass 1–5 verification and independent review |
+| 03 | 2026-11-27 | antigravity | R9 | Marked `G2` (`0fc01f2`) and `G3` (`1a4f043`) as Fixed during `/fix_code all` |

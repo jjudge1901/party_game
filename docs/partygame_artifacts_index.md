@@ -3,11 +3,11 @@ project: partygame
 topic:   artifacts
 type:    index
 status:  active
-version: "03"
+version: "04"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
-r_id:    R7
+r_id:    R9
 ---
 
 # Artifact Index — party_game
@@ -23,7 +23,7 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | `docs/partygame_artifacts_index.md` | index | active | 01 | R3 | This file — register of project artifacts |
 | `docs/partygame_handoff.md` | handoff | active | 01 | R3 | Single project continuity file (`Current State`, `Locked Decisions`, `Corrections`) |
 | `scripts/partygame_scripts_index.md` | index | active | 01 | R3 | Script inventory (`40_workspace.md` §4) |
-| `docs/partygame_general-audit_review.md` | review | active | 02 | R7 | General read-only code audit (11 High, 9 Medium, 4 Low; G1 Fixed `e77eb13`) |
+| `docs/partygame_general-audit_review.md` | review | active | 03 | R9 | General read-only code audit (11 High, 9 Medium, 4 Low; G1–G3 Fixed) |
 
 ---
 
@@ -34,3 +34,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 01 | 2026-11-27 | antigravity | R3 | Created — initial project scaffold and wedge-wars migration via `/create_project` |
 | 02 | 2026-11-27 | antigravity | R6 | Registered `docs/partygame_general-audit_review.md` |
 | 03 | 2026-11-27 | antigravity | R7 | Updated `docs/partygame_general-audit_review.md` to v02 (`G1` marked Fixed `e77eb13`) |
+| 04 | 2026-11-27 | antigravity | R9 | Updated `docs/partygame_general-audit_review.md` to v03 (`G2`, `G3` marked Fixed) |
