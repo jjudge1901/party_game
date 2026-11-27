@@ -235,22 +235,16 @@
   // WEDGE PIE RENDERER (SVG)
   // ════════════════════════════════════════════════════════════
 
-  function createWedgePie(wedges, size) {
-    // wedges = { geo: true, ent: false, hist: true, art: false, sci: false, sport: false }
-    size = size || 80;
-    const r = size / 2 - 4;
-    const cx = size / 2;
-    const cy = size / 2;
-    const sliceAngle = 60; // degrees per slice
-
+  function ensureWedgeGlowFilter() {
+    if (document.getElementById('wedgeGlow')) return;
     const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
-    svg.setAttribute('width', size);
-    svg.setAttribute('height', size);
-    svg.classList.add('wedge-pie-svg');
+    const sharedSvg = document.createElementNS(ns, 'svg');
+    sharedSvg.setAttribute('aria-hidden', 'true');
+    sharedSvg.setAttribute('width', '0');
+    sharedSvg.setAttribute('height', '0');
+    sharedSvg.style.position = 'absolute';
+    sharedSvg.style.pointerEvents = 'none';
 
-    // Glow filter definition
     const defs = document.createElementNS(ns, 'defs');
     const filter = document.createElementNS(ns, 'filter');
     filter.setAttribute('id', 'wedgeGlow');
@@ -271,7 +265,25 @@
     filter.appendChild(blur);
     filter.appendChild(merge);
     defs.appendChild(filter);
-    svg.appendChild(defs);
+    sharedSvg.appendChild(defs);
+    document.body.appendChild(sharedSvg);
+  }
+
+  function createWedgePie(wedges, size) {
+    // wedges = { geo: true, ent: false, hist: true, art: false, sci: false, sport: false }
+    ensureWedgeGlowFilter();
+    size = size || 80;
+    const r = size / 2 - 4;
+    const cx = size / 2;
+    const cy = size / 2;
+    const sliceAngle = 60; // degrees per slice
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    svg.classList.add('wedge-pie-svg');
 
     CATEGORIES.forEach((cat, i) => {
       const startAngle = i * sliceAngle - 90; // start from top
