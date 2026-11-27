@@ -112,6 +112,7 @@ class ImposterManager {
     // Per-word state
     this.roundWord = null;
     this.imposterIds = new Set();
+    this.initialImposterCount = 0;
     this.turnOrder = [];
     this.currentSpeakerIndex = 0;
     this.clueCycle = 1;
@@ -349,6 +350,7 @@ class ImposterManager {
     const numImposters = this._computeImposterCount(playerIds.length);
 
     this.imposterIds = this._pickImposters(playerIds, numImposters);
+    this.initialImposterCount = this.imposterIds.size;
     this.lastImposterIds = new Set(this.imposterIds);
 
     for (const impId of this.imposterIds) {
@@ -821,8 +823,8 @@ class ImposterManager {
     const accused = isTie ? null : topCandidates[0];
     const accusedIsImposter = accused ? this.imposterIds.has(accused.playerId) : false;
 
-    const isZeroImposterChaos = this.imposterIds.size === 0;
-    const isAllImposterChaos = this.imposterIds.size >= this.players.size;
+    const isZeroImposterChaos = this.initialImposterCount === 0;
+    const isAllImposterChaos = this.imposterIds.size > 0 && this.imposterIds.size >= this.players.size;
 
     this.accusedPlayerId = accused ? accused.playerId : null;
     this.caughtImposterId = (accusedIsImposter && !isAllImposterChaos) ? accused.playerId : null;
@@ -861,8 +863,8 @@ class ImposterManager {
   }
 
   _determineOutcomeWithoutGuess() {
-    if (this.imposterIds.size === 0) return 'chaosNoImposters';
-    if (this.imposterIds.size >= this.players.size) return 'chaosAllImposters';
+    if (this.initialImposterCount === 0) return 'chaosNoImposters';
+    if (this.imposterIds.size > 0 && this.imposterIds.size >= this.players.size) return 'chaosAllImposters';
     if (this.lastVoteOutcome && this.lastVoteOutcome.accusedIsImposter) return 'crewWin';
     return 'imposterEscape';
   }
@@ -1256,6 +1258,7 @@ class ImposterManager {
     this.words = [];
     this.roundWord = null;
     this.imposterIds = new Set();
+    this.initialImposterCount = 0;
     this.turnOrder = [];
     this.readyPlayers = new Set();
     this.intermissionDone = new Set();
@@ -1272,6 +1275,9 @@ class ImposterManager {
   handlePlayerDisconnect(playerId) {
     if (!this.isActive()) return;
 
+    const wasImposter = this.imposterIds.has(playerId);
+    const removedTurnIdx = this.turnOrder.indexOf(playerId);
+
     this.readyPlayers.delete(playerId);
     this.intermissionDone.delete(playerId);
     this.intermissionWhisperSent.delete(playerId);
@@ -1279,12 +1285,40 @@ class ImposterManager {
     this.imposterIds.delete(playerId);
     this.turnOrder = this.turnOrder.filter((id) => id !== playerId);
 
+    if (removedTurnIdx >= 0 && removedTurnIdx < this.currentSpeakerIndex) {
+      this.currentSpeakerIndex = Math.max(0, this.currentSpeakerIndex - 1);
+    }
+
+    // Clear any votes cast FOR the disconnected player so affected voters can re-vote
+    const affectedVoters = [];
+    for (const [voterId, targetId] of this.votes) {
+      if (targetId === playerId) {
+        this.votes.delete(voterId);
+        affectedVoters.push(voterId);
+      }
+    }
+
     if (this.players.size < 2) {
       console.log('[Imposter] Too few players remaining — returning to lobby');
       this.returnToLobby();
       this.io.emit(EVENTS.RETURN_TO_LOBBY, {
         players: this._getPlayerSummaryList(),
       });
+      return;
+    }
+
+    // If the sole remaining Imposter disconnected during an active non-zero-imposter round, Crew wins immediately
+    const activePlayStates = [
+      IMPOSTER_STATES.ROLE_REVEAL,
+      IMPOSTER_STATES.CLUES,
+      IMPOSTER_STATES.INTERMISSION,
+      IMPOSTER_STATES.DISCUSSION,
+      IMPOSTER_STATES.VOTING,
+      IMPOSTER_STATES.VOTE_REVEAL,
+      IMPOSTER_STATES.IMPOSTER_GUESS,
+    ];
+    if (wasImposter && this.initialImposterCount > 0 && this.imposterIds.size === 0 && activePlayStates.includes(this.state)) {
+      this.finishRound('crewWin');
       return;
     }
 
@@ -1302,8 +1336,33 @@ class ImposterManager {
       }
     } else if (this.state === IMPOSTER_STATES.INTERMISSION && this.intermissionDone.size >= this.players.size) {
       this.endIntermission();
-    } else if (this.state === IMPOSTER_STATES.VOTING && this.votes.size >= this.players.size) {
-      this.resolveVotes();
+    } else if (this.state === IMPOSTER_STATES.VOTING) {
+      if (affectedVoters.length > 0) {
+        const remainingPlayers = this._getPlayerSummaryList();
+        const remainingSec = this.timerEndTime
+          ? Math.max(5, Math.ceil((this.timerEndTime - Date.now()) / 1000))
+          : VOTING_SECONDS;
+        for (const voterId of affectedVoters) {
+          const voter = this.players.get(voterId);
+          if (voter) {
+            voter.socket.emit(IMPOSTER_EVENTS.VOTING_START, {
+              roundNumber: this.currentRound + 1,
+              totalRounds: this.settings.wordsPerGame,
+              timerSeconds: remainingSec,
+              candidates: remainingPlayers.filter((p) => p.id !== voterId),
+            });
+          }
+        }
+        const votedIds = Array.from(this.votes.keys());
+        this.io.emit(IMPOSTER_EVENTS.VOTE_UPDATE, {
+          votedIds,
+          votedCount: votedIds.length,
+          totalPlayers: this.players.size,
+        });
+      }
+      if (this.votes.size >= this.players.size) {
+        this.resolveVotes();
+      }
     } else if (this.state === IMPOSTER_STATES.IMPOSTER_GUESS && playerId === this.caughtImposterId) {
       this.finishRound('crewWin');
     }
