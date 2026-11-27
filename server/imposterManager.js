@@ -23,6 +23,7 @@ const geminiClient = require('./geminiClient');
 const VOTING_SECONDS = 45;
 const GUESS_SECONDS = 25;
 const DEFAULT_INTERMISSION_SECONDS = 20;
+const MAX_USED_WORDS = 500;
 
 // Scoring constants
 const POINTS = {
@@ -363,7 +364,7 @@ class ImposterManager {
     this.currentSpeakerIndex = 0;
 
     this.roundWord = this.words[this.currentRound] || pickBuiltInWords(this.settings.selectedCategories, 1, this.usedWords)[0];
-    this.usedWords.add(this.roundWord.word.toLowerCase());
+    this._recordUsedWord(this.roundWord.word);
 
     const playerIds = Array.from(this.players.keys());
     const numImposters = this._computeImposterCount(playerIds.length);
@@ -1394,6 +1395,19 @@ class ImposterManager {
   // ───────────────────────────────────────────────────────────
   // Helpers
   // ───────────────────────────────────────────────────────────
+
+  _recordUsedWord(word) {
+    const normalized = String(word || '').toLowerCase().trim();
+    if (!normalized) return;
+    if (this.usedWords.has(normalized)) {
+      this.usedWords.delete(normalized);
+    }
+    this.usedWords.add(normalized);
+    while (this.usedWords.size > MAX_USED_WORDS) {
+      const oldest = this.usedWords.values().next().value;
+      this.usedWords.delete(oldest);
+    }
+  }
 
   _pickImposters(playerIds, count) {
     if (count <= 0) return new Set();
