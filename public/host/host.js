@@ -31,6 +31,9 @@
   let socket = null;
   let isPaused = false;
   let timerInterval = null;
+  let timerRemainingSec = 0;
+  let timerTotalSec = 0;
+  let timerOnComplete = null;
   let autoAdvanceTimeout = null;
   let autoAdvanceInterval = null;
   let roundIntroTimeout = null;
@@ -350,6 +353,9 @@
 
     const circumference = 2 * Math.PI * 45; // r=45
     let remaining = seconds;
+    timerRemainingSec = remaining;
+    timerTotalSec = seconds;
+    timerOnComplete = onComplete || null;
 
     timerText.textContent = remaining;
     timerProgress.style.strokeDasharray = circumference;
@@ -359,8 +365,9 @@
     timerInterval = setInterval(() => {
       remaining--;
       if (remaining < 0) remaining = 0;
+      timerRemainingSec = remaining;
 
-      const fraction = 1 - remaining / seconds;
+      const fraction = 1 - remaining / timerTotalSec;
       timerProgress.style.strokeDashoffset = (fraction * circumference).toString();
       timerText.textContent = remaining;
 
@@ -383,6 +390,7 @@
   function stopTimer() {
     clearInterval(timerInterval);
     timerInterval = null;
+    timerRemainingSec = 0;
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1235,12 +1243,18 @@
 
     socket.on(EVENTS.GAME_PAUSED, () => {
       isPaused = true;
+      clearInterval(timerInterval);
+      timerInterval = null;
       $('#pauseOverlay').classList.remove('hidden');
     });
 
-    socket.on(EVENTS.GAME_RESUMED, () => {
+    socket.on(EVENTS.GAME_RESUMED, (data) => {
       isPaused = false;
       $('#pauseOverlay').classList.add('hidden');
+      const resumeSec = (data && data.remainingSeconds) || timerRemainingSec;
+      if (currentScreen === 'question' && resumeSec > 0) {
+        startTimer(resumeSec, timerOnComplete);
+      }
     });
 
     socket.on(EVENTS.GAME_ERROR, (data) => {

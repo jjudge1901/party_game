@@ -17,6 +17,9 @@
     hasAnswered: false,
     timerInterval: null,
     timerTimeout: null,
+    timerEndTime: null,
+    timerPausedRemaining: null,
+    timerAutoSubmit: true,
     connected: false,
     joinPending: false,
   };
@@ -339,6 +342,21 @@
 
     socket.on(EVENTS.GAME_ERROR, function (data) {
       showError(data.message || 'An error occurred.');
+    });
+
+    socket.on(EVENTS.GAME_PAUSED, function () {
+      if (state.timerEndTime) {
+        state.timerPausedRemaining = Math.max(1, Math.ceil((state.timerEndTime - Date.now()) / 1000));
+      }
+      clearTimer();
+    });
+
+    socket.on(EVENTS.GAME_RESUMED, function (data) {
+      var resumeSec = (data && data.remainingSeconds) || state.timerPausedRemaining;
+      state.timerPausedRemaining = null;
+      if (state.currentScreen === 'question' && !state.hasAnswered && resumeSec && resumeSec > 0) {
+        startTimer(resumeSec, state.timerAutoSubmit);
+      }
     });
 
     socket.on(EVENTS.RETURN_TO_LOBBY, function () {
@@ -824,6 +842,8 @@
   // TIMER
   // ════════════════════════════════════════════════════════════
   function startTimer(totalSeconds, autoSubmit) {
+    state.timerAutoSubmit = autoSubmit !== false;
+    state.timerEndTime = Date.now() + (totalSeconds * 1000);
     dom.timerBar.classList.remove('hidden');
     dom.timerBarFill.style.transition = 'none';
     dom.timerBarFill.style.width = '100%';
@@ -874,6 +894,7 @@
       clearTimeout(state.timerTimeout);
       state.timerTimeout = null;
     }
+    state.timerEndTime = null;
     dom.timerBar.classList.add('hidden');
   }
 

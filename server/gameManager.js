@@ -38,9 +38,13 @@ class GameManager {
     this.timer = null;
     this.timerEndTime = null;
     this.timerRemaining = null;
+    this.timerCallback = null;
     this.isPaused = false;
     this.endgameType = null;
     this.stealWindow = null;           // timer for steal phase
+    this.stealEndTime = null;
+    this.stealRemaining = null;
+    this.stealCallback = null;
     this.stealSpotlightPlayerId = null; // active spotlight player for steal question
     this.stealBuzzWinnerId = null;      // first non-spotlight player who buzzed in
     this.stealAttempted = false;        // whether steal window already ran for current question
@@ -357,10 +361,9 @@ class GameManager {
     this.io.emit(EVENTS.GAME_ROUND_INTRO, introPayload);
 
     // Auto-advance after 4 seconds
-    this._clearTimer();
-    this.timer = setTimeout(() => {
+    this._scheduleTimer(4000, () => {
       this.startQuestion();
-    }, 4000);
+    });
   }
 
   startQuestion() {
@@ -404,6 +407,11 @@ class GameManager {
       }
     }
 
+    // Blitz uses perQuestionSeconds (6s) per question instead of 60s total per question
+    const questionTimerSeconds = (roundData.roundType === 'blitz' && roundModule.config.perQuestionSeconds)
+      ? roundModule.config.perQuestionSeconds
+      : roundModule.config.timerSeconds;
+
     // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
     this._emitToHost(EVENTS.GAME_QUESTION, {
@@ -411,7 +419,7 @@ class GameManager {
       questionNumber: this.currentQuestionIndex + 1,
       totalQuestions: questions.length,
       roundType: roundData.roundType,
-      timerSeconds: roundModule.config.timerSeconds,
+      timerSeconds: questionTimerSeconds,
       ...(spotlightPlayer ? { spotlightPlayerId: spotlightPlayer.id, spotlightPlayerName: spotlightPlayer.name } : {}),
     });
 
@@ -437,7 +445,7 @@ class GameManager {
         questionNumber: this.currentQuestionIndex + 1,
         totalQuestions: questions.length,
         roundType: roundData.roundType,
-        timerSeconds: roundModule.config.timerSeconds,
+        timerSeconds: questionTimerSeconds,
         inputType: roundModule.config.inputType,
       });
     }
@@ -447,7 +455,7 @@ class GameManager {
       this._setupGrabBag(questionData);
     } else {
       // Start timer (grab bag uses per-pick timer managed separately)
-      this._startQuestionTimer(roundModule.config.timerSeconds);
+      this._startQuestionTimer(questionTimerSeconds);
     }
   }
 
@@ -738,11 +746,10 @@ class GameManager {
     }
 
     // Auto-advance to next question after 5 seconds
-    this._clearTimer();
-    this.timer = setTimeout(() => {
+    this._scheduleTimer(5000, () => {
       this.currentQuestionIndex++;
       this.startQuestion();
-    }, 5000);
+    });
   }
 
   overrideVerdict(playerId, correct) {
@@ -1074,12 +1081,13 @@ class GameManager {
     this.isPaused = true;
 
     if (this.timer) {
-      this.timerRemaining = this.timerEndTime ? this.timerEndTime - Date.now() : null;
+      this.timerRemaining = this.timerEndTime ? Math.max(0, this.timerEndTime - Date.now()) : null;
       clearTimeout(this.timer);
       this.timer = null;
     }
 
     if (this.stealWindow) {
+      this.stealRemaining = this.stealEndTime ? Math.max(0, this.stealEndTime - Date.now()) : null;
       clearTimeout(this.stealWindow);
       this.stealWindow = null;
     }
@@ -1092,16 +1100,39 @@ class GameManager {
     if (!this.isPaused) return;
     this.isPaused = false;
 
-    // Resume timer if there was remaining time
-    if (this.timerRemaining != null && this.timerRemaining > 0) {
-      this.timerEndTime = Date.now() + this.timerRemaining;
-      this.timer = setTimeout(() => {
-        this.revealAnswer();
-      }, this.timerRemaining);
+    let remainingSeconds = null;
+
+    // Resume main phase timer preserving its original callback
+    if (this.timerRemaining != null && this.timerRemaining > 0 && typeof this.timerCallback === 'function') {
+      const cb = this.timerCallback;
+      const delay = this.timerRemaining;
+      remainingSeconds = Math.max(1, Math.ceil(delay / 1000));
+      this.timerEndTime = Date.now() + delay;
       this.timerRemaining = null;
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        this.timerEndTime = null;
+        this.timerCallback = null;
+        cb();
+      }, delay);
     }
 
-    this.io.emit(EVENTS.GAME_RESUMED, {});
+    // Resume steal window timer preserving its original callback
+    if (this.stealRemaining != null && this.stealRemaining > 0 && typeof this.stealCallback === 'function') {
+      const cb = this.stealCallback;
+      const delay = this.stealRemaining;
+      if (remainingSeconds == null) remainingSeconds = Math.max(1, Math.ceil(delay / 1000));
+      this.stealEndTime = Date.now() + delay;
+      this.stealRemaining = null;
+      this.stealWindow = setTimeout(() => {
+        this.stealWindow = null;
+        this.stealEndTime = null;
+        this.stealCallback = null;
+        cb();
+      }, delay);
+    }
+
+    this.io.emit(EVENTS.GAME_RESUMED, remainingSeconds != null ? { remainingSeconds } : {});
     console.log('Game resumed');
   }
 
@@ -1168,11 +1199,11 @@ class GameManager {
     }
 
     // Start steal answer timer
-    this.stealWindow = setTimeout(async () => {
+    this._scheduleStealTimer(5000, async () => {
       // Time's up for steal attempt — record miss and reveal answer
       this.answers.set(playerId, { answer: null, timestamp: Date.now(), isSteal: true });
       await this.revealAnswer();
-    }, 5000);
+    });
   }
 
   async submitStealAnswer(playerId, answer) {
@@ -1360,12 +1391,34 @@ class GameManager {
     }
   }
 
-  _startQuestionTimer(seconds) {
+  _scheduleTimer(delayMs, callback) {
     this._clearTimer();
-    this.timerEndTime = Date.now() + (seconds * 1000);
-    this.timer = setTimeout(async () => {
+    this.timerCallback = callback;
+    this.timerEndTime = Date.now() + delayMs;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.timerEndTime = null;
+      this.timerCallback = null;
+      callback();
+    }, delayMs);
+  }
+
+  _scheduleStealTimer(delayMs, callback) {
+    this._clearStealWindow();
+    this.stealCallback = callback;
+    this.stealEndTime = Date.now() + delayMs;
+    this.stealWindow = setTimeout(() => {
+      this.stealWindow = null;
+      this.stealEndTime = null;
+      this.stealCallback = null;
+      callback();
+    }, delayMs);
+  }
+
+  _startQuestionTimer(seconds) {
+    this._scheduleTimer(seconds * 1000, async () => {
       await this.revealAnswer();
-    }, seconds * 1000);
+    });
   }
 
   _clearTimer() {
@@ -1375,6 +1428,7 @@ class GameManager {
     }
     this.timerEndTime = null;
     this.timerRemaining = null;
+    this.timerCallback = null;
   }
 
   _clearStealWindow() {
@@ -1382,6 +1436,9 @@ class GameManager {
       clearTimeout(this.stealWindow);
       this.stealWindow = null;
     }
+    this.stealEndTime = null;
+    this.stealRemaining = null;
+    this.stealCallback = null;
   }
 
   _startStealWindow(questionData) {
@@ -1407,10 +1464,9 @@ class GameManager {
     }
 
     // Set steal buzz window timer — if nobody buzzes, reveal answer cleanly
-    this._clearStealWindow();
-    this.stealWindow = setTimeout(async () => {
+    this._scheduleStealTimer(stealConfig.stealWindowSeconds * 1000, async () => {
       await this.revealAnswer();
-    }, stealConfig.stealWindowSeconds * 1000);
+    });
   }
 
   _normalizeCategoryId(value) {
@@ -1452,10 +1508,7 @@ class GameManager {
       });
     }
 
-    this._startQuestionTimer(roundModule.config.categoryPickSeconds);
-    // Override the timer callback for category pick timeout
-    this._clearTimer();
-    this.timer = setTimeout(() => {
+    this._scheduleTimer(roundModule.config.categoryPickSeconds * 1000, () => {
       // Assign random categories to players who didn't pick
       for (const [playerId] of this.players) {
         if (!this.playerCategoryPicks.has(playerId)) {
@@ -1464,7 +1517,7 @@ class GameManager {
         }
       }
       this._deliverSwitchagoriesQuestion(questionData);
-    }, roundModule.config.categoryPickSeconds * 1000);
+    });
   }
 
   _deliverSwitchagoriesQuestion(questionData) {
@@ -1538,12 +1591,11 @@ class GameManager {
 
     if (allCorrectPicked || activePlayers.length === 0) {
       // End this grab bag question
-      this._clearTimer();
       this.grabBagState = null;
-      this.timer = setTimeout(() => {
+      this._scheduleTimer(3000, () => {
         this.currentQuestionIndex++;
         this.startQuestion();
-      }, 3000);
+      });
       return;
     }
 
@@ -1577,11 +1629,10 @@ class GameManager {
     });
 
     // Start per-pick timer
-    this._clearTimer();
-    this.timer = setTimeout(() => {
+    this._scheduleTimer(roundModule.config.perPickSeconds * 1000, () => {
       // Player didn't pick in time — skip their turn
       this._advanceGrabBagTurn();
-    }, roundModule.config.perPickSeconds * 1000);
+    });
   }
 
   _getEndgameMessage() {
