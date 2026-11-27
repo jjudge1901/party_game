@@ -2017,6 +2017,17 @@
     // Build all 22 Standard + 4 Family Mode Category Cards (all unlocked!)
     buildImposterCategoryGrids();
 
+    $('#impCustomTopicInput').addEventListener('input', () => {
+      cfg.customTopic = ($('#impCustomTopicInput').value || '').trim();
+      refreshCategorySelectionUI();
+      updateImposterTiles();
+    });
+    $('#impCustomWordsInput').addEventListener('input', () => {
+      cfg.customWords = ($('#impCustomWordsInput').value || '').trim();
+      refreshCategorySelectionUI();
+      updateImposterTiles();
+    });
+
     $('#impCatClearBtn').addEventListener('click', () => {
       cfg.selectedCategories = [];
       cfg.customTopic = '';
@@ -2118,13 +2129,17 @@
     });
 
     const count = selected.size;
+    const hasCustom = Boolean(state.imposterSettings.customTopic || state.imposterSettings.customWords);
     const sub = $('#impCatSubtitle');
     const clearBtn = $('#impCatClearBtn');
-    if (count === 0) {
+    if (count === 0 && !hasCustom) {
       sub.textContent = 'None selected · any of the 22 standard categories (except Family) can come up';
       clearBtn.classList.add('hidden');
+    } else if (hasCustom && count === 0) {
+      sub.textContent = 'Custom topic/words active';
+      clearBtn.classList.remove('hidden');
     } else {
-      sub.textContent = count + ' categor' + (count === 1 ? 'y' : 'ies') + ' selected';
+      sub.textContent = count + ' categor' + (count === 1 ? 'y' : 'ies') + ' selected' + (hasCustom ? ' + Custom' : '');
       clearBtn.classList.remove('hidden');
     }
   }
