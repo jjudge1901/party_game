@@ -236,7 +236,7 @@ class ImposterManager {
 
     const topicLabel = this._getTopicDisplayName();
     this.io.emit(IMPOSTER_EVENTS.LOADING, {
-      message: this.settings.customTopic && process.env.GEMINI_API_KEY
+      message: this.settings.customTopic && geminiClient.hasApiKey()
         ? `Generating words for "${this.settings.customTopic}"...`
         : `Shuffling secret words for ${topicLabel}...`,
       topic: topicLabel,
@@ -277,9 +277,9 @@ class ImposterManager {
       return [...manualEntries, ...extra];
     }
 
-    // 2. Gemini AI generation when custom topic is requested or AI is enabled with API key
+    // 2. AI generation (OpenAI or Gemini) when custom topic is requested or AI is enabled with API key
     const wantsCustomTopic = this.settings.customTopic.length > 0;
-    const canUseAI = Boolean(process.env.GEMINI_API_KEY) && (wantsCustomTopic || this.settings.useAI);
+    const canUseAI = geminiClient.hasApiKey() && (wantsCustomTopic || this.settings.useAI);
 
     if (canUseAI) {
       try {
@@ -963,7 +963,7 @@ class ImposterManager {
       let correct = fuzzyMatchWord(this.roundWord.word, guess);
       let explanation = correct ? 'Spot on!' : 'Not the secret word.';
 
-      if (!correct && guess.length > 0 && process.env.GEMINI_API_KEY) {
+      if (!correct && guess.length > 0 && geminiClient.hasApiKey()) {
         let judgeTimeout = null;
         try {
           const verdict = await Promise.race([

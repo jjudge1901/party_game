@@ -24,6 +24,46 @@ function getSafetySettings(difficulty) {
 let genAI = null;
 let model = null;
 
+function getActiveProvider() {
+  const explicit = String(process.env.LLM_PROVIDER || '').trim().toLowerCase();
+  if (explicit === 'openai') return 'openai';
+  if (explicit === 'gemini') return 'gemini';
+  if (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim()) return 'openai';
+  return 'gemini';
+}
+
+function hasApiKey() {
+  const provider = getActiveProvider();
+  if (provider === 'openai') {
+    return Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim());
+  }
+  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+}
+
+function convertSchemaForOpenAI(schema) {
+  if (!schema || typeof schema !== 'object') return { type: 'object', properties: {}, required: [], additionalProperties: false };
+  const t = String(schema.type || 'OBJECT').toLowerCase();
+  if (t === 'array') {
+    return {
+      type: 'array',
+      items: convertSchemaForOpenAI(schema.items),
+    };
+  }
+  if (t === 'object') {
+    const props = {};
+    for (const [k, v] of Object.entries(schema.properties || {})) {
+      props[k] = convertSchemaForOpenAI(v);
+    }
+    return {
+      type: 'object',
+      properties: props,
+      required: Array.isArray(schema.required) ? schema.required : Object.keys(props),
+      additionalProperties: false,
+    };
+  }
+  return { type: t };
+}
+
 function init() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -38,8 +78,87 @@ function getModel() {
   return model;
 }
 
+async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty) {
+  const apiKey = (process.env.OPENAI_API_KEY || '').trim();
+  if (!apiKey) {
+    throw new Error('OPENAI_API_KEY is not set in environment variables');
+  }
+  const openaiModel = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
+  const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+
+  const isArrayRoot = responseSchema && String(responseSchema.type || '').toUpperCase() === 'ARRAY';
+  const converted = convertSchemaForOpenAI(responseSchema);
+  const rootSchema = isArrayRoot
+    ? {
+        type: 'object',
+        properties: { items: converted },
+        required: ['items'],
+        additionalProperties: false,
+      }
+    : converted;
+
+  const isFamily = typeof difficulty === 'string' && difficulty.toLowerCase() === 'family';
+  const sysParts = [];
+  if (systemInstruction) sysParts.push(systemInstruction);
+  if (isFamily) sysParts.push('Keep all content strictly family-friendly and appropriate for kids and adults.');
+  if (isArrayRoot) sysParts.push('Return the JSON array inside the top-level "items" field.');
+
+  const messages = [];
+  if (sysParts.length > 0) {
+    messages.push({ role: 'system', content: sysParts.join('\n') });
+  }
+  messages.push({ role: 'user', content: prompt });
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: openaiModel,
+          messages,
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'game_response',
+              strict: true,
+              schema: rootSchema,
+            },
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${errBody || res.statusText}`);
+      }
+
+      const data = await res.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) {
+        throw new Error('OpenAI returned an empty response');
+      }
+      const parsed = JSON.parse(content);
+      return isArrayRoot ? parsed.items : parsed;
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      const isNonRetryable = /\[40[123]\s*\]|invalid_api_key|insufficient_quota|billing/i.test(msg);
+      const isLastAttempt = attempt === MAX_RETRIES - 1 || isNonRetryable;
+      if (isLastAttempt) {
+        throw new Error(`OpenAI API failed${isNonRetryable ? '' : ` after ${MAX_RETRIES} retries`}: ${msg}`);
+      }
+      const delay = BASE_DELAY_MS * Math.pow(2, attempt);
+      console.warn(`OpenAI API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, msg);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+}
+
 /**
- * Call Gemini with retry + exponential backoff.
+ * Call active LLM (OpenAI if OPENAI_API_KEY is configured, else Gemini) with retry + exponential backoff.
  * @param {string} prompt
  * @param {object} responseSchema - JSON schema for structured output
  * @param {string} [systemInstruction]
@@ -47,6 +166,9 @@ function getModel() {
  * @returns {object} parsed JSON response
  */
 async function callWithRetry(prompt, responseSchema, systemInstruction, difficulty) {
+  if (getActiveProvider() === 'openai') {
+    return callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty);
+  }
   const m = getModel();
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -329,4 +451,7 @@ module.exports = {
   judgeImposterGuess,
   init,
   getSafetySettings,
+  getActiveProvider,
+  hasApiKey,
+  convertSchemaForOpenAI,
 };
