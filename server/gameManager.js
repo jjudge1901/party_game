@@ -218,7 +218,11 @@ class GameManager {
     // If disconnecting leaves all remaining connected players already answered, reveal now
     if (this.state === GAME_STATES.QUESTION_ACTIVE) {
       const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
-      if (roundData && roundData.roundType !== 'grabBag' && roundData.roundType !== 'steal' && this._allConnectedPlayersAnswered()) {
+      if (roundData && roundData.roundType === 'grabBag' && this.grabBagState) {
+        if (this.grabBagState.turnOrder[this.grabBagState.currentTurn] === socketId) {
+          this._advanceGrabBagTurn();
+        }
+      } else if (roundData && roundData.roundType !== 'grabBag' && roundData.roundType !== 'steal' && this._allConnectedPlayersAnswered()) {
         this._clearTimer();
         this.revealAnswer();
       }
@@ -903,12 +907,16 @@ class GameManager {
       }
     }
 
+    const hasPendingWedges = Array.from(this.players.values())
+      .some(p => !p.disconnected && (p.pendingWedges || 0) > 0);
+
     const payload = {
       roundNumber: this.currentRound + 1,
       roundType: roundData.roundType,
       roundName: roundTypeDef ? roundTypeDef.name : roundData.roundType,
       scores: scoreboard,
       mvp,
+      hasPendingWedges,
       roundComplete: true,
     };
 
@@ -1087,6 +1095,8 @@ class GameManager {
     console.log(`${player.name} picked wedge: ${cat.emoji} ${cat.name} (${Object.keys(player.wedges).filter(k => player.wedges[k]).length}/6)`);
 
     // Broadcast update to TV
+    const hasPendingWedges = Array.from(this.players.values())
+      .some(p => !p.disconnected && (p.pendingWedges || 0) > 0);
     this.io.emit(EVENTS.GAME_WEDGE_AWARDED, {
       playerId: player.id,
       playerName: player.name,
@@ -1096,6 +1106,7 @@ class GameManager {
       categoryEmoji: cat.emoji,
       categoryColor: cat.color,
       totalWedges: Object.keys(player.wedges).filter(k => player.wedges[k]).length,
+      hasPendingWedges,
       scores: this._getScoreboard(),
     });
 
@@ -1624,9 +1635,13 @@ class GameManager {
     const roundData = this.questions.rounds[this.currentRound];
     const questionData = roundData.questions[this.currentQuestionIndex];
 
-    // Check if all correct options are picked or all players eliminated
+    // Check if all correct options are picked or no connected active players remain
     const allCorrectPicked = questionData.correctIndices.every(i => pickedIndices.has(i));
-    const activePlayers = turnOrder.filter(id => !eliminatedPlayers.has(id));
+    const isActivePlayer = (id) => {
+      const p = this.players.get(id);
+      return Boolean(p && !p.disconnected && !eliminatedPlayers.has(id));
+    };
+    const activePlayers = turnOrder.filter(isActivePlayer);
 
     if (allCorrectPicked || activePlayers.length === 0) {
       // End this grab bag question
@@ -1638,10 +1653,10 @@ class GameManager {
       return;
     }
 
-    // Find next non-eliminated player
+    // Find next connected, non-eliminated player
     let nextTurn = (this.grabBagState.currentTurn + 1) % turnOrder.length;
     let attempts = 0;
-    while (eliminatedPlayers.has(turnOrder[nextTurn]) && attempts < turnOrder.length) {
+    while (!isActivePlayer(turnOrder[nextTurn]) && attempts < turnOrder.length) {
       nextTurn = (nextTurn + 1) % turnOrder.length;
       attempts++;
     }

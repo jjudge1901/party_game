@@ -972,8 +972,10 @@
       });
     }
 
-    // Auto-advance after 6 seconds (server waits for host on roundResults)
-    startAutoAdvance(6000, true, GAME_STATES.ROUND_RESULTS);
+    // Auto-advance after 6 seconds only if no players are actively picking wedges
+    if (!data.hasPendingWedges) {
+      startAutoAdvance(6000, true, GAME_STATES.ROUND_RESULTS);
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1225,6 +1227,10 @@
           state.scores[s.id] = s.score;
           state.wedges[s.id] = s.wedges || {};
         });
+      }
+      // Once all pending wedges are picked on roundResults, start auto-advance
+      if (currentScreen === 'roundResults' && !data.hasPendingWedges) {
+        startAutoAdvance(3000, true, GAME_STATES.ROUND_RESULTS);
       }
     });
 
