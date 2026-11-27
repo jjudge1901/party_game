@@ -57,8 +57,83 @@ class GameManager {
   // Player Management
   // ───────────────────────────────────────────────────────────
 
-  addPlayer(socket, name, emoji) {
+  addPlayer(socket, name, emoji, reconnectId) {
     if (this.state !== GAME_STATES.LOBBY) {
+      // Attempt mid-game reconnection for an existing player matching reconnectId or disconnected name
+      let existingEntry = null;
+      if (reconnectId && this.players.has(reconnectId)) {
+        const candidate = this.players.get(reconnectId);
+        if (candidate) {
+          existingEntry = [reconnectId, candidate];
+        }
+      }
+      if (!existingEntry) {
+        for (const [oldId, candidate] of this.players) {
+          if (candidate.disconnected && candidate.name.toLowerCase() === name.toLowerCase()) {
+            existingEntry = [oldId, candidate];
+            break;
+          }
+        }
+      }
+
+      if (existingEntry) {
+        const [oldId, player] = existingEntry;
+        this.players.delete(oldId);
+        player.id = socket.id;
+        player.socket = socket;
+        player.disconnected = false;
+        delete player.disconnectedAt;
+        this.players.set(socket.id, player);
+
+        this._rebindPlayerId(oldId, socket.id);
+
+        socket.emit(EVENTS.JOIN_SUCCESS, {
+          id: socket.id,
+          playerId: socket.id,
+          name: player.name,
+          emoji: player.emoji,
+          score: player.score,
+          wedges: player.wedges,
+          reconnected: true,
+        });
+
+        // Re-deliver pending wedge pick if any
+        if (player.pendingWedges > 0) {
+          const availableCategories = CATEGORIES.filter(c => !player.wedges[c.id]);
+          socket.emit(EVENTS.GAME_WEDGE_PICK, {
+            pendingWedges: player.pendingWedges,
+            availableCategories: availableCategories.map(c => ({ id: c.id, name: c.name, color: c.color, emoji: c.emoji })),
+          });
+        }
+
+        // Re-deliver active question if reconnecting mid-question without having answered yet
+        if (this.state === GAME_STATES.QUESTION_ACTIVE && !this.answers.has(socket.id)) {
+          const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+          const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
+          const roundModule = roundData ? roundTypeModules[roundData.roundType] : null;
+          if (roundData && questionData && roundModule && (roundData.roundType !== 'steal' || socket.id === this.stealSpotlightPlayerId)) {
+            const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+            if (roundData.roundType === 'closeCall' && playerQuestion._shuffleMap) {
+              this.closeCallShuffleMaps.set(socket.id, playerQuestion._shuffleMap);
+              delete playerQuestion._shuffleMap;
+            }
+            const remainingSec = this.timerEndTime ? Math.max(1, Math.ceil((this.timerEndTime - Date.now()) / 1000)) : roundModule.config.timerSeconds;
+            socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
+              ...playerQuestion,
+              questionNumber: this.currentQuestionIndex + 1,
+              totalQuestions: roundData.questions.length,
+              roundType: roundData.roundType,
+              timerSeconds: remainingSec,
+              inputType: roundModule.config.inputType,
+            });
+          }
+        }
+
+        this._emitLobbyUpdate();
+        console.log(`Player reconnected: ${player.name} (${oldId} -> ${socket.id})`);
+        return;
+      }
+
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is already in progress' });
       return;
     }
@@ -86,10 +161,18 @@ class GameManager {
       wedges: {},
       wedgeColors: [],
       pendingWedges: 0,
+      disconnected: false,
     };
 
     this.players.set(socket.id, player);
-    socket.emit(EVENTS.JOIN_SUCCESS, { id: socket.id, name, emoji });
+    socket.emit(EVENTS.JOIN_SUCCESS, {
+      id: socket.id,
+      playerId: socket.id,
+      name,
+      emoji,
+      score: 0,
+      wedges: {},
+    });
     this._emitLobbyUpdate();
     console.log(`Player joined: ${name} (${emoji})`);
   }
@@ -98,15 +181,89 @@ class GameManager {
     const player = this.players.get(socketId);
     if (!player) return;
 
-    this.players.delete(socketId);
-    this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, name: player.name });
-    this._emitLobbyUpdate();
-    console.log(`Player left: ${player.name}`);
+    if (this.state === GAME_STATES.LOBBY) {
+      this.players.delete(socketId);
+      this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, playerId: socketId, name: player.name });
+      this._emitLobbyUpdate();
+      console.log(`Player left: ${player.name}`);
+      return;
+    }
 
-    // Auto-reset to lobby if all players left during a game
-    if (this.players.size === 0 && this.state !== GAME_STATES.LOBBY) {
+    // Mid-game disconnect: preserve score/wedges/stats for reconnection
+    player.disconnected = true;
+    player.disconnectedAt = Date.now();
+    this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, playerId: socketId, name: player.name, disconnected: true });
+    console.log(`Player disconnected mid-game: ${player.name}`);
+
+    // Auto-reset to lobby if all players disconnected during a game
+    const connectedCount = this._getConnectedPlayerCount();
+    if (connectedCount === 0) {
       console.log('All players disconnected — resetting to lobby');
       this.returnToLobby();
+      return;
+    }
+
+    // If disconnecting leaves all remaining connected players already answered, reveal now
+    if (this.state === GAME_STATES.QUESTION_ACTIVE) {
+      const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+      if (roundData && roundData.roundType !== 'grabBag' && roundData.roundType !== 'steal' && this._allConnectedPlayersAnswered()) {
+        this._clearTimer();
+        this.revealAnswer();
+      }
+    }
+  }
+
+  _getConnectedPlayerCount() {
+    let count = 0;
+    for (const [, player] of this.players) {
+      if (!player.disconnected) count++;
+    }
+    return count;
+  }
+
+  _allConnectedPlayersAnswered() {
+    let connected = 0;
+    for (const [id, player] of this.players) {
+      if (player.disconnected) continue;
+      connected++;
+      if (!this.answers.has(id)) return false;
+    }
+    return connected > 0;
+  }
+
+  _allConnectedPlayersPickedCategory() {
+    let connected = 0;
+    for (const [id, player] of this.players) {
+      if (player.disconnected) continue;
+      connected++;
+      if (!this.playerCategoryPicks.has(id)) return false;
+    }
+    return connected > 0;
+  }
+
+  _rebindPlayerId(oldId, newId) {
+    if (oldId === newId) return;
+    const remapMap = (m) => {
+      if (m && m.has(oldId)) {
+        const val = m.get(oldId);
+        m.delete(oldId);
+        m.set(newId, val);
+      }
+    };
+    remapMap(this.answers);
+    remapMap(this.roundPointsThisRound);
+    remapMap(this.playerCategoryPicks);
+    remapMap(this.closeCallShuffleMaps);
+    remapMap(this.lastRevealVerdicts);
+    this.correctAnswerOrder = this.correctAnswerOrder.map(id => (id === oldId ? newId : id));
+    if (this.stealSpotlightPlayerId === oldId) this.stealSpotlightPlayerId = newId;
+    if (this.stealBuzzWinnerId === oldId) this.stealBuzzWinnerId = newId;
+    if (this.grabBagState) {
+      this.grabBagState.turnOrder = this.grabBagState.turnOrder.map(id => (id === oldId ? newId : id));
+      if (this.grabBagState.eliminatedPlayers.has(oldId)) {
+        this.grabBagState.eliminatedPlayers.delete(oldId);
+        this.grabBagState.eliminatedPlayers.add(newId);
+      }
     }
   }
 
@@ -235,10 +392,12 @@ class GameManager {
       return;
     }
 
-    // For steal, assign rotating spotlight player
+    // For steal, assign rotating spotlight player among connected players
     let spotlightPlayer = null;
     if (roundData.roundType === 'steal') {
-      const playerIds = Array.from(this.players.keys());
+      const playerIds = Array.from(this.players.values())
+        .filter(p => !p.disconnected)
+        .map(p => p.id);
       if (playerIds.length > 0) {
         this.stealSpotlightPlayerId = playerIds[this.currentQuestionIndex % playerIds.length];
         spotlightPlayer = this.players.get(this.stealSpotlightPlayerId) || null;
@@ -313,7 +472,7 @@ class GameManager {
         playerId,
         playerName: player.name,
         answered: this.answers.size,
-        total: roundData.roundType === 'steal' ? 1 : this.players.size,
+        total: roundData.roundType === 'steal' ? 1 : this._getConnectedPlayerCount(),
       });
     }
 
@@ -329,7 +488,7 @@ class GameManager {
     if (roundData.roundType === 'steal') {
       this._clearTimer();
       const questionData = roundData.questions[this.currentQuestionIndex];
-      if (answer !== questionData.correctIndex && this.players.size > 1) {
+      if (answer !== questionData.correctIndex && this._getConnectedPlayerCount() > 1) {
         this._startStealWindow(questionData);
       } else {
         await this.revealAnswer();
@@ -337,8 +496,8 @@ class GameManager {
       return;
     }
 
-    // Check if all players have answered
-    if (roundData.roundType !== 'grabBag' && this.answers.size >= this.players.size) {
+    // Check if all connected players have answered
+    if (roundData.roundType !== 'grabBag' && this._allConnectedPlayersAnswered()) {
       this._clearTimer();
       await this.revealAnswer();
     }
@@ -359,7 +518,7 @@ class GameManager {
       this.state === GAME_STATES.QUESTION_ACTIVE &&
       !this.stealAttempted &&
       !this.answers.has(this.stealSpotlightPlayerId) &&
-      this.players.size > 1
+      this._getConnectedPlayerCount() > 1
     ) {
       this._startStealWindow(questionData);
       return;
@@ -496,11 +655,19 @@ class GameManager {
           category: categoryName,
         });
 
+        let answerText = null;
+        if (roundData.roundType === 'closeCall' && Array.isArray(questionData.rankedAnswers) && scoreResult.rankPicked != null) {
+          answerText = questionData.rankedAnswers[scoreResult.rankPicked] ?? null;
+        } else if (Array.isArray(questionData.options) && typeof answerData.answer === 'number') {
+          answerText = questionData.options[answerData.answer] ?? null;
+        }
+
         results.push({
           playerId,
           playerName: player.name,
           playerEmoji: player.emoji,
           answer: answerData.answer,
+          answerText,
           correct: scoreResult.correct,
           points: scoreResult.points,
           totalScore: player.score,
@@ -537,6 +704,7 @@ class GameManager {
     // Build reveal payload
     const revealPayload = {
       roundType: roundData.roundType,
+      category: roundData.category,
       questionNumber: this.currentQuestionIndex + 1,
       results,
       correctAnswer: this._getCorrectAnswerDisplay(questionData, roundData.roundType),
@@ -650,19 +818,21 @@ class GameManager {
       const rp = this.roundPointsThisRound.get(playerId) || 0;
       player.stats.roundPoints.push(rp);
 
-      // Check for new wedges earned
+      // Check for new wedges earned (account for already-pending unpicked wedges)
       const oldWedgeCount = Object.keys(player.wedges).filter(k => player.wedges[k]).length;
       const newWedgeCount = scoring.getWedgeCount(player.score);
-      const newWedgesEarned = newWedgeCount - oldWedgeCount;
+      const newWedgesEarned = newWedgeCount - (oldWedgeCount + (player.pendingWedges || 0));
 
       if (newWedgesEarned > 0) {
         player.pendingWedges = (player.pendingWedges || 0) + newWedgesEarned;
-        // Send pick UI to player's phone
-        const availableCategories = CATEGORIES.filter(c => !player.wedges[c.id]);
-        player.socket.emit(EVENTS.GAME_WEDGE_PICK, {
-          pendingWedges: player.pendingWedges,
-          availableCategories: availableCategories.map(c => ({ id: c.id, name: c.name, color: c.color, emoji: c.emoji })),
-        });
+        if (!player.disconnected) {
+          // Send pick UI to player's phone
+          const availableCategories = CATEGORIES.filter(c => !player.wedges[c.id]);
+          player.socket.emit(EVENTS.GAME_WEDGE_PICK, {
+            pendingWedges: player.pendingWedges,
+            availableCategories: availableCategories.map(c => ({ id: c.id, name: c.name, color: c.color, emoji: c.emoji })),
+          });
+        }
       }
 
       // Build wedgeColors from picked categories for display
@@ -675,17 +845,39 @@ class GameManager {
 
     const roundData = this.questions.rounds[this.currentRound];
     const roundTypeDef = ROUND_TYPES.find(rt => rt.id === roundData.roundType);
+    const scoreboard = this._getScoreboard();
+
+    // Compute round MVP (highest points earned this round)
+    let mvp = null;
+    let bestRoundPts = 0;
+    for (const [playerId, player] of this.players) {
+      const rp = this.roundPointsThisRound.get(playerId) || 0;
+      if (rp > bestRoundPts) {
+        bestRoundPts = rp;
+        mvp = { id: player.id, name: player.name, emoji: player.emoji, points: rp };
+      }
+    }
 
     const payload = {
       roundNumber: this.currentRound + 1,
       roundType: roundData.roundType,
       roundName: roundTypeDef ? roundTypeDef.name : roundData.roundType,
-      scores: this._getScoreboard(),
+      scores: scoreboard,
+      mvp,
       roundComplete: true,
     };
 
     this._emitToHost(EVENTS.GAME_ROUND_RESULTS, payload);
-    this._emitToPlayers(EVENTS.GAME_ROUND_RESULTS_PLAYER, payload);
+    for (const [, player] of this.players) {
+      if (player.disconnected) continue;
+      const rank = scoreboard.findIndex(s => s.id === player.id) + 1;
+      player.socket.emit(EVENTS.GAME_ROUND_RESULTS_PLAYER, {
+        ...payload,
+        rank: rank > 0 ? rank : 1,
+        score: player.score,
+        wedges: player.wedges,
+      });
+    }
 
     this.currentRound++;
   }
@@ -771,7 +963,18 @@ class GameManager {
     };
 
     this._emitToHost(EVENTS.GAME_OVER, payload);
-    this._emitToPlayers(EVENTS.GAME_OVER_PLAYER, payload);
+    for (const [, player] of this.players) {
+      if (player.disconnected) continue;
+      const rank = finalScores.findIndex(s => s.id === player.id) + 1;
+      const playerAwards = awards.filter(a => a.playerId === player.id);
+      player.socket.emit(EVENTS.GAME_OVER_PLAYER, {
+        ...payload,
+        rank: rank > 0 ? rank : 1,
+        score: player.score,
+        wedges: player.wedges,
+        awards: playerAwards,
+      });
+    }
   }
 
   returnToLobby() {
@@ -796,6 +999,24 @@ class GameManager {
     this.stealBuzzWinnerId = null;
     this.stealAttempted = false;
     this.isPaused = false;
+
+    // Remove any players who disconnected during the ended game
+    for (const [id, player] of Array.from(this.players.entries())) {
+      if (player.disconnected) {
+        this.players.delete(id);
+      }
+    }
+
+    const players = Array.from(this.players.values()).map(p => ({
+      id: p.id,
+      name: p.name,
+      emoji: p.emoji,
+      score: p.score,
+      wedges: p.wedges,
+      wedgeColors: p.wedgeColors,
+    }));
+    this.io.emit(EVENTS.RETURN_TO_LOBBY, { players });
+    this._emitLobbyUpdate();
   }
 
   handleWedgePick(socketId, categoryId) {
@@ -897,8 +1118,8 @@ class GameManager {
 
     this.playerCategoryPicks.set(playerId, normalizedId);
 
-    // Check if all players have picked
-    if (this.playerCategoryPicks.size >= this.players.size) {
+    // Check if all connected players have picked
+    if (this._allConnectedPlayersPickedCategory()) {
       this._clearTimer();
       // Now start the actual question
       const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
@@ -1064,6 +1285,7 @@ class GameManager {
   _emitLobbyUpdate() {
     const playerList = [];
     for (const [, player] of this.players) {
+      if (player.disconnected) continue;
       playerList.push({
         id: player.id,
         name: player.name,
@@ -1201,7 +1423,7 @@ class GameManager {
   }
 
   _switchagoriesCategoryPicked() {
-    return this.playerCategoryPicks.size >= this.players.size;
+    return this._allConnectedPlayersPickedCategory();
   }
 
   _startCategoryPick(questionData) {
@@ -1284,7 +1506,9 @@ class GameManager {
   }
 
   _setupGrabBag(questionData) {
-    const playerIds = Array.from(this.players.keys());
+    const playerIds = Array.from(this.players.values())
+      .filter(p => !p.disconnected)
+      .map(p => p.id);
     // Shuffle turn order
     for (let i = playerIds.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));

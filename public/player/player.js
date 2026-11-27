@@ -37,6 +37,17 @@
   var catNameMap = {};
   CATEGORIES.forEach(function (c) { catNameMap[c.id] = c.name; });
 
+  function resolveCategoryId(raw) {
+    if (!raw) return 'geo';
+    var key = String(raw).trim().toLowerCase();
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].id.toLowerCase() === key || CATEGORIES[i].name.toLowerCase() === key) {
+        return CATEGORIES[i].id;
+      }
+    }
+    return raw;
+  }
+
   // ════════════════════════════════════════════════════════════
   // INIT
   // ════════════════════════════════════════════════════════════
@@ -329,6 +340,18 @@
     socket.on(EVENTS.GAME_ERROR, function (data) {
       showError(data.message || 'An error occurred.');
     });
+
+    socket.on(EVENTS.RETURN_TO_LOBBY, function () {
+      clearTimer();
+      state.score = 0;
+      state.wedges = {};
+      state.hasAnswered = false;
+      if (state.playerId) {
+        showScreen('waiting');
+      } else {
+        showScreen('join');
+      }
+    });
   }
 
   // ════════════════════════════════════════════════════════════
@@ -339,7 +362,7 @@
     clearTimer();
 
     // Category badge
-    var catId = data.category || 'geo';
+    var catId = resolveCategoryId(data.category);
     var catColor = catColorMap[catId] || '#6366f1';
     var catEmoji = catEmojiMap[catId] || '❓';
     var catName = catNameMap[catId] || 'Trivia';
@@ -354,9 +377,10 @@
     }
     dom.roundTypeBadge.textContent = roundObj ? roundObj.name : roundType;
 
-    // Question counter (for blitz)
-    if (data.questionIndex != null && data.totalQuestions != null) {
-      dom.questionCounter.textContent = (data.questionIndex + 1) + '/' + data.totalQuestions;
+    // Question counter
+    var qNum = data.questionNumber != null ? data.questionNumber : (data.questionIndex != null ? data.questionIndex + 1 : null);
+    if (qNum != null && data.totalQuestions != null) {
+      dom.questionCounter.textContent = qNum + '/' + data.totalQuestions;
       dom.questionCounter.classList.remove('hidden');
     } else {
       dom.questionCounter.classList.add('hidden');
@@ -714,7 +738,7 @@
     state.hasAnswered = false;
     clearTimer();
 
-    var catId = data.category || 'geo';
+    var catId = resolveCategoryId(data.category);
     dom.categoryBadge.className = 'category-badge ' + catId;
     dom.categoryBadge.textContent = (catEmojiMap[catId] || '🏴‍☠️') + ' ' + (catNameMap[catId] || 'Steal');
     dom.roundTypeBadge.textContent = 'Steal';
@@ -740,7 +764,7 @@
   function renderStealMCAnswers(data) {
     var answers = data.options || [];
     var letters = ['A', 'B', 'C', 'D'];
-    var catColor = catColorMap[data.category] || '#ef4444';
+    var catColor = catColorMap[resolveCategoryId(data.category)] || '#ef4444';
 
     for (var i = 0; i < answers.length; i++) {
       var btn = document.createElement('button');
@@ -1078,7 +1102,7 @@
     for (var j = 0; j < awards.length; j++) {
       var awardEl = document.createElement('div');
       awardEl.className = 'game-over__award';
-      awardEl.textContent = '🏅 ' + (typeof awards[j] === 'string' ? awards[j] : awards[j].title || awards[j].name);
+      awardEl.textContent = '🏅 ' + (typeof awards[j] === 'string' ? awards[j] : awards[j].award || awards[j].title || awards[j].name || '');
       dom.gameOverAwards.appendChild(awardEl);
     }
 

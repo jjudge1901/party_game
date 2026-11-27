@@ -390,7 +390,9 @@
   // ════════════════════════════════════════════════════════════
 
   function getCategoryById(id) {
-    return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0];
+    if (!id) return CATEGORIES[0];
+    const key = String(id).trim().toLowerCase();
+    return CATEGORIES.find((c) => c.id.toLowerCase() === key || c.name.toLowerCase() === key) || CATEGORIES[0];
   }
 
   function getCategoryBadgeHTML(categoryId) {
@@ -504,12 +506,13 @@
     showScreen('roundIntro');
     AudioManager.playRoundStart();
 
-    state.currentRound = data.roundNum || 1;
+    const roundNumber = data.roundNumber || data.roundNum || 1;
+    state.currentRound = roundNumber;
     state.currentCategory = data.category || null;
 
     const roundType = getRoundTypeById(data.roundType);
 
-    $('#roundNumber').textContent = data.roundNum || '1';
+    $('#roundNumber').textContent = roundNumber;
     $('#roundTypeName').textContent = roundType.name;
     $('#roundTypeDesc').textContent = roundType.description;
     $('#roundTypeIcon').textContent = ROUND_TYPE_ICONS[data.roundType] || '📝';
@@ -616,8 +619,8 @@
     });
 
     // Set category-colored border on MC options
-    if (data.categoryId) {
-      const cat = getCategoryById(data.categoryId);
+    if (categoryId) {
+      const cat = getCategoryById(categoryId);
       const optionEls = answerArea.querySelectorAll('.mc-option');
       optionEls.forEach((el) => {
         el.style.borderLeftColor = cat.color;
@@ -678,6 +681,7 @@
 
   function renderCloseCallOptions(container, options) {
     if (!options) return;
+    const labels = ['A', 'B', 'C', 'D', 'E'];
     const list = document.createElement('div');
     list.className = 'close-call-options';
 
@@ -687,7 +691,7 @@
       div.style.animationDelay = (i * 0.08) + 's';
       div.setAttribute('data-index', i);
       div.innerHTML =
-        '<span class="close-call-rank">' + (i + 1) + '</span>' +
+        '<span class="close-call-rank">' + (labels[i] || (i + 1)) + '</span>' +
         '<span class="close-call-text">' + escapeHTML(typeof opt === 'string' ? opt : opt.text || '') + '</span>';
       list.appendChild(div);
     });
@@ -763,8 +767,9 @@
 
     // Category badge
     const catBadge = $('#revealCategory');
-    if (data.categoryId) {
-      const cat = getCategoryById(data.categoryId);
+    const revealCat = data.category || data.categoryId;
+    if (revealCat) {
+      const cat = getCategoryById(revealCat);
       catBadge.className = 'category-badge ' + cat.id;
       catBadge.innerHTML = cat.emoji + ' ' + cat.name;
     }
@@ -810,11 +815,15 @@
       const pointsClass = r.points > 0 ? 'reveal-points' : 'reveal-points zero';
       const verdictIcon = r.correct ? '✅' : '❌';
 
+      const answerDisplay = r.answerText != null
+        ? r.answerText
+        : (r.answer != null && r.answer !== '' ? String(r.answer) : 'No answer');
+
       card.innerHTML =
         '<span class="reveal-player-avatar">' + (r.playerEmoji || r.avatar || '🎮') + '</span>' +
         '<div class="reveal-player-info">' +
         '<div class="reveal-player-name">' + escapeHTML(r.playerName || '') + '</div>' +
-        '<div class="reveal-player-answer">' + escapeHTML(r.answer || 'No answer') + '</div>' +
+        '<div class="reveal-player-answer">' + escapeHTML(answerDisplay) + '</div>' +
         '</div>' +
         '<span class="reveal-verdict">' + verdictIcon + '</span>' +
         '<span class="' + pointsClass + '">+' + (r.points || 0) + '</span>' +
@@ -892,7 +901,7 @@
     // data: { roundNum, scores: [{ playerId, name, avatar, score, roundPoints, wedges: {} }], mvp: { name, avatar, points }, wedgeUpdates: [{ playerId, categoryId }] }
     showScreen('roundResults');
 
-    $('#roundResultsTitle').textContent = 'ROUND ' + (data.roundNum || state.currentRound) + ' RESULTS';
+    $('#roundResultsTitle').textContent = 'ROUND ' + (data.roundNumber || data.roundNum || state.currentRound) + ' RESULTS';
 
     // MVP
     const mvpEl = $('#roundMvp');
@@ -935,8 +944,9 @@
       scoreboard.appendChild(card);
 
       // Update local state
-      state.scores[s.playerId] = s.score;
-      state.wedges[s.playerId] = s.wedges || {};
+      const pid = s.id || s.playerId;
+      state.scores[pid] = s.score;
+      state.wedges[pid] = s.wedges || {};
     });
 
     // Animate wedge earns
@@ -945,7 +955,7 @@
         setTimeout(() => {
           const cards = scoreboard.querySelectorAll('.score-card');
           // Find the card for this player
-          const playerScore = scores.findIndex((s) => s.playerId === wu.playerId);
+          const playerScore = scores.findIndex((s) => (s.id || s.playerId) === wu.playerId);
           if (playerScore >= 0 && cards[playerScore]) {
             const pie = cards[playerScore].querySelector('.wedge-pie-container');
             if (pie) animateWedgeEarn(pie, wu.categoryId);
@@ -1045,9 +1055,9 @@
       card.className = 'award-card';
       card.innerHTML =
         '<span class="award-icon">' + (a.icon || '🎖️') + '</span>' +
-        '<span class="award-name">' + escapeHTML(a.name || '') + '</span>' +
-        '<span class="award-winner">' + escapeHTML(a.winner || '') + '</span>' +
-        '<span class="award-stat">' + escapeHTML(a.stat || '') + '</span>';
+        '<span class="award-name">' + escapeHTML(a.award || a.name || '') + '</span>' +
+        '<span class="award-winner">' + escapeHTML(a.playerName || a.winner || '') + '</span>' +
+        '<span class="award-stat">' + escapeHTML(a.value || a.stat || '') + '</span>';
       awardsGrid.appendChild(card);
     });
 
@@ -1238,6 +1248,11 @@
     });
 
     socket.on(EVENTS.RETURN_TO_LOBBY, (data) => {
+      stopTimer();
+      isPaused = false;
+      $('#pauseOverlay').classList.add('hidden');
+      state.scores = {};
+      state.wedges = {};
       showScreen('lobby');
       if (data && data.players) {
         renderLobbyPlayers(data.players);

@@ -138,12 +138,12 @@ io.on('connection', (socket) => {
 
   // ── Player Events ──
   socket.on(EVENTS.PLAYER_JOIN, (payload) => {
-    const { name, emoji } = (payload && typeof payload === 'object') ? payload : {};
+    const { name, emoji, reconnectId } = (payload && typeof payload === 'object') ? payload : {};
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Please enter a valid name' });
       return;
     }
-    gameManager.addPlayer(socket, name.trim(), emoji || '🎮');
+    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId);
   });
 
   socket.on(EVENTS.PLAYER_ANSWER, (payload) => {
@@ -207,6 +207,11 @@ io.on('connection', (socket) => {
     if (socket !== gameManager.hostSocket) return;
     const fromState = (payload && typeof payload === 'object') ? payload.fromState : undefined;
     gameManager.advance(fromState);
+  });
+
+  socket.on(EVENTS.RETURN_TO_LOBBY, () => {
+    if (socket !== gameManager.hostSocket) return;
+    gameManager.returnToLobby();
   });
 
   // ── Disconnect ──

@@ -12,12 +12,19 @@ const config = {
 
 /**
  * Format question data for the host/TV display.
- * Host sees the ranked order.
+ * Shuffles options so the TV does not spoil the #1 best answer before reveal.
  */
 function formatQuestionForHost(questionData) {
+  const options = Array.isArray(questionData.rankedAnswers)
+    ? questionData.rankedAnswers.slice()
+    : [];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
   return {
     question: questionData.question,
-    rankedAnswers: questionData.rankedAnswers,
+    options,
     category: questionData.category,
   };
 }

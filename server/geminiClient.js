@@ -69,7 +69,7 @@ async function callWithRetry(prompt, responseSchema) {
  * Generate trivia questions for a given category and round type.
  */
 async function generateQuestions(category, roundType, difficulty, count) {
-  const difficultyDesc = difficulty === 'Family'
+  const difficultyDesc = (typeof difficulty === 'string' && difficulty.toLowerCase() === 'family')
     ? 'family-friendly, suitable for kids and adults. Avoid overly obscure or adult-only topics.'
     : 'adult-level trivia, challenging but fair. Can include pop culture, current events, and niche knowledge.';
 
