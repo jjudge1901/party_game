@@ -3,11 +3,11 @@ project: partygame
 topic:   general-audit
 type:    review
 status:  active
-version: "03"
+version: "04"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
-r_id:    R9
+r_id:    R10
 ---
 
 # General Code Audit — `party_game` (Wedge Wars)
@@ -47,9 +47,9 @@ r_id:    R9
 | G1 | crash / security | High | `GAME_QUESTION` and `GAME_QUESTION_PLAYER` alias `'game:question'`; `io.emit` broadcasts host answers to all players, double-fires phone handlers, and wipes Grab Bag state (same aliasing on `GAME_ROUND_RESULTS` / `GAME_OVER`) | `public/shared/socket-helpers.js:25,28,31,40,42,43`; `server/gameManager.js:235-261,589-590,671-672,1141-1168,1234-1245`; `public/player/player.js:288-290,312-314`; `public/host/host.js:1115-1117` | High | Fixed (e77eb13) |
 | G2 | crash | High | Unchecked destructuring in 6 Socket.IO handlers crashes the Node process on null/empty payloads; `submitStealAnswer` and `overrideVerdict` dereference `this.questions` without state/null checks | `server/index.js:8-10,140,148,166,170,175,185`; `node_modules/socket.io/dist/socket.js:692-697`; `server/gameManager.js:496-501,833-839` | Low | Fixed (0fc01f2) |
 | G3 | crash | High | Server and host client run identical 4s/5s auto-advance timers, racing `HOST_ADVANCE` into `QUESTION_ACTIVE` and force-skipping questions; `advance()` in `ANSWER_REVEAL` leaks `stealWindow` | `server/gameManager.js:199-201,490-493,604-623`; `public/host/host.js:531-542,853,1047-1050` | Medium | Fixed (1a4f043) |
-| G4 | crash | High | Steal round is structurally unreachable: `_startStealWindow` runs in `ANSWER_REVEAL`, excludes all players who answered, `handleBuzz` requires `QUESTION_ACTIVE`, and phone never renders steal options or emits `player:stealAnswer` | `server/gameManager.js:309,480-486,801-830,1064-1088`; `public/player/player.js:656-670`; `server/index.js:175` | High | Open |
-| G5 | crash | High | Switchagories category pick and 2× bonus are broken: client sends `category`, server reads `categoryId` (`undefined`), and scorer compares category ID (`'geo'`) to display name (`'Geography'`) | `public/player/player.js:581-584`; `server/index.js:166-168`; `server/gameManager.js:388-395,1128`; `server/testQuestions.js:57-62`; `server/geminiClient.js:177-179` | Medium | Open |
-| G6 | crash | High | Free-Text timeout `null` crashes fallback matcher and softlocks the round; timed-out players omitted; `overrideVerdict` adds/subtracts 150 on repeated clicks, wipes TV reveal screen, and mismatches `llmExplanation` vs `explanation` | `public/player/player.js:727-731`; `server/gameManager.js:319-370,433-451,496-544`; `public/host/host.js:728-854,1126-1128` | Medium | Open |
+| G4 | crash | High | Steal round is structurally unreachable: `_startStealWindow` runs in `ANSWER_REVEAL`, excludes all players who answered, `handleBuzz` requires `QUESTION_ACTIVE`, and phone never renders steal options or emits `player:stealAnswer` | `server/gameManager.js:309,480-486,801-830,1064-1088`; `public/player/player.js:656-670`; `server/index.js:175` | High | Fixed (38891f6) |
+| G5 | crash | High | Switchagories category pick and 2× bonus are broken: client sends `category`, server reads `categoryId` (`undefined`), and scorer compares category ID (`'geo'`) to display name (`'Geography'`) | `public/player/player.js:581-584`; `server/index.js:166-168`; `server/gameManager.js:388-395,1128`; `server/testQuestions.js:57-62`; `server/geminiClient.js:177-179` | Medium | Fixed (335e16d) |
+| G6 | crash | High | Free-Text timeout `null` crashes fallback matcher and softlocks the round; timed-out players omitted; `overrideVerdict` adds/subtracts 150 on repeated clicks, wipes TV reveal screen, and mismatches `llmExplanation` vs `explanation` | `public/player/player.js:727-731`; `server/gameManager.js:319-370,433-451,496-544`; `public/host/host.js:728-854,1126-1128` | Medium | Fixed (8523c90) |
 | G7 | crash | High | Server↔client contract mismatches break Return to Lobby, player reconnection, Family difficulty, round numbers, player ranks, awards display, MC option `0` display, category badges, and spoil Close Call rank order on TV | `server/index.js:140-146,212`; `server/gameManager.js:56-59,92-106,184,581-590,664-672,999`; `server/geminiClient.js:72`; `server/scoring.js:176-294`; `server/roundTypes/closeCallRound.js:17-23`; `public/host/index.html:67`; `public/host/host.js:392-394,507-512,595-596,671-688,786,864,907-908,1016-1019,1246,1272,1333`; `public/player/player.js:192,237-243,333-338,837-858,948-977` | High | Open |
 | G8 | crash | High | Blitz gives 60s per question (10 min total) instead of 60s total/6s per question; Pause/Resume hardcodes `revealAnswer()` callback, drops `stealWindow`/phase timers, and never pauses host or player client timers | `server/roundTypes/blitzRound.js:9,12`; `server/gameManager.js:240,258,265,743-777,1042`; `public/host/host.js:1164-1172`; `public/player/player.js:228-323` | Medium | Open |
 | G9 | security | High | Stored/Reflected XSS in Host TV UI via unvalidated `emoji` from `player:join` interpolated raw into `innerHTML` at 7 sites | `server/index.js:140-146`; `server/gameManager.js:77,975`; `public/host/host.js:449,706,783,870,896,951,996` | Low | Open |
@@ -230,3 +230,4 @@ r_id:    R9
 | 01 | 2026-11-27 | antigravity | R4 | Created — general read-only code audit of `party_game` (Wedge Wars) with independent Pass 3 verification of G1–G11 |
 | 02 | 2026-11-27 | antigravity | R7 | Marked `G1` as `Fixed (e77eb13)` after Pass 1–5 verification and independent review |
 | 03 | 2026-11-27 | antigravity | R9 | Marked `G2` (`0fc01f2`) and `G3` (`1a4f043`) as Fixed during `/fix_code all` |
+| 04 | 2026-11-27 | antigravity | R10 | Marked `G4` (`38891f6`, with Pass 5 review fixes), `G5` (`335e16d`), and `G6` (`8523c90`) as Fixed |
