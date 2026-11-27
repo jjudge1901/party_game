@@ -980,16 +980,64 @@ class GameManager {
     }
   }
 
+  _countWedges(wedges) {
+    if (!wedges) return 0;
+    if (Array.isArray(wedges)) return wedges.length;
+    if (typeof wedges === 'object') {
+      return Object.keys(wedges).filter((k) => Boolean(wedges[k])).length;
+    }
+    return 0;
+  }
+
+  _rankFinalScores(scores) {
+    const ranked = [...scores];
+    if (this.endgameType === 'classicTP') {
+      ranked.sort((a, b) => {
+        const wedgeDiff = this._countWedges(b.wedges) - this._countWedges(a.wedges);
+        return wedgeDiff !== 0 ? wedgeDiff : (b.score - a.score);
+      });
+    } else {
+      ranked.sort((a, b) => {
+        const scoreDiff = b.score - a.score;
+        if (scoreDiff !== 0) return scoreDiff;
+        return this._countWedges(b.wedges) - this._countWedges(a.wedges);
+      });
+    }
+    return ranked;
+  }
+
   startEndgame() {
+    this._clearTimer();
     this.state = GAME_STATES.ENDGAME;
 
+    const info = this._getEndgameInfo();
+    const rankedScores = this._rankFinalScores(this._getScoreboard());
+    const spotlightPlayers = rankedScores.slice(0, 3).map((p) => ({
+      id: p.id,
+      name: p.name,
+      emoji: p.emoji,
+      avatar: p.emoji,
+      score: p.score,
+      wedges: p.wedges,
+      wedgeCount: this._countWedges(p.wedges),
+    }));
+
     const payload = {
-      endgameType: this.endgameType,
-      scores: this._getScoreboard(),
-      message: this._getEndgameMessage(),
+      type: info.type,
+      endgameType: info.type,
+      typeName: info.typeName,
+      description: info.description,
+      message: info.description,
+      scores: rankedScores,
+      spotlightPlayers,
     };
 
     this.io.emit(EVENTS.GAME_ENDGAME, payload);
+
+    // Server owns the 5s transition to Game Over (respects Pause/Resume and Space early advance)
+    this._scheduleTimer(5000, () => {
+      this.endGame();
+    });
   }
 
   endGame() {
@@ -1003,16 +1051,13 @@ class GameManager {
     }
 
     const awards = scoring.generateAwards(statsMap);
-    const finalScores = this._getScoreboard();
-
-    // Sort by score descending to determine winner
-    finalScores.sort((a, b) => b.score - a.score);
+    const finalScores = this._rankFinalScores(this._getScoreboard());
 
     const payload = {
       finalScores,
       awards,
       winner: finalScores.length > 0 ? finalScores[0] : null,
-      endgameType: this.endgameType,
+      endgameType: this._getEndgameInfo().type,
     };
 
     this._emitToHost(EVENTS.GAME_OVER, payload);
@@ -1689,19 +1734,26 @@ class GameManager {
     });
   }
 
-  _getEndgameMessage() {
+  _getEndgameInfo() {
     switch (this.endgameType) {
-      case 'finalShowdown':
-        return 'Final Showdown! One last question — winner takes all bonus points!';
-      case 'highestScore':
-        return 'Highest Score wins! No more twists — the points speak for themselves.';
       case 'classicTP':
-        return 'Classic Trivial Pursuit! First to fill all 6 wedges wins!';
-      case 'suddenDeath':
-        return 'Sudden Death! One wrong answer and you\'re out!';
+        return {
+          type: 'classicTP',
+          typeName: 'Classic Trivial Pursuit',
+          description: 'Most wedges wins! Ties are broken by total points.',
+        };
+      case 'highestScore':
       default:
-        return 'Final round!';
+        return {
+          type: 'highestScore',
+          typeName: 'Highest Score Wins',
+          description: 'Highest Score wins! Ties are broken by wedges earned.',
+        };
     }
+  }
+
+  _getEndgameMessage() {
+    return this._getEndgameInfo().description;
   }
 }
 

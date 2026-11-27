@@ -94,10 +94,8 @@ const GAME_STATES = {
 };
 
 const ENDGAME_TYPES = [
-  'finalShowdown',
   'highestScore',
   'classicTP',
-  'suddenDeath',
 ];
 
 // Export for Node.js (server) or expose globally (browser)

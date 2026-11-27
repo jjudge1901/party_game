@@ -983,12 +983,13 @@
   // ════════════════════════════════════════════════════════════
 
   function renderEndgame(data) {
-    // data: { type, typeName, description, spotlightPlayers: [{ id, name, avatar, score }] }
+    // data: { type, typeName, description, spotlightPlayers: [{ id, name, emoji, avatar, score, wedges, wedgeCount }] }
+    stopTimer();
     showScreen('endgame');
     state.isEndgame = true;
 
     $('#endgameTypeName').textContent = data.typeName || 'Final Round';
-    $('#endgameTypeDesc').textContent = data.description || '';
+    $('#endgameTypeDesc').textContent = data.description || data.message || '';
 
     const spotlight = $('#endgameSpotlight');
     spotlight.innerHTML = '';
@@ -998,20 +999,25 @@
         const card = document.createElement('div');
         card.className = 'spotlight-card';
         card.style.animationDelay = (0.3 + i * 0.15) + 's';
+        const wedgeCount = typeof p.wedgeCount === 'number'
+          ? p.wedgeCount
+          : (Array.isArray(p.wedges)
+            ? p.wedges.length
+            : (p.wedges && typeof p.wedges === 'object'
+              ? Object.keys(p.wedges).filter((k) => Boolean(p.wedges[k])).length
+              : 0));
+        const statText = data.type === 'classicTP'
+          ? (wedgeCount + '/6 wedges · ' + (p.score || 0) + ' pts')
+          : ((p.score || 0) + ' pts');
         card.innerHTML =
           '<span class="spotlight-avatar">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
           '<span class="spotlight-name">' + escapeHTML(p.name || '') + '</span>' +
-          '<span class="spotlight-score">' + (p.score || 0) + ' pts</span>';
+          '<span class="spotlight-score">' + statText + '</span>';
         spotlight.appendChild(card);
       });
     }
 
     AudioManager.playDramaticReveal();
-
-    // Auto-advance to game over after 5 seconds
-    autoAdvanceTimeout = setTimeout(() => {
-      advanceFromServer(GAME_STATES.ENDGAME);
-    }, 5000);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1029,11 +1035,11 @@
     const winner = data.winner || {};
     $('#winnerName').textContent = (winner.emoji || winner.avatar || '🏆') + ' ' + (winner.name || 'Winner');
 
-    // Final scoreboard
+    // Final scoreboard (preserve server-ranked order so classicTP/tie-breakers match winner)
     const scoreboard = $('#finalScoreboard');
     scoreboard.innerHTML = '';
 
-    const finalScores = (data.finalScores || []).slice().sort((a, b) => b.score - a.score);
+    const finalScores = (data.finalScores || []).slice();
 
     finalScores.forEach((s, i) => {
       const row = document.createElement('div');
@@ -1270,6 +1276,7 @@
     socket.on(EVENTS.RETURN_TO_LOBBY, (data) => {
       stopTimer();
       isPaused = false;
+      state.isEndgame = false;
       $('#pauseOverlay').classList.add('hidden');
       state.scores = {};
       state.wedges = {};
