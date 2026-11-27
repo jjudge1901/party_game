@@ -588,7 +588,7 @@
     }
 
     socket.emit(EVENTS.PLAYER_CATEGORY_PICK, {
-      category: catId,
+      categoryId: catId,
       timestamp: Date.now(),
     });
   }

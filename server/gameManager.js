@@ -438,8 +438,9 @@ class GameManager {
             break;
           }
           case 'switchagories': {
-            const playerCategoryPick = this.playerCategoryPicks.get(playerId);
-            const isOwnCategory = playerCategoryPick === questionData.category;
+            const playerCategoryPick = this._normalizeCategoryId(this.playerCategoryPicks.get(playerId));
+            const questionCategoryId = this._normalizeCategoryId(questionData.category);
+            const isOwnCategory = Boolean(playerCategoryPick && questionCategoryId && playerCategoryPick === questionCategoryId);
             scoreResult = roundModule.scoreAnswer(
               answerData.answer, questionData, answerOrder, null, null, isOwnCategory
             );
@@ -847,14 +848,20 @@ class GameManager {
 
   handleCategoryPick(playerId, categoryId) {
     if (this.state !== GAME_STATES.QUESTION_ACTIVE) return;
-    this.playerCategoryPicks.set(playerId, categoryId);
+    if (!this.players.has(playerId)) return;
+
+    const normalizedId = this._normalizeCategoryId(categoryId);
+    if (!normalizedId) return;
+
+    this.playerCategoryPicks.set(playerId, normalizedId);
 
     // Check if all players have picked
     if (this.playerCategoryPicks.size >= this.players.size) {
       this._clearTimer();
       // Now start the actual question
-      const roundData = this.questions.rounds[this.currentRound];
-      const questionData = roundData.questions[this.currentQuestionIndex];
+      const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+      const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
+      if (!questionData) return;
       this._deliverSwitchagoriesQuestion(questionData);
     }
   }
@@ -1140,6 +1147,15 @@ class GameManager {
     this.stealWindow = setTimeout(async () => {
       await this.revealAnswer();
     }, stealConfig.stealWindowSeconds * 1000);
+  }
+
+  _normalizeCategoryId(value) {
+    if (!value || typeof value !== 'string') return null;
+    const trimmed = value.trim().toLowerCase();
+    const match = CATEGORIES.find(
+      c => c.id.toLowerCase() === trimmed || c.name.toLowerCase() === trimmed
+    );
+    return match ? match.id : null;
   }
 
   _switchagoriesCategoryPicked() {

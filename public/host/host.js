@@ -570,7 +570,9 @@
     $('#questionNumber').textContent = 'Question ' + questionNum + ' of ' + totalQuestions;
 
     // Question text
-    $('#questionText').textContent = data.question || 'Loading question...';
+    $('#questionText').textContent = data.phase === 'categoryPick'
+      ? (data.message || 'Players are choosing categories...')
+      : (data.question || 'Loading question...');
 
     // Blitz header
     const blitzHeader = $('#blitzHeader');
@@ -585,7 +587,14 @@
     const answerArea = $('#answerArea');
     answerArea.innerHTML = '';
 
-    if (type === 'standard' || type === 'blitz' || type === 'switchagories' || type === 'steal') {
+    if (data.phase === 'categoryPick') {
+      const div = document.createElement('div');
+      div.className = 'free-text-waiting';
+      div.innerHTML =
+        '<p class="free-text-waiting-text">' + escapeHTML(data.message || 'Players are choosing categories') +
+        '<span class="typing-dots"><span></span><span></span><span></span></span></p>';
+      answerArea.appendChild(div);
+    } else if (type === 'standard' || type === 'blitz' || type === 'switchagories' || type === 'steal') {
       renderMCOptions(answerArea, data.options, categoryId);
     } else if (type === 'freeText') {
       renderFreeTextWaiting(answerArea);
