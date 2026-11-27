@@ -103,12 +103,15 @@ function getCategoryName(categoryId) {
  * Returns a cleaned array of questions or throws on fatal issues.
  */
 function validateQuestions(questions, roundType) {
-  if (!Array.isArray(questions)) {
-    console.error(`Expected array of questions for ${roundType}, got:`, typeof questions);
-    throw new Error(`Invalid question response format for ${roundType}`);
+  if (!Array.isArray(questions) || questions.length === 0) {
+    console.error(`Expected non-empty array of questions for ${roundType}, got:`, Array.isArray(questions) ? 'empty array' : typeof questions);
+    throw new Error(`No questions returned for ${roundType}`);
   }
 
   return questions.map((q, i) => {
+    if (!q || typeof q !== 'object') {
+      throw new Error(`Invalid question ${i} for ${roundType}: expected object`);
+    }
     switch (roundType) {
       case 'standard':
       case 'steal':
@@ -164,8 +167,13 @@ function validateQuestions(questions, roundType) {
           while (q.allOptions.length < 16) q.allOptions.push('(no option)');
           if (q.allOptions.length > 16) q.allOptions = q.allOptions.slice(0, 16);
         }
-        // Ensure correctIndices are valid
-        q.correctIndices = q.correctIndices.filter(idx => idx >= 0 && idx < 16);
+        // Ensure correctIndices are valid, unique, and non-empty
+        q.correctIndices = Array.from(new Set(
+          q.correctIndices.filter(idx => Number.isInteger(idx) && idx >= 0 && idx < 16)
+        ));
+        if (q.correctIndices.length === 0) {
+          throw new Error(`Grab Bag question ${i} has no valid correctIndices`);
+        }
         break;
 
       case 'switchagories':
@@ -201,4 +209,4 @@ function validateField(obj, field, expectedType, roundType, questionIndex) {
   }
 }
 
-module.exports = { generateAllQuestions, getCategoryName };
+module.exports = { generateAllQuestions, getCategoryName, validateQuestions };

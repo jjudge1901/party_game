@@ -6,7 +6,8 @@ require('dotenv/config');
 
 // Prevent server crash on unhandled rejections
 process.on('unhandledRejection', (err) => {
-  console.error('[Server] Unhandled rejection (server stays running):', err.message);
+  const msg = err && typeof err === 'object' && 'message' in err ? err.message : String(err);
+  console.error('[Server] Unhandled rejection (server stays running):', msg);
 });
 
 const express = require('express');
