@@ -130,12 +130,14 @@ class ImposterManager {
     this.lastGuessData = null;
     this.roundPointDeltas = new Map();
 
-    // Timers
+    // Timers & async race guards
     this.timer = null;
     this.timerEndTime = null;
     this.timerRemaining = null;
     this.timerCallback = null;
     this.isPaused = false;
+    this.sessionEpoch = 0;
+    this.guessJudgingInFlight = false;
   }
 
   get players() {
@@ -206,6 +208,8 @@ class ImposterManager {
     };
 
     this.state = IMPOSTER_STATES.LOADING;
+    const epoch = ++this.sessionEpoch;
+    this.guessJudgingInFlight = false;
     this.currentRound = 0;
     this.lastImposterIds = new Set();
     this.scores = new Map();
@@ -232,10 +236,17 @@ class ImposterManager {
     });
 
     try {
-      this.words = await this._prepareWords(this.settings.wordsPerGame);
+      const preparedWords = await this._prepareWords(this.settings.wordsPerGame);
+      if (epoch !== this.sessionEpoch || this.state !== IMPOSTER_STATES.LOADING) {
+        return false;
+      }
+      this.words = preparedWords;
       this.startRound();
       return true;
     } catch (err) {
+      if (epoch !== this.sessionEpoch || this.state !== IMPOSTER_STATES.LOADING) {
+        return false;
+      }
       console.error('[Imposter] Failed to prepare words:', err.message);
       this.words = pickBuiltInWords(this.settings.selectedCategories, this.settings.wordsPerGame, this.usedWords);
       this.startRound();
@@ -880,36 +891,53 @@ class ImposterManager {
   async handleImposterGuess(playerId, rawGuess) {
     if (this.state !== IMPOSTER_STATES.IMPOSTER_GUESS) return;
     if (playerId !== this.caughtImposterId) return;
+    if (this.guessJudgingInFlight) return;
 
+    this.guessJudgingInFlight = true;
+    const epoch = this.sessionEpoch;
     this._clearTimer();
-    const guess = String(rawGuess || '').trim();
-    let correct = fuzzyMatchWord(this.roundWord.word, guess);
-    let explanation = correct ? 'Spot on!' : 'Not the secret word.';
 
-    if (!correct && guess.length > 0 && process.env.GEMINI_API_KEY) {
-      try {
-        const verdict = await Promise.race([
-          geminiClient.judgeImposterGuess(this.roundWord.word, guess),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Judge timeout')), 4500)),
-        ]);
-        if (verdict && typeof verdict.correct === 'boolean') {
-          correct = verdict.correct;
-          explanation = verdict.explanation || explanation;
+    try {
+      const guess = String(rawGuess || '').trim();
+      let correct = fuzzyMatchWord(this.roundWord.word, guess);
+      let explanation = correct ? 'Spot on!' : 'Not the secret word.';
+
+      if (!correct && guess.length > 0 && process.env.GEMINI_API_KEY) {
+        let judgeTimeout = null;
+        try {
+          const verdict = await Promise.race([
+            geminiClient.judgeImposterGuess(this.roundWord.word, guess),
+            new Promise((_, reject) => {
+              judgeTimeout = setTimeout(() => reject(new Error('Judge timeout')), 4500);
+            }),
+          ]);
+          if (verdict && typeof verdict.correct === 'boolean') {
+            correct = verdict.correct;
+            explanation = verdict.explanation || explanation;
+          }
+        } catch (err) {
+          console.warn('[Imposter] Gemini guess judge skipped:', err.message);
+        } finally {
+          if (judgeTimeout) clearTimeout(judgeTimeout);
         }
-      } catch (err) {
-        console.warn('[Imposter] Gemini guess judge skipped:', err.message);
       }
+
+      if (epoch !== this.sessionEpoch || this.state !== IMPOSTER_STATES.IMPOSTER_GUESS) {
+        return;
+      }
+
+      this.lastGuessData = {
+        playerId,
+        guess,
+        correct,
+        timedOut: false,
+        explanation,
+      };
+
+      this.finishRound(correct ? 'imposterSteal' : 'crewWin');
+    } finally {
+      this.guessJudgingInFlight = false;
     }
-
-    this.lastGuessData = {
-      playerId,
-      guess,
-      correct,
-      timedOut: false,
-      explanation,
-    };
-
-    this.finishRound(correct ? 'imposterSteal' : 'crewWin');
   }
 
   // ───────────────────────────────────────────────────────────
@@ -1145,6 +1173,8 @@ class ImposterManager {
         }
         break;
       case IMPOSTER_STATES.IMPOSTER_GUESS:
+        this.sessionEpoch++;
+        this.guessJudgingInFlight = false;
         this._clearTimer();
         this.lastGuessData = {
           playerId: this.caughtImposterId,
@@ -1194,6 +1224,8 @@ class ImposterManager {
   }
 
   returnToLobby() {
+    this.sessionEpoch++;
+    this.guessJudgingInFlight = false;
     this._clearTimer();
     this.state = IMPOSTER_STATES.IDLE;
     this.isPaused = false;
