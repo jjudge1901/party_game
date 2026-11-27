@@ -7,6 +7,7 @@ const EVENTS = {
   PLAYER_JOIN: 'player:join',
   PLAYER_ANSWER: 'player:answer',
   PLAYER_BUZZ: 'player:buzz',
+  PLAYER_STEAL_ANSWER: 'player:stealAnswer',
   PLAYER_CATEGORY_PICK: 'player:categoryPick',
   PLAYER_WEDGE_PICK: 'player:wedgePick',
 
@@ -18,7 +19,6 @@ const EVENTS = {
   HOST_ADVANCE: 'host:advance',
 
   // Server → Host (TV)
-  PLAYER_JOINED: 'player:joined',
   PLAYER_LEFT: 'player:left',
   GAME_LOADING: 'game:loading',
   GAME_ROUND_INTRO: 'game:roundIntro',
@@ -27,7 +27,6 @@ const EVENTS = {
   GAME_ANSWER_REVEAL: 'game:answerReveal',
   GAME_ROUND_RESULTS: 'game:roundResults',
   GAME_ENDGAME: 'game:endgame',
-  GAME_ENDGAME_QUESTION: 'game:endgameQuestion',
   GAME_OVER: 'game:gameOver',
   GAME_PAUSED: 'game:paused',
   GAME_RESUMED: 'game:resumed',
@@ -37,15 +36,17 @@ const EVENTS = {
   JOIN_SUCCESS: 'join:success',
   JOIN_ERROR: 'join:error',
   GAME_STARTING: 'game:starting',
-  GAME_QUESTION_PLAYER: 'game:question',
+  GAME_QUESTION_PLAYER: 'game:questionPlayer',
   GAME_ANSWER_RESULT: 'game:answerResult',
-  GAME_ROUND_RESULTS_PLAYER: 'game:roundResults',
-  GAME_OVER_PLAYER: 'game:gameOver',
+  GAME_ROUND_RESULTS_PLAYER: 'game:roundResultsPlayer',
+  GAME_OVER_PLAYER: 'game:gameOverPlayer',
   GAME_CATEGORY_PICK: 'game:categoryPick',
   GAME_STEAL_OPPORTUNITY: 'game:stealOpportunity',
   GAME_WAITING: 'game:waiting',
   GAME_WEDGE_PICK: 'game:wedgePick',
   GAME_WEDGE_AWARDED: 'game:wedgeAwarded',
+  GAME_GRAB_BAG_TURN: 'game:grabBagTurn',
+  GAME_GRAB_BAG_PICK: 'game:grabBagPick',
 
   // Lobby
   LOBBY_UPDATE: 'lobby:update',
@@ -158,7 +159,7 @@ const AVATAR_EMOJIS = [
   '🎮', '🎯', '🧠', '🎪', '🚀', '🦊', '🐉', '🎸',
   '🌟', '🔥', '💎', '🎭', '🦁', '🐙', '🌈', '⚡',
   '🎲', '🏆', '🦄', '🐺', '🌸', '🎵', '🦅', '🍀',
-  '🎩', '🦋', '🌊', '🎪', '🐧', '💫', '🦖', '🎃',
+  '🎩', '🦋', '🌊', '🦉', '🐧', '💫', '🦖', '🎃',
 ];
 
 const GAME_STATES = {
@@ -166,6 +167,7 @@ const GAME_STATES = {
   LOADING: 'loading',
   ROUND_INTRO: 'roundIntro',
   QUESTION_ACTIVE: 'questionActive',
+  STEAL_ACTIVE: 'stealActive',
   ANSWER_REVEAL: 'answerReveal',
   ROUND_RESULTS: 'roundResults',
   ENDGAME: 'endgame',
@@ -173,10 +175,8 @@ const GAME_STATES = {
 };
 
 const ENDGAME_TYPES = [
-  'finalShowdown',
   'highestScore',
   'classicTP',
-  'suddenDeath',
 ];
 
 // Export for Node.js (server) or expose globally (browser)

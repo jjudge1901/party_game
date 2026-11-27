@@ -72,6 +72,7 @@ Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 | Key | Action |
 |-----|--------|
 | `Space` | Start game / Advance to next |
+| `N` | Force-skip current question |
 | `P` | Pause / Resume |
 | `O` | Toggle answer override mode |
 | `Esc` | Return to lobby |
@@ -79,7 +80,7 @@ Get a key at [Google AI Studio](https://aistudio.google.com/apikey).
 ## 🏗️ Tech Stack
 - **Backend:** Node.js + Express + Socket.io
 - **Frontend:** Vanilla HTML/CSS/JS
-- **AI:** Google Gemini 2.0 Flash
+- **AI:** Google Gemini 2.5 Flash
 - **Audio:** Web Audio API (procedural sounds)
 
 ## 📁 Project Structure

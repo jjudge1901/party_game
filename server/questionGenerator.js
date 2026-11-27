@@ -6,15 +6,23 @@ const path = require('path');
 const geminiClient = require('./geminiClient');
 const { CATEGORIES, ROUND_TYPES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
-// Round type configs for question counts
+const standardRound = require('./roundTypes/standardRound');
+const freeTextRound = require('./roundTypes/freeTextRound');
+const blitzRound = require('./roundTypes/blitzRound');
+const closeCallRound = require('./roundTypes/closeCallRound');
+const grabBagRound = require('./roundTypes/grabBagRound');
+const switchagoriesRound = require('./roundTypes/switchagoriesRound');
+const stealRound = require('./roundTypes/stealRound');
+
+// Derive round question counts directly from each round module's config (single source of truth)
 const ROUND_QUESTION_COUNTS = {
-  standard: 5,
-  freeText: 3,
-  blitz: 10,
-  closeCall: 3,
-  grabBag: 3,
-  switchagories: 6,
-  steal: 5,
+  standard: standardRound.config.questionsCount,
+  freeText: freeTextRound.config.questionsCount,
+  blitz: blitzRound.config.questionsCount,
+  closeCall: closeCallRound.config.questionsCount,
+  grabBag: grabBagRound.config.questionsCount,
+  switchagories: switchagoriesRound.config.questionsCount,
+  steal: stealRound.config.questionsCount,
 };
 
 /**
@@ -28,7 +36,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
     return generateTestQuestions(rounds);
   }
 
-  // Build all generation promises
+  // Build lazy generation thunks so each batch actually starts only when awaited
   const generationTasks = rounds.map((round) => {
     const count = ROUND_QUESTION_COUNTS[round.roundType] || 5;
 
@@ -40,7 +48,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
     return {
       roundType: round.roundType,
       category: round.category,
-      promise: geminiClient.generateQuestions(categoryName, round.roundType, difficulty, count),
+      run: () => geminiClient.generateQuestions(categoryName, round.roundType, difficulty, count),
     };
   });
 
@@ -50,7 +58,7 @@ async function generateAllQuestions(rounds, difficulty, testMode = false) {
 
   for (let i = 0; i < generationTasks.length; i += BATCH_SIZE) {
     const batch = generationTasks.slice(i, i + BATCH_SIZE);
-    const batchResults = await Promise.all(batch.map(task => task.promise));
+    const batchResults = await Promise.all(batch.map(task => task.run()));
 
     for (let j = 0; j < batch.length; j++) {
       results.push({
@@ -95,12 +103,15 @@ function getCategoryName(categoryId) {
  * Returns a cleaned array of questions or throws on fatal issues.
  */
 function validateQuestions(questions, roundType) {
-  if (!Array.isArray(questions)) {
-    console.error(`Expected array of questions for ${roundType}, got:`, typeof questions);
-    throw new Error(`Invalid question response format for ${roundType}`);
+  if (!Array.isArray(questions) || questions.length === 0) {
+    console.error(`Expected non-empty array of questions for ${roundType}, got:`, Array.isArray(questions) ? 'empty array' : typeof questions);
+    throw new Error(`No questions returned for ${roundType}`);
   }
 
   return questions.map((q, i) => {
+    if (!q || typeof q !== 'object') {
+      throw new Error(`Invalid question ${i} for ${roundType}: expected object`);
+    }
     switch (roundType) {
       case 'standard':
       case 'steal':
@@ -156,8 +167,13 @@ function validateQuestions(questions, roundType) {
           while (q.allOptions.length < 16) q.allOptions.push('(no option)');
           if (q.allOptions.length > 16) q.allOptions = q.allOptions.slice(0, 16);
         }
-        // Ensure correctIndices are valid
-        q.correctIndices = q.correctIndices.filter(idx => idx >= 0 && idx < 16);
+        // Ensure correctIndices are valid, unique, and non-empty
+        q.correctIndices = Array.from(new Set(
+          q.correctIndices.filter(idx => Number.isInteger(idx) && idx >= 0 && idx < 16)
+        ));
+        if (q.correctIndices.length === 0) {
+          throw new Error(`Grab Bag question ${i} has no valid correctIndices`);
+        }
         break;
 
       case 'switchagories':
@@ -193,4 +209,4 @@ function validateField(obj, field, expectedType, roundType, questionIndex) {
   }
 }
 
-module.exports = { generateAllQuestions, getCategoryName };
+module.exports = { generateAllQuestions, getCategoryName, validateQuestions };

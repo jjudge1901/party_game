@@ -155,6 +155,10 @@ class ImposterManager {
   // ───────────────────────────────────────────────────────────
 
   async startGame(rawSettings = {}) {
+    if (this.state !== IMPOSTER_STATES.IDLE && this.state !== IMPOSTER_STATES.GAME_OVER) {
+      return false;
+    }
+
     const minPlayers = 3;
     if (this.players.size < minPlayers) {
       this._emitError(`Imposter needs at least ${minPlayers} players to start`);

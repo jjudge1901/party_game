@@ -20,11 +20,13 @@ const MAX_WEDGES = 6;
 let activeTotalRounds = 7;
 
 /**
- * Get the current wedge threshold, scaled to the number of rounds.
+ * Get the wedge threshold scaled to the given (or active default) number of rounds.
  * Ensures a full pie (6 wedges) is achievable in any round count.
+ * @param {number} [totalRounds]
  */
-function getWedgeThreshold() {
-  return Math.round(BASE_WEDGE_THRESHOLD * (activeTotalRounds / 7));
+function getWedgeThreshold(totalRounds) {
+  const rounds = (typeof totalRounds === 'number' && totalRounds > 0) ? totalRounds : activeTotalRounds;
+  return Math.round(BASE_WEDGE_THRESHOLD * (rounds / 7));
 }
 
 function setTotalRounds(rounds) {
@@ -82,24 +84,11 @@ function calculatePoints(roundType, isCorrect, speed, extras = {}) {
 
 /**
  * Calculate how many wedges a player has earned from their total score.
+ * @param {number} totalScore
+ * @param {number} [totalRounds]
  */
-function getWedgeCount(totalScore) {
-  return Math.min(Math.floor(totalScore / getWedgeThreshold()), MAX_WEDGES);
-}
-
-/**
- * Get wedge colors assigned round-robin from category colors.
- */
-function getWedgeColors(wedgeCount) {
-  const colors = [];
-  for (let i = 0; i < wedgeCount; i++) {
-    colors.push({
-      color: CATEGORIES[i % CATEGORIES.length].color,
-      categoryId: CATEGORIES[i % CATEGORIES.length].id,
-      categoryName: CATEGORIES[i % CATEGORIES.length].name,
-    });
-  }
-  return colors;
+function getWedgeCount(totalScore, totalRounds) {
+  return Math.min(Math.floor(totalScore / getWedgeThreshold(totalRounds)), MAX_WEDGES);
 }
 
 /**
@@ -204,13 +193,15 @@ function generateAwards(allPlayerStats) {
   // Category King/Queen — best accuracy in any single category
   let categoryChamp = null;
   let bestCatAccuracy = -1;
+  let bestCatTotal = 0;
   let bestCatName = '';
   for (const [id, data] of entries) {
     for (const [cat, acc] of Object.entries(data.stats.categoryAccuracy)) {
       if (acc.total >= 1) {
         const ratio = acc.correct / acc.total;
-        if (ratio > bestCatAccuracy || (ratio === bestCatAccuracy && acc.total > 0)) {
+        if (ratio > bestCatAccuracy || (ratio === bestCatAccuracy && acc.total > bestCatTotal)) {
           bestCatAccuracy = ratio;
+          bestCatTotal = acc.total;
           bestCatName = cat;
           categoryChamp = { id, name: data.name };
         }
@@ -304,7 +295,6 @@ module.exports = {
   setTotalRounds,
   calculatePoints,
   getWedgeCount,
-  getWedgeColors,
   createPlayerStats,
   updateStats,
   generateAwards,

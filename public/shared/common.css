@@ -2,8 +2,6 @@
    Double J's Arcade Wedge Wars — Shared Design Tokens & Animations
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap');
-
 :root {
   /* ─── Background & Surfaces ─── */
   --color-bg: #0a0e1a;
@@ -41,8 +39,8 @@
   --color-warning: #f59e0b;
 
   /* ─── Typography ─── */
-  --font-display: 'Outfit', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  --font-display: 'Outfit', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;

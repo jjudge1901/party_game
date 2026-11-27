@@ -17,6 +17,9 @@
     hasAnswered: false,
     timerInterval: null,
     timerTimeout: null,
+    timerEndTime: null,
+    timerPausedRemaining: null,
+    timerAutoSubmit: true,
     connected: false,
     joinPending: false,
     selectedGame: 'wedgeWars',
@@ -46,6 +49,17 @@
 
   var catNameMap = {};
   CATEGORIES.forEach(function (c) { catNameMap[c.id] = c.name; });
+
+  function resolveCategoryId(raw) {
+    if (!raw) return 'geo';
+    var key = String(raw).trim().toLowerCase();
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].id.toLowerCase() === key || CATEGORIES[i].name.toLowerCase() === key) {
+        return CATEGORIES[i].id;
+      }
+    }
+    return raw;
+  }
 
   // ════════════════════════════════════════════════════════════
   // INIT
@@ -430,17 +444,6 @@
       }
     });
 
-    socket.on(EVENTS.RETURN_TO_LOBBY, function (data) {
-      clearTimer();
-      state.hasAnswered = false;
-      if (data && data.selectedGame) {
-        updateSelectedGameBadge(data.selectedGame);
-      }
-      if (state.playerId) {
-        showScreen('waiting');
-      }
-    });
-
     // ─── Imposter Server → Player events ───
     if (typeof IMPOSTER_EVENTS !== 'undefined') {
       socket.on(IMPOSTER_EVENTS.LOADING, function () {
@@ -524,6 +527,7 @@
     });
 
     socket.on(EVENTS.GAME_WAITING, function () {
+      clearTimer();
       showScreen('waitingResults');
     });
 
@@ -531,8 +535,46 @@
       handleWedgePick(data);
     });
 
+    socket.on(EVENTS.GAME_GRAB_BAG_TURN, function (data) {
+      handleGrabBagTurn(data);
+    });
+
+    socket.on(EVENTS.GAME_GRAB_BAG_PICK, function (data) {
+      handleGrabBagPick(data);
+    });
+
     socket.on(EVENTS.GAME_ERROR, function (data) {
       showError(data.message || 'An error occurred.');
+    });
+
+    socket.on(EVENTS.GAME_PAUSED, function () {
+      if (state.timerEndTime) {
+        state.timerPausedRemaining = Math.max(1, Math.ceil((state.timerEndTime - Date.now()) / 1000));
+      }
+      clearTimer();
+    });
+
+    socket.on(EVENTS.GAME_RESUMED, function (data) {
+      var resumeSec = (data && data.remainingSeconds) || state.timerPausedRemaining;
+      state.timerPausedRemaining = null;
+      if (state.currentScreen === 'question' && !state.hasAnswered && resumeSec && resumeSec > 0) {
+        startTimer(resumeSec, state.timerAutoSubmit);
+      }
+    });
+
+    socket.on(EVENTS.RETURN_TO_LOBBY, function (data) {
+      clearTimer();
+      state.score = 0;
+      state.wedges = {};
+      state.hasAnswered = false;
+      if (data && data.selectedGame) {
+        updateSelectedGameBadge(data.selectedGame);
+      }
+      if (state.playerId) {
+        showScreen('waiting');
+      } else {
+        showScreen('join');
+      }
     });
   }
 
@@ -544,7 +586,7 @@
     clearTimer();
 
     // Category badge
-    var catId = data.category || 'geo';
+    var catId = resolveCategoryId(data.category);
     var catColor = catColorMap[catId] || '#6366f1';
     var catEmoji = catEmojiMap[catId] || '❓';
     var catName = catNameMap[catId] || 'Trivia';
@@ -559,9 +601,10 @@
     }
     dom.roundTypeBadge.textContent = roundObj ? roundObj.name : roundType;
 
-    // Question counter (for blitz)
-    if (data.questionIndex != null && data.totalQuestions != null) {
-      dom.questionCounter.textContent = (data.questionIndex + 1) + '/' + data.totalQuestions;
+    // Question counter
+    var qNum = data.questionNumber != null ? data.questionNumber : (data.questionIndex != null ? data.questionIndex + 1 : null);
+    if (qNum != null && data.totalQuestions != null) {
+      dom.questionCounter.textContent = qNum + '/' + data.totalQuestions;
       dom.questionCounter.classList.remove('hidden');
     } else {
       dom.questionCounter.classList.add('hidden');
@@ -594,8 +637,8 @@
       renderMCAnswers(data, catColor);
     }
 
-    // Start timer
-    if (data.timerSeconds && data.timerSeconds > 0) {
+    // Start timer (Grab Bag per-pick turns manage timer without null auto-submit)
+    if (data.timerSeconds && data.timerSeconds > 0 && inputType !== 'grabBag') {
       startTimer(data.timerSeconds);
     }
 
@@ -793,7 +836,7 @@
     }
 
     socket.emit(EVENTS.PLAYER_CATEGORY_PICK, {
-      category: catId,
+      categoryId: catId,
       timestamp: Date.now(),
     });
   }
@@ -834,6 +877,54 @@
     });
   }
 
+  function handleGrabBagTurn(data) {
+    if (!data) return;
+    var isMyTurn = data.currentPlayerId === state.playerId;
+    var pickedSet = {};
+    if (Array.isArray(data.pickedIndices)) {
+      for (var k = 0; k < data.pickedIndices.length; k++) {
+        pickedSet[data.pickedIndices[k]] = true;
+      }
+    }
+
+    var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var idx = parseInt(btns[i].getAttribute('data-index'), 10);
+      var alreadyPicked = !!pickedSet[idx];
+      if (alreadyPicked) {
+        btns[i].classList.remove('grab-bag-btn--disabled');
+        btns[i].classList.add('grab-bag-btn--picked');
+      } else if (isMyTurn) {
+        btns[i].classList.remove('grab-bag-btn--picked', 'grab-bag-btn--disabled');
+      } else {
+        btns[i].classList.remove('grab-bag-btn--picked');
+        btns[i].classList.add('grab-bag-btn--disabled');
+      }
+    }
+
+    clearTimer();
+    if (data.timerSeconds && data.timerSeconds > 0) {
+      startTimer(data.timerSeconds, false);
+    }
+  }
+
+  function handleGrabBagPick(data) {
+    if (!data) return;
+    clearTimer();
+    var btn = dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]');
+    if (btn) {
+      btn.classList.remove('grab-bag-btn--disabled');
+      btn.classList.add('grab-bag-btn--picked');
+      btn.classList.add(data.correct ? 'grab-bag-btn--correct' : 'grab-bag-btn--wrong');
+    }
+    if (data.playerId === state.playerId && data.eliminated) {
+      var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.add('grab-bag-btn--disabled');
+      }
+    }
+  }
+
   // ─── Close Call ───
   function renderCloseCall(data, catColor) {
     var answers = data.answers || data.options || [];
@@ -871,16 +962,65 @@
     state.hasAnswered = false;
     clearTimer();
 
+    var catId = resolveCategoryId(data.category);
+    dom.categoryBadge.className = 'category-badge ' + catId;
+    dom.categoryBadge.textContent = (catEmojiMap[catId] || '🏴‍☠️') + ' ' + (catNameMap[catId] || 'Steal');
+    dom.roundTypeBadge.textContent = 'Steal';
+    dom.questionCounter.classList.add('hidden');
+
     dom.questionText.textContent = data.question || 'Steal this question!';
     dom.answerArea.innerHTML = '';
+    dom.answerArea.className = 'question__answers stagger-children';
 
-    renderBuzzButton(data);
+    if (data.mode === 'answer' && Array.isArray(data.options)) {
+      renderStealMCAnswers(data);
+    } else {
+      renderBuzzButton(data);
+    }
 
     if (data.timerSeconds && data.timerSeconds > 0) {
-      startTimer(data.timerSeconds);
+      startTimer(data.timerSeconds, false);
     }
 
     showScreen('question');
+  }
+
+  function renderStealMCAnswers(data) {
+    var answers = data.options || [];
+    var letters = ['A', 'B', 'C', 'D'];
+    var catColor = catColorMap[resolveCategoryId(data.category)] || '#ef4444';
+
+    for (var i = 0; i < answers.length; i++) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'answer-btn';
+      btn.style.setProperty('--answer-cat-color', catColor);
+      btn.setAttribute('data-cat-color', '');
+      btn.setAttribute('data-index', i);
+
+      var letterEl = document.createElement('span');
+      letterEl.className = 'answer-btn__letter';
+      letterEl.textContent = letters[i] || (i + 1);
+
+      var textEl = document.createElement('span');
+      textEl.className = 'answer-btn__text';
+      textEl.textContent = typeof answers[i] === 'string' ? answers[i] : answers[i].text || answers[i];
+
+      btn.appendChild(letterEl);
+      btn.appendChild(textEl);
+
+      btn.addEventListener('click', (function (index) {
+        return function () {
+          if (state.hasAnswered) return;
+          state.hasAnswered = true;
+          clearTimer();
+          socket.emit(EVENTS.PLAYER_STEAL_ANSWER, { answer: index });
+          showScreen('waitingResults');
+        };
+      })(i));
+
+      dom.answerArea.appendChild(btn);
+    }
   }
 
   // ─── Category Pick event (separate from question) ───
@@ -907,7 +1047,9 @@
   // ════════════════════════════════════════════════════════════
   // TIMER
   // ════════════════════════════════════════════════════════════
-  function startTimer(totalSeconds) {
+  function startTimer(totalSeconds, autoSubmit) {
+    state.timerAutoSubmit = autoSubmit !== false;
+    state.timerEndTime = Date.now() + (totalSeconds * 1000);
     dom.timerBar.classList.remove('hidden');
     dom.timerBarFill.style.transition = 'none';
     dom.timerBarFill.style.width = '100%';
@@ -936,7 +1078,7 @@
 
     // Auto-submit when timer expires
     state.timerTimeout = setTimeout(function () {
-      if (!state.hasAnswered) {
+      if (autoSubmit !== false && !state.hasAnswered) {
         state.hasAnswered = true;
         socket.emit(EVENTS.PLAYER_ANSWER, {
           answer: null,
@@ -958,6 +1100,7 @@
       clearTimeout(state.timerTimeout);
       state.timerTimeout = null;
     }
+    state.timerEndTime = null;
     dom.timerBar.classList.add('hidden');
   }
 
@@ -1186,7 +1329,7 @@
     for (var j = 0; j < awards.length; j++) {
       var awardEl = document.createElement('div');
       awardEl.className = 'game-over__award';
-      awardEl.textContent = '🏅 ' + (typeof awards[j] === 'string' ? awards[j] : awards[j].title || awards[j].name);
+      awardEl.textContent = '🏅 ' + (typeof awards[j] === 'string' ? awards[j] : awards[j].award || awards[j].title || awards[j].name || '');
       dom.gameOverAwards.appendChild(awardEl);
     }
 
