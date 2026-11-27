@@ -456,7 +456,7 @@
         .map(
           (p) =>
             '<div class="player-card">' +
-            '<span class="player-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+            '<span class="player-avatar">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
             '<span class="player-name">' + escapeHTML(p.name) + '</span>' +
             '</div>'
         )
@@ -723,7 +723,7 @@
       const miniPie = createWedgePie(wedgeData, 28);
 
       div.innerHTML =
-        '<span class="indicator-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+        '<span class="indicator-avatar">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
         '<span class="indicator-name">' + escapeHTML(p.name) + '</span>' +
         '<span class="indicator-pie"></span>';
 
@@ -828,7 +828,7 @@
         : (r.answer != null && r.answer !== '' ? String(r.answer) : 'No answer');
 
       card.innerHTML =
-        '<span class="reveal-player-avatar">' + (r.playerEmoji || r.avatar || '🎮') + '</span>' +
+        '<span class="reveal-player-avatar">' + escapeHTML(r.playerEmoji || r.avatar || '🎮') + '</span>' +
         '<div class="reveal-player-info">' +
         '<div class="reveal-player-name">' + escapeHTML(r.playerName || '') + '</div>' +
         '<div class="reveal-player-answer">' + escapeHTML(answerDisplay) + '</div>' +
@@ -865,8 +865,8 @@
           '<span class="override-player-name">' + escapeHTML(r.playerName || '') + '</span>' +
           '<span class="override-answer-text">' + escapeHTML(r.answer || '') + '</span>' +
           '<span class="override-explanation">' + escapeHTML(r.llmExplanation || r.explanation || '') + '</span>' +
-          '<button class="' + correctBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="correct" title="Mark correct">✓</button>' +
-          '<button class="' + incorrectBtnClass + '" data-player-id="' + r.playerId + '" data-verdict="incorrect" title="Mark incorrect">✗</button>';
+          '<button class="' + correctBtnClass + '" data-player-id="' + escapeHTML(r.playerId || '') + '" data-verdict="correct" title="Mark correct">✓</button>' +
+          '<button class="' + incorrectBtnClass + '" data-player-id="' + escapeHTML(r.playerId || '') + '" data-verdict="incorrect" title="Mark incorrect">✗</button>';
 
         overrideSection.appendChild(row);
       });
@@ -915,7 +915,7 @@
     const mvpEl = $('#roundMvp');
     if (data.mvp) {
       mvpEl.innerHTML =
-        '<span style="font-size:2rem">' + (data.mvp.emoji || data.mvp.avatar || '🌟') + '</span>' +
+        '<span style="font-size:2rem">' + escapeHTML(data.mvp.emoji || data.mvp.avatar || '🌟') + '</span>' +
         '<div>' +
         '<div class="mvp-label">⭐ Round MVP</div>' +
         '<div class="mvp-name">' + escapeHTML(data.mvp.name || '') + '</div>' +
@@ -941,7 +941,7 @@
 
       card.innerHTML =
         '<span class="score-card-rank">#' + (i + 1) + '</span>' +
-        '<span class="score-card-avatar">' + (s.emoji || s.avatar || '🎮') + '</span>' +
+        '<span class="score-card-avatar">' + escapeHTML(s.emoji || s.avatar || '🎮') + '</span>' +
         '<span class="score-card-name">' + escapeHTML(s.name || '') + '</span>' +
         '<div class="score-card-pie"></div>' +
         '<span class="score-card-score">' + (s.score || 0) + '</span>';
@@ -997,7 +997,7 @@
         card.className = 'spotlight-card';
         card.style.animationDelay = (0.3 + i * 0.15) + 's';
         card.innerHTML =
-          '<span class="spotlight-avatar">' + (p.emoji || p.avatar || '🎮') + '</span>' +
+          '<span class="spotlight-avatar">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
           '<span class="spotlight-name">' + escapeHTML(p.name || '') + '</span>' +
           '<span class="spotlight-score">' + (p.score || 0) + ' pts</span>';
         spotlight.appendChild(card);
@@ -1042,7 +1042,7 @@
 
       row.innerHTML =
         '<span class="final-rank">' + (i === 0 ? '👑' : '#' + (i + 1)) + '</span>' +
-        '<span class="final-avatar">' + (s.emoji || s.avatar || '🎮') + '</span>' +
+        '<span class="final-avatar">' + escapeHTML(s.emoji || s.avatar || '🎮') + '</span>' +
         '<span class="final-name">' + escapeHTML(s.name || '') + '</span>' +
         '<span class="final-pie"></span>' +
         '<span class="final-score-value">' + (s.score || 0) + '</span>';

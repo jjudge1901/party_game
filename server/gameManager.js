@@ -3,7 +3,7 @@
    ============================================================ */
 
 const path = require('path');
-const { EVENTS, CATEGORIES, ROUND_TYPES, GAME_STATES, ENDGAME_TYPES } = require(
+const { EVENTS, CATEGORIES, ROUND_TYPES, AVATAR_EMOJIS, GAME_STATES, ENDGAME_TYPES } = require(
   path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js')
 );
 const { generateAllQuestions } = require('./questionGenerator');
@@ -147,6 +147,13 @@ class GameManager {
       return;
     }
 
+    // Validate name (matches player.js client rules) and allowlist avatar emoji
+    if (typeof name !== 'string' || name.length < 2 || name.length > 20 || !/^[a-zA-Z0-9 ]+$/.test(name)) {
+      socket.emit(EVENTS.JOIN_ERROR, { message: 'Name must be 2–20 letters, numbers, or spaces' });
+      return;
+    }
+    const safeEmoji = (typeof emoji === 'string' && AVATAR_EMOJIS.includes(emoji)) ? emoji : '🎮';
+
     // Check for duplicate names
     for (const [, player] of this.players) {
       if (player.name.toLowerCase() === name.toLowerCase()) {
@@ -158,7 +165,7 @@ class GameManager {
     const player = {
       id: socket.id,
       name,
-      emoji,
+      emoji: safeEmoji,
       socket,
       score: 0,
       stats: scoring.createPlayerStats(),
@@ -173,12 +180,12 @@ class GameManager {
       id: socket.id,
       playerId: socket.id,
       name,
-      emoji,
+      emoji: safeEmoji,
       score: 0,
       wedges: {},
     });
     this._emitLobbyUpdate();
-    console.log(`Player joined: ${name} (${emoji})`);
+    console.log(`Player joined: ${name} (${safeEmoji})`);
   }
 
   removePlayer(socketId) {
