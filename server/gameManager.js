@@ -225,14 +225,9 @@ class GameManager {
       return;
     }
 
-    // For grab bag, set up turn-based state
-    if (roundData.roundType === 'grabBag') {
-      this._setupGrabBag(questionData);
-    }
-
-    // Format for host
+    // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
-    this.io.emit(EVENTS.GAME_QUESTION, {
+    this._emitToHost(EVENTS.GAME_QUESTION, {
       ...hostQuestion,
       questionNumber: this.currentQuestionIndex + 1,
       totalQuestions: questions.length,
@@ -260,8 +255,11 @@ class GameManager {
       });
     }
 
-    // Start timer (grab bag uses per-pick timer managed separately)
-    if (roundData.roundType !== 'grabBag') {
+    // For grab bag, initialize turn-based state AFTER sending the question grid
+    if (roundData.roundType === 'grabBag') {
+      this._setupGrabBag(questionData);
+    } else {
+      // Start timer (grab bag uses per-pick timer managed separately)
       this._startQuestionTimer(roundModule.config.timerSeconds);
     }
   }
@@ -586,7 +584,7 @@ class GameManager {
       roundComplete: true,
     };
 
-    this.io.emit(EVENTS.GAME_ROUND_RESULTS, payload);
+    this._emitToHost(EVENTS.GAME_ROUND_RESULTS, payload);
     this._emitToPlayers(EVENTS.GAME_ROUND_RESULTS_PLAYER, payload);
 
     this.currentRound++;
@@ -668,7 +666,7 @@ class GameManager {
       endgameType: this.endgameType,
     };
 
-    this.io.emit(EVENTS.GAME_OVER, payload);
+    this._emitToHost(EVENTS.GAME_OVER, payload);
     this._emitToPlayers(EVENTS.GAME_OVER_PLAYER, payload);
   }
 
@@ -919,8 +917,8 @@ class GameManager {
       });
     }
 
-    // Notify everyone
-    this.io.emit(EVENTS.GAME_ANSWER_REVEAL, {
+    // Notify everyone with dedicated Grab Bag pick event
+    this.io.emit(EVENTS.GAME_GRAB_BAG_PICK, {
       grabBagPick: true,
       playerId,
       playerName: player.name,
@@ -979,6 +977,12 @@ class GameManager {
       });
     }
     this.io.emit(EVENTS.LOBBY_UPDATE, { players: playerList });
+  }
+
+  _emitToHost(event, data) {
+    if (this.hostSocket) {
+      this.hostSocket.emit(event, data);
+    }
   }
 
   _emitToPlayers(event, data) {
@@ -1136,9 +1140,9 @@ class GameManager {
     const roundModule = roundTypeModules.switchagories;
     const roundData = this.questions.rounds[this.currentRound];
 
-    // Format for host
+    // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
-    this.io.emit(EVENTS.GAME_QUESTION, {
+    this._emitToHost(EVENTS.GAME_QUESTION, {
       ...hostQuestion,
       phase: 'question',
       questionNumber: this.currentQuestionIndex + 1,
@@ -1230,19 +1234,14 @@ class GameManager {
 
     const roundModule = roundTypeModules.grabBag;
 
-    // Notify everyone whose turn it is
-    this.io.emit(EVENTS.GAME_QUESTION, {
+    // Notify everyone whose turn it is via dedicated Grab Bag turn event
+    this.io.emit(EVENTS.GAME_GRAB_BAG_TURN, {
       grabBagTurn: true,
       currentPlayerId,
       currentPlayerName: currentPlayer ? currentPlayer.name : 'Unknown',
       pickedIndices: Array.from(pickedIndices),
       timerSeconds: roundModule.config.perPickSeconds,
     });
-
-    // Tell the active player it's their turn
-    if (currentPlayer) {
-      currentPlayer.socket.emit(EVENTS.GAME_WAITING, { yourTurn: true });
-    }
 
     // Start per-pick timer
     this._clearTimer();

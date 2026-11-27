@@ -317,6 +317,14 @@
       handleWedgePick(data);
     });
 
+    socket.on(EVENTS.GAME_GRAB_BAG_TURN, function (data) {
+      handleGrabBagTurn(data);
+    });
+
+    socket.on(EVENTS.GAME_GRAB_BAG_PICK, function (data) {
+      handleGrabBagPick(data);
+    });
+
     socket.on(EVENTS.GAME_ERROR, function (data) {
       showError(data.message || 'An error occurred.');
     });
@@ -380,8 +388,8 @@
       renderMCAnswers(data, catColor);
     }
 
-    // Start timer
-    if (data.timerSeconds && data.timerSeconds > 0) {
+    // Start timer (Grab Bag per-pick turns manage timer without null auto-submit)
+    if (data.timerSeconds && data.timerSeconds > 0 && inputType !== 'grabBag') {
       startTimer(data.timerSeconds);
     }
 
@@ -620,6 +628,54 @@
     });
   }
 
+  function handleGrabBagTurn(data) {
+    if (!data) return;
+    var isMyTurn = data.currentPlayerId === state.playerId;
+    var pickedSet = {};
+    if (Array.isArray(data.pickedIndices)) {
+      for (var k = 0; k < data.pickedIndices.length; k++) {
+        pickedSet[data.pickedIndices[k]] = true;
+      }
+    }
+
+    var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var idx = parseInt(btns[i].getAttribute('data-index'), 10);
+      var alreadyPicked = !!pickedSet[idx];
+      if (alreadyPicked) {
+        btns[i].classList.remove('grab-bag-btn--disabled');
+        btns[i].classList.add('grab-bag-btn--picked');
+      } else if (isMyTurn) {
+        btns[i].classList.remove('grab-bag-btn--picked', 'grab-bag-btn--disabled');
+      } else {
+        btns[i].classList.remove('grab-bag-btn--picked');
+        btns[i].classList.add('grab-bag-btn--disabled');
+      }
+    }
+
+    clearTimer();
+    if (data.timerSeconds && data.timerSeconds > 0) {
+      startTimer(data.timerSeconds, false);
+    }
+  }
+
+  function handleGrabBagPick(data) {
+    if (!data) return;
+    clearTimer();
+    var btn = dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]');
+    if (btn) {
+      btn.classList.remove('grab-bag-btn--disabled');
+      btn.classList.add('grab-bag-btn--picked');
+      btn.classList.add(data.correct ? 'grab-bag-btn--correct' : 'grab-bag-btn--wrong');
+    }
+    if (data.playerId === state.playerId && data.eliminated) {
+      var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.add('grab-bag-btn--disabled');
+      }
+    }
+  }
+
   // ─── Close Call ───
   function renderCloseCall(data, catColor) {
     var answers = data.answers || data.options || [];
@@ -693,7 +749,7 @@
   // ════════════════════════════════════════════════════════════
   // TIMER
   // ════════════════════════════════════════════════════════════
-  function startTimer(totalSeconds) {
+  function startTimer(totalSeconds, autoSubmit) {
     dom.timerBar.classList.remove('hidden');
     dom.timerBarFill.style.transition = 'none';
     dom.timerBarFill.style.width = '100%';
@@ -722,7 +778,7 @@
 
     // Auto-submit when timer expires
     state.timerTimeout = setTimeout(function () {
-      if (!state.hasAnswered) {
+      if (autoSubmit !== false && !state.hasAnswered) {
         state.hasAnswered = true;
         socket.emit(EVENTS.PLAYER_ANSWER, {
           answer: null,

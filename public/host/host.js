@@ -1127,6 +1127,35 @@
       renderAnswerReveal(data);
     });
 
+    socket.on(EVENTS.GAME_GRAB_BAG_TURN, (data) => {
+      if (!data) return;
+      document.querySelectorAll('.player-indicator').forEach((el) => {
+        el.classList.toggle('answered', el.getAttribute('data-player-id') === data.currentPlayerId);
+      });
+      if (data.timerSeconds && data.timerSeconds > 0) {
+        startTimer(data.timerSeconds, () => {});
+      }
+    });
+
+    socket.on(EVENTS.GAME_GRAB_BAG_PICK, (data) => {
+      if (!data) return;
+      stopTimer();
+      const tile = document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]');
+      if (tile) {
+        tile.classList.add(data.correct ? 'selected-correct' : 'selected-incorrect');
+      }
+      if (data.correct) {
+        AudioManager.playCorrect();
+      } else {
+        AudioManager.playIncorrect();
+      }
+      if (data.scores) {
+        data.scores.forEach((s) => {
+          state.scores[s.id] = s.score;
+        });
+      }
+    });
+
     socket.on(EVENTS.GAME_ROUND_RESULTS, (data) => {
       renderRoundResults(data);
     });
