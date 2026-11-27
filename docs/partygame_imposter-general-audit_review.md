@@ -3,7 +3,7 @@ project: partygame
 topic:   imposter-general-audit
 type:    review
 status:  active
-version: "01"
+version: "02"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
@@ -41,16 +41,16 @@ tool:    antigravity
 
 | ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
 |---|---|---|---|---|---|---|
-| G1 | crash | High | Unprotected `await` in `handleImposterGuess()` and `startGame()` allows duplicate `finishRound()` calls (double-scoring & word-skipping) or ghost rounds after `returnToLobby()` during Gemini latency | `server/imposterManager.js:208-244, 880-928` | Medium | Open |
-| G2 | crash | High | Missing state/null guards on `startDiscussion()`, `startVoting()`, `startClues()`, and `HOST_START_GAME` allow `TypeError` crash on `this.roundWord.category` when `IDLE`, concurrent Wedge Wars + Imposter execution, and `"CLUE ROUND 3 OF 2"` display overflow | `server/index.js:269-280, 323-362`; `server/imposterManager.js:456-476, 651-674, 680-709` | Low | Open |
-| G3 | crash | High | Mid-round disconnect bugs: sole Imposter disconnecting turns Fixed/Random round into `"Chaos: Zero Imposters!"`; filtering `turnOrder` without decrementing `currentSpeakerIndex` skips the next speaker; votes targeting the disconnected player are silently lost | `server/imposterManager.js:745-749, 829-834, 1217-1255` | Medium | Open |
-| G4 | crash / security | High | Multi-category Gemini prompt passes literal `"2 Categories"` instead of selected category names, and omits `'Family'` difficulty to `generateImposterWords()`, keeping safety thresholds at `BLOCK_MEDIUM_AND_ABOVE` instead of `BLOCK_LOW_AND_ABOVE` | `server/imposterManager.js:263-273, 298-306`; `server/geminiClient.js:10-22, 258-297` | Low | Open |
-| G5 | security | Medium | `VOTE_REVEAL` broadcasts `voteBreakdown[].votedForImposter` via `io.emit` to all phones before the round ends, leaking any uncaught 2nd Imposter during last-chance guess | `server/imposterManager.js:750-758, 809-818` | Low | Open |
-| G6 | crash | Medium | Pause/Resume breaks phone countdown bars in Imposter: `handleResume()` omits `remainingSeconds`, `startVisualTimerOnly()` never records `timerEndTime`, and phone `GAME_RESUMED` only resumes on `'question'` screen | `server/imposterManager.js:1173-1194`; `public/player/player.js:561-574, 1384-1408` | Low | Open |
-| G7 | security | Medium | Unescaped emoji fields (`c.emoji`, `w.fromEmoji`, `data.categoryEmoji`) interpolated into `innerHTML` in `player.js` (defense-in-depth gap vs G9); `npm audit --omit=dev` reports 5 production CVEs (1 critical `proxy-addr`, 3 high, 1 moderate) | `public/player/player.js:1435, 1489, 1560, 1626`; `npm audit --omit=dev` | Low | Known — `backlog.md:11` (CVEs); Open (`player.js`) |
-| G8 | structure | Medium | Zero checked-in Imposter tests under `tests/` (`npm test` only exercises Wedge Wars); Categories modal `Clear` button stays hidden when only a custom topic/words input is set | `package.json:9`; `public/host/host.js:2020-2028, 2114-2130` | Low | Open |
-| G9 | structure | Low | Dead code & unwired event: `getLobbyPlayersPayload()` has 0 callers; `IMPOSTER_EVENTS.HOST_START_DISCUSSION` has 0 client emitters; `LOBBY_GAME_SELECTED` emits even when `addPlayer()` rejects a join | `server/index.js:141-146, 194-197, 333-336`; `public/shared/socket-helpers.js:68` | Low | Open |
-| G10 | perf | Low | `this.usedWords` Set grows unboundedly over server lifetime (**suspected** minor memory growth across long uptime) | `server/imposterManager.js:107, 334` | Low | Open |
+| G1 | crash | High | Unprotected `await` in `handleImposterGuess()` and `startGame()` allows duplicate `finishRound()` calls (double-scoring & word-skipping) or ghost rounds after `returnToLobby()` during Gemini latency | `server/imposterManager.js:208-244, 880-928` | Medium | Fixed (33db896) |
+| G2 | crash | High | Missing state/null guards on `startDiscussion()`, `startVoting()`, `startClues()`, and `HOST_START_GAME` allow `TypeError` crash on `this.roundWord.category` when `IDLE`, concurrent Wedge Wars + Imposter execution, and `"CLUE ROUND 3 OF 2"` display overflow | `server/index.js:269-280, 323-362`; `server/imposterManager.js:456-476, 651-674, 680-709` | Low | Fixed (f73a6ed) |
+| G3 | crash | High | Mid-round disconnect bugs: sole Imposter disconnecting turns Fixed/Random round into `"Chaos: Zero Imposters!"`; filtering `turnOrder` without decrementing `currentSpeakerIndex` skips the next speaker; votes targeting the disconnected player are silently lost | `server/imposterManager.js:745-749, 829-834, 1217-1255` | Medium | Fixed (e255de5) |
+| G4 | crash / security | High | Multi-category Gemini prompt passes literal `"2 Categories"` instead of selected category names, and omits `'Family'` difficulty to `generateImposterWords()`, keeping safety thresholds at `BLOCK_MEDIUM_AND_ABOVE` instead of `BLOCK_LOW_AND_ABOVE` | `server/imposterManager.js:263-273, 298-306`; `server/geminiClient.js:10-22, 258-297` | Low | Fixed (5a643cf) |
+| G5 | security | Medium | `VOTE_REVEAL` broadcasts `voteBreakdown[].votedForImposter` via `io.emit` to all phones before the round ends, leaking any uncaught 2nd Imposter during last-chance guess | `server/imposterManager.js:750-758, 809-818` | Low | Fixed (6e366e3) |
+| G6 | crash | Medium | Pause/Resume breaks phone countdown bars in Imposter: `handleResume()` omits `remainingSeconds`, `startVisualTimerOnly()` never records `timerEndTime`, and phone `GAME_RESUMED` only resumes on `'question'` screen | `server/imposterManager.js:1173-1194`; `public/player/player.js:561-574, 1384-1408` | Low | Fixed (45416fa) |
+| G7 | security | Medium | Unescaped emoji fields (`c.emoji`, `w.fromEmoji`, `data.categoryEmoji`) interpolated into `innerHTML` in `player.js` (defense-in-depth gap vs G9); `npm audit --omit=dev` reports 5 production CVEs (1 critical `proxy-addr`, 3 high, 1 moderate) | `public/player/player.js:1435, 1489, 1560, 1626`; `npm audit --omit=dev` | Low | Fixed (ec56fea) — `player.js` escaped; `npm audit` CVEs awaiting `npm audit fix` (`backlog.md:11`) |
+| G8 | structure | Medium | Zero checked-in Imposter tests under `tests/` (`npm test` only exercises Wedge Wars); Categories modal `Clear` button stays hidden when only a custom topic/words input is set | `package.json:9`; `public/host/host.js:2020-2028, 2114-2130` | Low | Fixed (a91cf54) |
+| G9 | structure | Low | Dead code & unwired event: `getLobbyPlayersPayload()` has 0 callers; `IMPOSTER_EVENTS.HOST_START_DISCUSSION` has 0 client emitters; `LOBBY_GAME_SELECTED` emits even when `addPlayer()` rejects a join | `server/index.js:141-146, 194-197, 333-336`; `public/shared/socket-helpers.js:68` | Low | Fixed (69fe764) |
+| G10 | perf | Low | `this.usedWords` Set grows unboundedly over server lifetime (**suspected** minor memory growth across long uptime) | `server/imposterManager.js:107, 334` | Low | Fixed (2d2e03a) |
 
 ---
 
