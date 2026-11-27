@@ -861,6 +861,8 @@ class ImposterManager {
       this.caughtImposterId && this.settings.lastChanceGuess && !isZeroImposterChaos && !isAllImposterChaos
     );
 
+    const publicVoteBreakdown = voteBreakdown.map(({ votedForImposter, ...rest }) => rest);
+
     this.io.emit(IMPOSTER_EVENTS.VOTE_REVEAL, {
       isTie,
       accused: accused ? { id: accused.playerId, name: accused.name, emoji: accused.emoji, voteCount: accused.voteCount } : null,
@@ -869,7 +871,7 @@ class ImposterManager {
       isAllImposterChaos,
       willTriggerGuess,
       tallies,
-      voteBreakdown,
+      voteBreakdown: publicVoteBreakdown,
     });
 
     this._setTimer(4800, () => {
