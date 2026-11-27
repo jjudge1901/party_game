@@ -561,35 +561,34 @@ class GameManager {
     const results = [];
 
     if (roundData.roundType === 'freeText') {
-      // Use LLM to judge each non-empty answer
-      const judgments = [];
-      for (const [playerId, answerData] of this.answers) {
+      // Judge all non-empty non-exact answers concurrently
+      const entries = Array.from(this.answers.entries());
+      const canonical = typeof questionData.answer === 'string' ? questionData.answer.toLowerCase().trim() : '';
+      const acceptable = Array.isArray(questionData.acceptableAnswers) ? questionData.acceptableAnswers : [];
+
+      const judgedEntries = await Promise.all(entries.map(async ([playerId, answerData]) => {
         const player = this.players.get(playerId);
-        if (!player) continue;
+        if (!player) return null;
 
         const rawAnswer = typeof answerData.answer === 'string' ? answerData.answer.trim().slice(0, 200) : '';
         if (rawAnswer.length === 0) {
-          judgments.push({
+          return {
             playerId,
             player,
             answerData,
             judgment: { correct: false, confidence: 1, explanation: 'No answer submitted' },
-          });
-          continue;
+          };
         }
 
         // Short-circuit exact or listed acceptable answers locally without calling Gemini
         const normalized = rawAnswer.toLowerCase();
-        const canonical = typeof questionData.answer === 'string' ? questionData.answer.toLowerCase().trim() : '';
-        const acceptable = Array.isArray(questionData.acceptableAnswers) ? questionData.acceptableAnswers : [];
         if (normalized === canonical || acceptable.some(a => typeof a === 'string' && a.toLowerCase().trim() === normalized)) {
-          judgments.push({
+          return {
             playerId,
             player,
             answerData,
             judgment: { correct: true, confidence: 1, explanation: 'Exact match' },
-          });
-          continue;
+          };
         }
 
         try {
@@ -598,20 +597,22 @@ class GameManager {
             questionData.answer,
             rawAnswer
           );
-          if (this.questionEpoch !== revealEpoch) return;
-          judgments.push({ playerId, player, answerData, judgment });
+          return { playerId, player, answerData, judgment };
         } catch (err) {
-          if (this.questionEpoch !== revealEpoch) return;
           console.error(`Failed to judge answer for ${player.name}:`, err.message);
-          judgments.push({
-            playerId, player, answerData,
+          return {
+            playerId,
+            player,
+            answerData,
             judgment: { correct: false, confidence: 0.5, explanation: 'Fallback: exact match check' },
-          });
+          };
         }
-      }
+      }));
 
       // Abort if host advanced or returned to lobby while awaiting LLM judgments
       if (this.questionEpoch !== revealEpoch) return;
+
+      const judgments = judgedEntries.filter(Boolean);
 
       for (const { playerId, player, answerData, judgment } of judgments) {
         const { correct, points } = roundModule.scoreAnswer(

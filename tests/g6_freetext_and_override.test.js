@@ -128,8 +128,8 @@ test('G6: overrideVerdict is idempotent, updates totalPoints, and does not emit 
 
 test('G6: stale async freeText revealAnswer aborts cleanly if host already advanced to next question', async (t) => {
   const origJudge = geminiClient.judgeAnswer;
-  let resolveJudge;
-  geminiClient.judgeAnswer = () => new Promise((resolve) => { resolveJudge = resolve; });
+  const resolvers = [];
+  geminiClient.judgeAnswer = () => new Promise((resolve) => { resolvers.push(resolve); });
   t.after(() => {
     geminiClient.judgeAnswer = origJudge;
   });
@@ -145,8 +145,8 @@ test('G6: stale async freeText revealAnswer aborts cleanly if host already advan
   assert.equal(gm.state, GAME_STATES.QUESTION_ACTIVE);
   host.emitted.length = 0;
 
-  // Now stale Gemini response resolves
-  resolveJudge({ correct: true, confidence: 1, explanation: 'Match' });
+  // Now stale Gemini responses resolve
+  resolvers.forEach(resolve => resolve({ correct: true, confidence: 1, explanation: 'Match' }));
   await revealPromise;
 
   assert.equal(gm.currentQuestionIndex, 1, 'stale reveal must not alter currentQuestionIndex');
