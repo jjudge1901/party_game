@@ -65,7 +65,6 @@ const IMPOSTER_EVENTS = {
   // Host → Server
   HOST_NEXT_SPEAKER: 'imposter:nextSpeaker',
   HOST_END_INTERMISSION: 'imposter:endIntermission',
-  HOST_START_DISCUSSION: 'imposter:startDiscussion',
   HOST_ANOTHER_CLUE_ROUND: 'imposter:anotherClueRound',
   HOST_START_VOTING: 'imposter:startVoting',
   HOST_END_VOTING: 'imposter:endVoting',

@@ -138,13 +138,6 @@ const imposterManager = new ImposterManager(io, gameManager);
 
 let selectedGame = 'wedgeWars'; // 'wedgeWars' | 'imposter'
 
-function getLobbyPlayersPayload() {
-  return Array.from(gameManager.players.values()).map(p => ({
-    id: p.id, name: p.name, emoji: p.emoji,
-    score: p.score, wedges: p.wedges, wedgeColors: p.wedgeColors,
-  }));
-}
-
 function registerHostSocket(socket, mode, suppliedToken) {
   if (!isAuthorizedHostSocket(socket, suppliedToken)) {
     console.warn(`Rejected unauthorized host registration (${mode}): ${socket.id}`);
@@ -193,7 +186,9 @@ io.on('connection', (socket) => {
     }
     const maxPlayers = selectedGame === 'imposter' ? 12 : 8;
     gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, imposterManager.isActive(), maxPlayers);
-    socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
+    if (gameManager.players.has(socket.id)) {
+      socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
+    }
   });
 
   socket.on(EVENTS.PLAYER_ANSWER, (payload) => {
@@ -330,11 +325,6 @@ io.on('connection', (socket) => {
   socket.on(IMPOSTER_EVENTS.HOST_END_INTERMISSION, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.endIntermission();
-  });
-
-  socket.on(IMPOSTER_EVENTS.HOST_START_DISCUSSION, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.startDiscussion();
   });
 
   socket.on(IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND, () => {
