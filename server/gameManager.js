@@ -54,6 +54,7 @@ class GameManager {
     this.grabBagState = null;          // { pickedIndices, eliminatedPlayers, turnOrder, currentTurn }
     this.roundPointsThisRound = new Map(); // playerId → points earned this round
     this.questionEpoch = 0;            // monotonic counter to cancel stale async reveals
+    this.questionStartTime = null;     // server-side timestamp when current question started
     this.lastRevealVerdicts = new Map(); // playerId → boolean verdict for idempotent overrides
   }
 
@@ -462,6 +463,7 @@ class GameManager {
     }
 
     // For grab bag, initialize turn-based state AFTER sending the question grid
+    this.questionStartTime = Date.now();
     if (roundData.roundType === 'grabBag') {
       this._setupGrabBag(questionData);
     } else {
@@ -495,7 +497,7 @@ class GameManager {
     }
 
     const answerTime = timestamp || Date.now();
-    this.answers.set(playerId, { answer: sanitizedAnswer, timestamp: answerTime });
+    this.answers.set(playerId, { answer: sanitizedAnswer, timestamp: answerTime, receivedAt: Date.now() });
 
     // Notify host that player answered
     if (this.hostSocket) {
@@ -629,7 +631,9 @@ class GameManager {
         scoring.updateStats(player.stats, {
           correct: judgment.correct,
           points,
-          answerTimeMs: answerData.timestamp ? Date.now() - answerData.timestamp : null,
+          answerTimeMs: (this.questionStartTime != null && answerData.receivedAt != null)
+            ? Math.max(0, answerData.receivedAt - this.questionStartTime)
+            : null,
           category: categoryName,
         });
 
@@ -691,7 +695,9 @@ class GameManager {
         scoring.updateStats(player.stats, {
           correct: scoreResult.correct,
           points: scoreResult.points,
-          answerTimeMs: answerData.timestamp ? Date.now() - answerData.timestamp : null,
+          answerTimeMs: (this.questionStartTime != null && answerData.receivedAt != null)
+            ? Math.max(0, answerData.receivedAt - this.questionStartTime)
+            : null,
           category: categoryName,
         });
 
@@ -1587,6 +1593,7 @@ class GameManager {
       });
     }
 
+    this.questionStartTime = Date.now();
     this._startQuestionTimer(roundModule.config.timerSeconds);
   }
 

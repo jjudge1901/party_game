@@ -204,13 +204,15 @@ function generateAwards(allPlayerStats) {
   // Category King/Queen — best accuracy in any single category
   let categoryChamp = null;
   let bestCatAccuracy = -1;
+  let bestCatTotal = 0;
   let bestCatName = '';
   for (const [id, data] of entries) {
     for (const [cat, acc] of Object.entries(data.stats.categoryAccuracy)) {
       if (acc.total >= 1) {
         const ratio = acc.correct / acc.total;
-        if (ratio > bestCatAccuracy || (ratio === bestCatAccuracy && acc.total > 0)) {
+        if (ratio > bestCatAccuracy || (ratio === bestCatAccuracy && acc.total > bestCatTotal)) {
           bestCatAccuracy = ratio;
+          bestCatTotal = acc.total;
           bestCatName = cat;
           categoryChamp = { id, name: data.name };
         }
