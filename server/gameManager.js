@@ -52,14 +52,14 @@ class GameManager {
   // Player Management
   // ───────────────────────────────────────────────────────────
 
-  addPlayer(socket, name, emoji) {
-    if (this.state !== GAME_STATES.LOBBY) {
+  addPlayer(socket, name, emoji, isExternalGameActive = false) {
+    if (this.state !== GAME_STATES.LOBBY || isExternalGameActive) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is already in progress' });
       return;
     }
 
-    if (this.players.size >= 8) {
-      socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is full (max 8 players)' });
+    if (this.players.size >= 12) {
+      socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is full (max 12 players)' });
       return;
     }
 

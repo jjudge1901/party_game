@@ -19,6 +19,16 @@
     timerTimeout: null,
     connected: false,
     joinPending: false,
+    selectedGame: 'wedgeWars',
+    // Imposter private state
+    impRole: null,
+    impRoleVisible: false,
+    impReadySent: false,
+    impWhispers: [],
+    impIntSubmitted: false,
+    impIntMode: 'note',
+    impVoteSent: false,
+    impGuessSent: false,
   };
 
   // ─── DOM cache ───
@@ -68,7 +78,64 @@
     dom.waitingScreen   = document.getElementById('waiting');
     dom.waitingEmoji    = document.getElementById('waitingEmoji');
     dom.waitingName     = document.getElementById('waitingName');
+    dom.waitingGameBadge = document.getElementById('waitingGameBadge');
+    dom.waitingStatus   = document.getElementById('waitingStatus');
     dom.playerCount     = document.getElementById('playerCount');
+
+    // Imposter DOM
+    dom.impPhoneRoundPill = document.getElementById('impPhoneRoundPill');
+    dom.impPhoneCluesPill = document.getElementById('impPhoneCluesPill');
+    dom.impRoleCard       = document.getElementById('impRoleCard');
+    dom.impRoleMasked     = document.getElementById('impRoleMasked');
+    dom.impRoleRevealed   = document.getElementById('impRoleRevealed');
+    dom.impRoleBadge      = document.getElementById('impRoleBadge');
+    dom.impRoleWord       = document.getElementById('impRoleWord');
+    dom.impRoleMeta       = document.getElementById('impRoleMeta');
+    dom.impRolePartners   = document.getElementById('impRolePartners');
+    dom.impReadyBtn       = document.getElementById('impReadyBtn');
+
+    dom.impPhonePhasePill = document.getElementById('impPhonePhasePill');
+    dom.impPhoneWordPill  = document.getElementById('impPhoneWordPill');
+    dom.impTurnCard       = document.getElementById('impTurnCard');
+    dom.impTurnEmoji      = document.getElementById('impTurnEmoji');
+    dom.impTurnHeading    = document.getElementById('impTurnHeading');
+    dom.impTurnSub        = document.getElementById('impTurnSub');
+    dom.impPeekToggleBtn  = document.getElementById('impPeekToggleBtn');
+    dom.impPeekDrawer     = document.getElementById('impPeekDrawer');
+    dom.impPeekRoleLine   = document.getElementById('impPeekRoleLine');
+    dom.impPeekWordLine   = document.getElementById('impPeekWordLine');
+    dom.impPeekMetaLine   = document.getElementById('impPeekMetaLine');
+    dom.impPeekWhispers   = document.getElementById('impPeekWhispers');
+
+    dom.impIntRoundPill   = document.getElementById('impIntRoundPill');
+    dom.impIntNextPill    = document.getElementById('impIntNextPill');
+    dom.impIntTitle       = document.getElementById('impIntTitle');
+    dom.impIntSub         = document.getElementById('impIntSub');
+    dom.impIntFeed        = document.getElementById('impIntFeed');
+    dom.impIntInput       = document.getElementById('impIntInput');
+    dom.impIntSubmitBtn   = document.getElementById('impIntSubmitBtn');
+    dom.impIntSkipBtn     = document.getElementById('impIntSkipBtn');
+    dom.impIntStatus      = document.getElementById('impIntStatus');
+
+    dom.impVoteGrid       = document.getElementById('impVoteGrid');
+    dom.impVoteLocked     = document.getElementById('impVoteLocked');
+    dom.impVoteLockedText = document.getElementById('impVoteLockedText');
+
+    dom.impGuessActiveCard  = document.getElementById('impGuessActiveCard');
+    dom.impGuessCatHint     = document.getElementById('impGuessCatHint');
+    dom.impGuessInput       = document.getElementById('impGuessInput');
+    dom.impGuessSubmitBtn   = document.getElementById('impGuessSubmitBtn');
+    dom.impGuessWaitCard    = document.getElementById('impGuessWaitCard');
+    dom.impGuessWaitHeading = document.getElementById('impGuessWaitHeading');
+    dom.impGuessWaitSub     = document.getElementById('impGuessWaitSub');
+
+    dom.impPhoneResIcon   = document.getElementById('impPhoneResIcon');
+    dom.impPhoneResTitle  = document.getElementById('impPhoneResTitle');
+    dom.impPhoneResWord   = document.getElementById('impPhoneResWord');
+    dom.impPhoneResPoints = document.getElementById('impPhoneResPoints');
+    dom.impPhoneResTotal  = document.getElementById('impPhoneResTotal');
+    dom.impPhoneResRank   = document.getElementById('impPhoneResRank');
+    dom.impPhoneResNext   = document.getElementById('impPhoneResNext');
 
     // Question
     dom.questionScreen  = document.getElementById('question');
@@ -187,11 +254,84 @@
       state.wedges = {};
       state.hasAnswered = false;
       showScreen('waiting');
-      // Tell server we want to return to lobby
       if (socket && socket.connected) {
         socket.emit(EVENTS.RETURN_TO_LOBBY);
       }
     });
+
+    bindImposterPhoneEvents();
+  }
+
+  function bindImposterPhoneEvents() {
+    // Tap-to-peek role card
+    if (dom.impRoleCard) {
+      dom.impRoleCard.addEventListener('click', function () {
+        state.impRoleVisible = !state.impRoleVisible;
+        renderImpRoleCardVisibility();
+      });
+    }
+
+    // Ready button
+    if (dom.impReadyBtn) {
+      dom.impReadyBtn.addEventListener('click', function () {
+        if (state.impReadySent) return;
+        state.impReadySent = true;
+        // Hide secret card automatically when tapping Ready to prevent leaks
+        state.impRoleVisible = false;
+        renderImpRoleCardVisibility();
+        dom.impReadyBtn.disabled = true;
+        dom.impReadyBtn.textContent = '✓ Ready — waiting for others…';
+        if (socket) socket.emit(IMPOSTER_EVENTS.PLAYER_READY);
+      });
+    }
+
+    // Collapsible Peek drawer during Clues & Discussion
+    if (dom.impPeekToggleBtn) {
+      dom.impPeekToggleBtn.addEventListener('click', function () {
+        var hidden = dom.impPeekDrawer.classList.toggle('hidden');
+        dom.impPeekToggleBtn.textContent = hidden
+          ? '👁️ Tap to Peek at My Role'
+          : '🙈 Tap to Hide My Role';
+      });
+    }
+
+    // Intermission submit / skip (identical UI for whisper & decoy note)
+    if (dom.impIntSubmitBtn) {
+      dom.impIntSubmitBtn.addEventListener('click', function () {
+        submitIntermission(false);
+      });
+    }
+    if (dom.impIntSkipBtn) {
+      dom.impIntSkipBtn.addEventListener('click', function () {
+        submitIntermission(true);
+      });
+    }
+    if (dom.impIntInput) {
+      dom.impIntInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !state.impIntSubmitted) {
+          e.preventDefault();
+          submitIntermission(false);
+        }
+      });
+    }
+
+    // Last-chance word guess
+    if (dom.impGuessInput) {
+      dom.impGuessInput.addEventListener('input', function () {
+        dom.impGuessSubmitBtn.disabled = dom.impGuessInput.value.trim().length === 0 || state.impGuessSent;
+      });
+      dom.impGuessInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !dom.impGuessSubmitBtn.disabled) {
+          e.preventDefault();
+          submitImposterGuess();
+        }
+      });
+    }
+    if (dom.impGuessSubmitBtn) {
+      dom.impGuessSubmitBtn.addEventListener('click', function () {
+        submitImposterGuess();
+      });
+    }
   }
 
   function validateJoinForm() {
@@ -279,7 +419,81 @@
     socket.on(EVENTS.LOBBY_UPDATE, function (data) {
       var count = data.playerCount || (data.players && data.players.length) || 0;
       dom.playerCount.textContent = count + ' player' + (count !== 1 ? 's' : '') + ' connected';
+      if (data.selectedGame) {
+        updateSelectedGameBadge(data.selectedGame);
+      }
     });
+
+    socket.on(EVENTS.LOBBY_GAME_SELECTED, function (data) {
+      if (data && data.gameType) {
+        updateSelectedGameBadge(data.gameType);
+      }
+    });
+
+    socket.on(EVENTS.RETURN_TO_LOBBY, function (data) {
+      clearTimer();
+      state.hasAnswered = false;
+      if (data && data.selectedGame) {
+        updateSelectedGameBadge(data.selectedGame);
+      }
+      if (state.playerId) {
+        showScreen('waiting');
+      }
+    });
+
+    // ─── Imposter Server → Player events ───
+    if (typeof IMPOSTER_EVENTS !== 'undefined') {
+      socket.on(IMPOSTER_EVENTS.LOADING, function () {
+        updateSelectedGameBadge('imposter');
+        if (dom.waitingStatus) dom.waitingStatus.textContent = 'Shuffling secret words…';
+        showScreen('waiting');
+      });
+
+      socket.on(IMPOSTER_EVENTS.ROLE_REVEAL, function (data) {
+        handleImpRoleReveal(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.CLUE_TURN, function (data) {
+        handleImpClueTurn(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.INTERMISSION_START, function (data) {
+        handleImpIntermissionStart(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.INTERMISSION_WHISPER, function (msg) {
+        handleImpWhisperReceived(msg);
+      });
+
+      socket.on(IMPOSTER_EVENTS.DISCUSSION, function (data) {
+        handleImpDiscussion(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.VOTING_START, function (data) {
+        handleImpVotingStart(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.VOTE_REVEAL, function () {
+        clearTimer();
+        if (dom.impVoteLocked) {
+          dom.impVoteLocked.classList.remove('hidden');
+          dom.impVoteLockedText.textContent = 'Votes are in — look at the TV!';
+        }
+        if (dom.impVoteGrid) dom.impVoteGrid.classList.add('hidden');
+      });
+
+      socket.on(IMPOSTER_EVENTS.IMPOSTER_GUESS_START, function (data) {
+        handleImpGuessStart(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.ROUND_RESULTS, function (data) {
+        handleImpRoundResults(data);
+      });
+
+      socket.on(IMPOSTER_EVENTS.GAME_OVER, function (data) {
+        handleImpGameOver(data);
+      });
+    }
 
     socket.on(EVENTS.GAME_STARTING, function () {
       showScreen('waiting');
@@ -1004,6 +1218,402 @@
       piece.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)';
       dom.confettiContainer.appendChild(piece);
     }
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // IMPOSTER PHONE HANDLERS
+  // ════════════════════════════════════════════════════════════
+
+  function updateSelectedGameBadge(gameType) {
+    state.selectedGame = gameType === 'imposter' ? 'imposter' : 'wedgeWars';
+    var isImp = state.selectedGame === 'imposter';
+    document.body.classList.toggle('theme-imposter', isImp);
+    if (dom.waitingGameBadge) {
+      dom.waitingGameBadge.textContent = isImp ? '🕵️ Imposter' : '🎯 Wedge Wars';
+    }
+    if (dom.waitingStatus) {
+      dom.waitingStatus.textContent = isImp
+        ? 'Waiting for host to start Imposter…'
+        : 'Waiting for host to start Wedge Wars…';
+    }
+  }
+
+  function startVisualTimerOnly(totalSeconds) {
+    clearTimer();
+    if (!totalSeconds || totalSeconds <= 0) return;
+    dom.timerBar.classList.remove('hidden');
+    dom.timerBarFill.style.transition = 'none';
+    dom.timerBarFill.style.width = '100%';
+    dom.timerBarFill.className = 'timer-bar__fill';
+    void dom.timerBarFill.offsetWidth;
+    dom.timerBarFill.style.transition = 'width ' + totalSeconds + 's linear';
+    dom.timerBarFill.style.width = '0%';
+
+    var remaining = totalSeconds;
+    state.timerInterval = setInterval(function () {
+      remaining--;
+      if (remaining <= 0) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      if (remaining <= 5) {
+        dom.timerBarFill.className = 'timer-bar__fill timer-bar__fill--urgent';
+      } else if (remaining <= Math.ceil(totalSeconds * 0.33)) {
+        dom.timerBarFill.className = 'timer-bar__fill timer-bar__fill--warning';
+      }
+    }, 1000);
+  }
+
+  function handleImpRoleReveal(data) {
+    clearTimer();
+    updateSelectedGameBadge('imposter');
+    state.impRole = data;
+    state.impRoleVisible = false;
+    state.impReadySent = false;
+    state.impWhispers = [];
+
+    dom.impPhoneRoundPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
+    dom.impPhoneCluesPill.textContent = data.clueRoundsPerWord + ' Clue Round' + (data.clueRoundsPerWord !== 1 ? 's' : '');
+
+    // Populate revealed side (kept hidden until player taps card)
+    if (data.isImposter) {
+      dom.impRoleBadge.textContent = '🕵️ IMPOSTER';
+      dom.impRoleBadge.className = 'imp-role-badge imp-role-badge--imposter';
+      dom.impRoleWord.textContent = 'YOU ARE THE IMPOSTER';
+    } else {
+      dom.impRoleBadge.textContent = '✅ CREW';
+      dom.impRoleBadge.className = 'imp-role-badge';
+      dom.impRoleWord.textContent = data.word || '';
+    }
+
+    // Category + Hint pills
+    var metaHtml = '';
+    if (data.category) {
+      metaHtml += '<span class="imp-phone-pill">' + (data.categoryEmoji || '🕵️') + ' ' + escapeHtml(data.category) + '</span>';
+    }
+    if (data.isImposter && data.hint) {
+      metaHtml += '<span class="imp-phone-pill">💡 Hint: ' + escapeHtml(data.hint) + '</span>';
+    }
+    dom.impRoleMeta.innerHTML = metaHtml;
+
+    // Co-imposters (when Imposters know each other is enabled)
+    if (data.isImposter && data.coImposters && data.coImposters.length > 0) {
+      var names = data.coImposters.map(function (c) { return (c.emoji || '🕵️') + ' ' + c.name; }).join(', ');
+      dom.impRolePartners.textContent = '👥 Partner(s): ' + names;
+      dom.impRolePartners.classList.remove('hidden');
+    } else {
+      dom.impRolePartners.classList.add('hidden');
+    }
+
+    // Populate collapsible peek drawer for Clues/Discussion
+    syncPeekDrawer();
+
+    dom.impReadyBtn.disabled = false;
+    dom.impReadyBtn.textContent = "I'm Ready ✓";
+    renderImpRoleCardVisibility();
+    showScreen('imposterRole');
+  }
+
+  function renderImpRoleCardVisibility() {
+    if (!dom.impRoleCard) return;
+    if (state.impRoleVisible && state.impRole) {
+      dom.impRoleMasked.classList.add('hidden');
+      dom.impRoleRevealed.classList.remove('hidden');
+      dom.impRoleCard.className = 'imp-role-card ' + (state.impRole.isImposter ? 'imp-role-card--imposter' : 'imp-role-card--crew');
+    } else {
+      dom.impRoleMasked.classList.remove('hidden');
+      dom.impRoleRevealed.classList.add('hidden');
+      dom.impRoleCard.className = 'imp-role-card imp-role-card--hidden';
+    }
+  }
+
+  function syncPeekDrawer() {
+    if (!state.impRole) return;
+    var r = state.impRole;
+    dom.impPeekRoleLine.textContent = r.isImposter ? '🕵️ YOU ARE THE IMPOSTER' : '✅ SECRET WORD';
+    dom.impPeekWordLine.textContent = r.isImposter ? 'Blend in!' : (r.word || '');
+    var parts = [];
+    if (r.category) parts.push((r.categoryEmoji || '') + ' ' + r.category);
+    if (r.isImposter && r.hint) parts.push('💡 Hint: ' + r.hint);
+    if (r.isImposter && r.coImposters && r.coImposters.length > 0) {
+      parts.push('👥 ' + r.coImposters.map(function (c) { return c.name; }).join(', '));
+    }
+    dom.impPeekMetaLine.textContent = parts.join(' · ');
+
+    if (r.isImposter && state.impWhispers.length > 0) {
+      dom.impPeekWhispers.classList.remove('hidden');
+      dom.impPeekWhispers.innerHTML = state.impWhispers.map(function (w) {
+        return '<div class="imp-whisper-bubble"><strong>' + (w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
+      }).join('');
+    } else {
+      dom.impPeekWhispers.classList.add('hidden');
+      dom.impPeekWhispers.innerHTML = '';
+    }
+  }
+
+  function handleImpClueTurn(data) {
+    clearTimer();
+    dom.impPeekDrawer.classList.add('hidden');
+    dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek at My Role';
+
+    dom.impPhonePhasePill.textContent = 'CLUE ROUND ' + data.clueCycle + ' OF ' + data.clueRoundsPerWord;
+    dom.impPhoneWordPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
+
+    var isMe = data.speaker && data.speaker.id === state.playerId;
+    dom.impTurnCard.classList.toggle('imp-turn-card--yours', isMe);
+    if (isMe) {
+      dom.impTurnEmoji.textContent = '🎤';
+      dom.impTurnHeading.textContent = "It's YOUR Turn!";
+      dom.impTurnSub.textContent = 'Say your clue out loud now!';
+      if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+    } else {
+      dom.impTurnEmoji.textContent = (data.speaker && data.speaker.emoji) || '👂';
+      dom.impTurnHeading.textContent = ((data.speaker && data.speaker.name) || 'Player') + ' is speaking';
+      dom.impTurnSub.textContent = 'Listen closely for clues — or a bluff!';
+    }
+    showScreen('imposterClues');
+  }
+
+  function handleImpIntermissionStart(data) {
+    state.impIntSubmitted = false;
+    state.impIntMode = data.mode || 'note';
+    dom.impIntRoundPill.textContent = 'AFTER CLUE ROUND ' + data.completedClueRound;
+    dom.impIntNextPill.textContent = 'Next: Clue Round ' + data.nextClueRound;
+
+    dom.impIntInput.value = '';
+    dom.impIntInput.disabled = false;
+    dom.impIntSubmitBtn.disabled = false;
+    dom.impIntSkipBtn.disabled = false;
+    dom.impIntStatus.classList.add('hidden');
+    dom.impIntStatus.textContent = '';
+
+    if (data.mode === 'whisper') {
+      var partners = (data.coImposters || []).map(function (c) { return (c.emoji || '🕵️') + ' ' + c.name; }).join(', ');
+      dom.impIntTitle.textContent = '🕵️ Partner Whisper (1 text max)';
+      dom.impIntSub.textContent = 'Private 1-text to: ' + (partners || 'your partner') + '. Crew sees a decoy screen!';
+      dom.impIntInput.placeholder = 'Send 1 quick message to your partner…';
+      dom.impIntSubmitBtn.textContent = 'Send (1/1)';
+      state.impWhispers = (data.previousWhispers || []).slice();
+      renderIntermissionFeed();
+    } else {
+      dom.impIntTitle.textContent = '📝 Private Suspicion Note';
+      dom.impIntSub.textContent = 'Jot down who seems suspicious — stays 100% private on your phone.';
+      dom.impIntInput.placeholder = 'Who is acting sus? (optional)…';
+      dom.impIntSubmitBtn.textContent = 'Lock Note';
+      dom.impIntFeed.innerHTML = '';
+    }
+
+    startVisualTimerOnly(data.timerSeconds);
+    showScreen('imposterIntermission');
+  }
+
+  function renderIntermissionFeed() {
+    if (!dom.impIntFeed) return;
+    if (state.impIntMode !== 'whisper') {
+      dom.impIntFeed.innerHTML = '';
+      return;
+    }
+    dom.impIntFeed.innerHTML = state.impWhispers.map(function (w) {
+      return '<div class="imp-whisper-bubble"><strong>' + (w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
+    }).join('');
+    dom.impIntFeed.scrollTop = dom.impIntFeed.scrollHeight;
+  }
+
+  function handleImpWhisperReceived(msg) {
+    state.impWhispers.push(msg);
+    renderIntermissionFeed();
+    syncPeekDrawer();
+    if (navigator.vibrate) navigator.vibrate(60);
+  }
+
+  function submitIntermission(skip) {
+    if (state.impIntSubmitted) return;
+    var text = skip ? '' : dom.impIntInput.value.trim();
+    state.impIntSubmitted = true;
+    dom.impIntInput.disabled = true;
+    dom.impIntSubmitBtn.disabled = true;
+    dom.impIntSkipBtn.disabled = true;
+
+    if (state.impIntMode === 'whisper') {
+      dom.impIntStatus.textContent = (!skip && text)
+        ? '✓ Whisper sent (1/1) — waiting for next clue round…'
+        : '✓ Ready — waiting for next clue round…';
+    } else {
+      dom.impIntStatus.textContent = '✓ Locked in — waiting for next clue round…';
+    }
+    dom.impIntStatus.classList.remove('hidden');
+
+    if (socket) {
+      socket.emit(IMPOSTER_EVENTS.INTERMISSION_SUBMIT, {
+        text: state.impIntMode === 'whisper' ? text : '',
+        skip: Boolean(skip),
+      });
+    }
+  }
+
+  function handleImpDiscussion(data) {
+    clearTimer();
+    dom.impPeekDrawer.classList.add('hidden');
+    dom.impPeekToggleBtn.textContent = '👁️ Tap to Peek at My Role';
+    dom.impPhonePhasePill.textContent = '💬 DISCUSSION';
+    dom.impPhoneWordPill.textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
+    dom.impTurnCard.classList.remove('imp-turn-card--yours');
+    dom.impTurnEmoji.textContent = '💬';
+    dom.impTurnHeading.textContent = 'Discussion Time!';
+    dom.impTurnSub.textContent = 'Debate out loud — voting opens soon!';
+    startVisualTimerOnly(data.timerSeconds);
+    showScreen('imposterClues');
+  }
+
+  function handleImpVotingStart(data) {
+    state.impVoteSent = false;
+    dom.impVoteLocked.classList.add('hidden');
+    dom.impVoteGrid.classList.remove('hidden');
+    dom.impVoteGrid.innerHTML = '';
+
+    var candidates = data.candidates || [];
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'imp-vote-card';
+      btn.setAttribute('data-target-id', c.id);
+      btn.setAttribute('data-letter', (c.name || 'P').trim().charAt(0).toUpperCase());
+      btn.innerHTML =
+        '<span class="imp-vote-emoji">' + (c.emoji || '🎮') + '</span>' +
+        '<span class="imp-vote-name">' + escapeHtml(c.name) + '</span>';
+
+      btn.addEventListener('click', (function (candidate) {
+        return function () {
+          if (state.impVoteSent) return;
+          state.impVoteSent = true;
+          dom.impVoteGrid.classList.add('hidden');
+          dom.impVoteLocked.classList.remove('hidden');
+          dom.impVoteLockedText.textContent = 'Voted for ' + (candidate.emoji || '🎮') + ' ' + candidate.name;
+          if (socket) {
+            socket.emit(IMPOSTER_EVENTS.PLAYER_VOTE, { targetId: candidate.id });
+          }
+        };
+      })(c));
+
+      dom.impVoteGrid.appendChild(btn);
+    }
+
+    startVisualTimerOnly(data.timerSeconds);
+    showScreen('imposterVote');
+  }
+
+  function handleImpGuessStart(data) {
+    state.impGuessSent = false;
+    if (data.isGuesser) {
+      dom.impGuessActiveCard.classList.remove('hidden');
+      dom.impGuessWaitCard.classList.add('hidden');
+      dom.impGuessCatHint.textContent = data.category
+        ? 'Category: ' + data.category + ' — Nail the word to steal the round!'
+        : 'Nail the secret word to steal the round!';
+      dom.impGuessInput.value = '';
+      dom.impGuessInput.disabled = false;
+      dom.impGuessSubmitBtn.disabled = true;
+      dom.impGuessSubmitBtn.textContent = 'Submit Final Guess';
+    } else {
+      dom.impGuessActiveCard.classList.add('hidden');
+      dom.impGuessWaitCard.classList.remove('hidden');
+      dom.impGuessWaitHeading.textContent = ((data.imposter && data.imposter.emoji) || '🕵️') + ' ' + ((data.imposter && data.imposter.name) || 'Imposter') + ' was caught!';
+      dom.impGuessWaitSub.textContent = 'Waiting for their last-chance word guess…';
+    }
+    startVisualTimerOnly(data.timerSeconds);
+    showScreen('imposterGuess');
+  }
+
+  function submitImposterGuess() {
+    if (state.impGuessSent) return;
+    var guess = dom.impGuessInput.value.trim();
+    if (!guess) return;
+    state.impGuessSent = true;
+    dom.impGuessInput.disabled = true;
+    dom.impGuessSubmitBtn.disabled = true;
+    dom.impGuessSubmitBtn.textContent = 'Judging guess…';
+    if (socket) {
+      socket.emit(IMPOSTER_EVENTS.PLAYER_GUESS, { guess: guess });
+    }
+  }
+
+  function handleImpRoundResults(data) {
+    clearTimer();
+    var myEntry = null;
+    var myRank = 1;
+    var board = data.scoreboard || [];
+    for (var i = 0; i < board.length; i++) {
+      if (board[i].id === state.playerId) {
+        myEntry = board[i];
+        myRank = i + 1;
+        break;
+      }
+    }
+
+    var pts = myEntry ? (myEntry.roundPoints || 0) : 0;
+    state.score = myEntry ? myEntry.score : state.score;
+
+    if (data.outcome === 'crewWin') {
+      dom.impPhoneResIcon.textContent = '🎉';
+      dom.impPhoneResTitle.textContent = 'Crew Wins!';
+    } else if (data.outcome === 'imposterSteal') {
+      dom.impPhoneResIcon.textContent = '🎯';
+      dom.impPhoneResTitle.textContent = 'Imposter Stole the Win!';
+    } else if (data.outcome === 'chaosNoImposters') {
+      dom.impPhoneResIcon.textContent = '🤯';
+      dom.impPhoneResTitle.textContent = 'Chaos: 0 Imposters!';
+    } else if (data.outcome === 'chaosAllImposters') {
+      dom.impPhoneResIcon.textContent = '🤯';
+      dom.impPhoneResTitle.textContent = 'Chaos: All Imposters!';
+    } else {
+      dom.impPhoneResIcon.textContent = '🕵️';
+      dom.impPhoneResTitle.textContent = 'Imposter Escaped!';
+    }
+
+    dom.impPhoneResWord.textContent = data.secretWord || '—';
+    dom.impPhoneResPoints.textContent = (pts > 0 ? '+' : '') + pts;
+    dom.impPhoneResPoints.style.color = pts > 0 ? '#4ade80' : '#8892a4';
+    dom.impPhoneResTotal.textContent = state.score;
+    dom.impPhoneResRank.textContent = '#' + myRank;
+    dom.impPhoneResNext.textContent = data.isLastRound
+      ? 'Final results coming up…'
+      : 'Next word starting soon…';
+
+    if (pts > 0 && !data.override) {
+      showScorePopup('+' + pts);
+      triggerVibration(true);
+    }
+
+    showScreen('imposterRoundResults');
+  }
+
+  function handleImpGameOver(data) {
+    clearTimer();
+    var scores = data.finalScores || [];
+    var myRank = 1;
+    var myScore = state.score;
+    for (var i = 0; i < scores.length; i++) {
+      if (scores[i].id === state.playerId) {
+        myRank = i + 1;
+        myScore = scores[i].score;
+        break;
+      }
+    }
+    handleGameOver({
+      rank: myRank,
+      score: myScore,
+      wedges: {},
+      awards: (data.awards || []).map(function (a) {
+        return a.icon + ' ' + a.name + ': ' + a.winner;
+      }),
+    });
+  }
+
+  function escapeHtml(str) {
+    var d = document.createElement('div');
+    d.textContent = String(str || '');
+    return d.innerHTML;
   }
 
   // ════════════════════════════════════════════════════════════

@@ -236,4 +236,79 @@ Return a JSON object with:
   return callWithRetry(prompt, responseSchema);
 }
 
-module.exports = { generateQuestions, judgeAnswer, init };
+/**
+ * Generate secret word entries for Imposter party game.
+ * @param {string} topic - category name or custom topic (e.g. "90s Sitcoms" or "Random Mix")
+ * @param {number} count - number of words to generate
+ * @param {string[]} usedWords - words to avoid repeating
+ * @returns {Promise<Array<{ word: string, category: string, hint: string }>>}
+ */
+async function generateImposterWords(topic, count, usedWords = []) {
+  const avoidClause = usedWords.length > 0
+    ? `\nDo NOT repeat any of these already-used words: ${usedWords.slice(-30).join(', ')}.`
+    : '';
+
+  const topicClause = (!topic || topic === 'Random Mix')
+    ? 'Pick varied, fun, universally recognizable categories (Food & Drink, Movies & TV, Animals, Places, Sports, Pop Culture, Everyday Objects, Jobs).'
+    : `All words must fit the theme/category: "${topic}". Set "category" to a crisp display name for this topic.`;
+
+  const prompt = `You are creating secret words for the social-deduction party game "Imposter" (played with friends in a living room).
+Generate exactly ${count} distinct secret word entries.
+${topicClause}
+
+Rules for great Imposter words:
+- Concrete, well-known things (1–3 words max) that everyone at a party knows well enough to give clever 1-word clues about.
+- Not too obscure, and not so broad that clues are impossible.
+- Include a "hint" for the Imposter: a SINGLE subtle, tangential word loosely related to the secret word — helpful enough to bluff, NOT so obvious that it gives the word away immediately.
+${avoidClause}
+
+Return a JSON array of objects with: word (string), category (string), hint (string - 1 word).`;
+
+  const responseSchema = {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: {
+        word: { type: 'STRING' },
+        category: { type: 'STRING' },
+        hint: { type: 'STRING' },
+      },
+      required: ['word', 'category', 'hint'],
+    },
+  };
+
+  return callWithRetry(prompt, responseSchema);
+}
+
+/**
+ * Use Gemini to judge whether an Imposter's last-chance word guess matches the secret word.
+ */
+async function judgeImposterGuess(secretWord, guess) {
+  const prompt = `You are judging a caught Imposter's final guess in the party game "Imposter".
+Secret word: "${secretWord}"
+Imposter's guess: "${guess}"
+
+Accept exact matches, minor typos/spelling mistakes, singular/plural differences, missing articles ("the"/"a"), or unmistakably identical names (e.g. "Eifel Tower" for "Eiffel Tower", "Spongebob Squarepants" for "SpongeBob").
+Reject guesses that are merely related or in the same category (e.g. "Pizza" for "Lasagna" is WRONG; "Dog" for "Wolf" is WRONG).
+
+Return JSON with: correct (boolean), explanation (string, short 1-sentence verdict).`;
+
+  const responseSchema = {
+    type: 'OBJECT',
+    properties: {
+      correct: { type: 'BOOLEAN' },
+      explanation: { type: 'STRING' },
+    },
+    required: ['correct', 'explanation'],
+  };
+
+  return callWithRetry(prompt, responseSchema);
+}
+
+module.exports = {
+  generateQuestions,
+  judgeAnswer,
+  generateImposterWords,
+  judgeImposterGuess,
+  init,
+};
