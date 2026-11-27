@@ -1441,7 +1441,7 @@
     // Category + Hint pills
     var metaHtml = '';
     if (data.category) {
-      metaHtml += '<span class="imp-phone-pill">' + (data.categoryEmoji || '🕵️') + ' ' + escapeHtml(data.category) + '</span>';
+      metaHtml += '<span class="imp-phone-pill">' + escapeHtml(data.categoryEmoji || '🕵️') + ' ' + escapeHtml(data.category) + '</span>';
     }
     if (data.isImposter && data.hint) {
       metaHtml += '<span class="imp-phone-pill">💡 Hint: ' + escapeHtml(data.hint) + '</span>';
@@ -1495,7 +1495,7 @@
     if (r.isImposter && state.impWhispers.length > 0) {
       dom.impPeekWhispers.classList.remove('hidden');
       dom.impPeekWhispers.innerHTML = state.impWhispers.map(function (w) {
-        return '<div class="imp-whisper-bubble"><strong>' + (w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
+        return '<div class="imp-whisper-bubble"><strong>' + escapeHtml(w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
       }).join('');
     } else {
       dom.impPeekWhispers.classList.add('hidden');
@@ -1566,7 +1566,7 @@
       return;
     }
     dom.impIntFeed.innerHTML = state.impWhispers.map(function (w) {
-      return '<div class="imp-whisper-bubble"><strong>' + (w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
+      return '<div class="imp-whisper-bubble"><strong>' + escapeHtml(w.fromEmoji || '🕵️') + ' ' + escapeHtml(w.fromName) + ':</strong> ' + escapeHtml(w.text) + '</div>';
     }).join('');
     dom.impIntFeed.scrollTop = dom.impIntFeed.scrollHeight;
   }
@@ -1632,7 +1632,7 @@
       btn.setAttribute('data-target-id', c.id);
       btn.setAttribute('data-letter', (c.name || 'P').trim().charAt(0).toUpperCase());
       btn.innerHTML =
-        '<span class="imp-vote-emoji">' + (c.emoji || '🎮') + '</span>' +
+        '<span class="imp-vote-emoji">' + escapeHtml(c.emoji || '🎮') + '</span>' +
         '<span class="imp-vote-name">' + escapeHtml(c.name) + '</span>';
 
       btn.addEventListener('click', (function (candidate) {
