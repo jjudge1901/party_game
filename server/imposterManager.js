@@ -1260,13 +1260,15 @@ class ImposterManager {
   handleResume() {
     if (!this.isPaused) return;
     this.isPaused = false;
+    let remainingSeconds = null;
     if (this.timerRemaining != null && this.timerRemaining > 0 && this.timerCallback) {
       const cb = this.timerCallback;
       const ms = this.timerRemaining;
+      remainingSeconds = Math.max(1, Math.ceil(ms / 1000));
       this.timerRemaining = null;
       this._setTimer(ms, cb);
     }
-    this.io.emit(EVENTS.GAME_RESUMED, {});
+    this.io.emit(EVENTS.GAME_RESUMED, remainingSeconds != null ? { remainingSeconds } : {});
   }
 
   returnToLobby() {

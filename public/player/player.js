@@ -557,8 +557,16 @@
     socket.on(EVENTS.GAME_RESUMED, function (data) {
       var resumeSec = (data && data.remainingSeconds) || state.timerPausedRemaining;
       state.timerPausedRemaining = null;
-      if (state.currentScreen === 'question' && !state.hasAnswered && resumeSec && resumeSec > 0) {
+      if (!resumeSec || resumeSec <= 0) return;
+      if (state.currentScreen === 'question' && !state.hasAnswered) {
         startTimer(resumeSec, state.timerAutoSubmit);
+      } else if (
+        state.currentScreen === 'imposterIntermission' ||
+        state.currentScreen === 'imposterClues' ||
+        state.currentScreen === 'imposterVote' ||
+        state.currentScreen === 'imposterGuess'
+      ) {
+        startVisualTimerOnly(resumeSec);
       }
     });
 
@@ -1384,6 +1392,7 @@
   function startVisualTimerOnly(totalSeconds) {
     clearTimer();
     if (!totalSeconds || totalSeconds <= 0) return;
+    state.timerEndTime = Date.now() + (totalSeconds * 1000);
     dom.timerBar.classList.remove('hidden');
     dom.timerBarFill.style.transition = 'none';
     dom.timerBarFill.style.width = '100%';
