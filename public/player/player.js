@@ -310,6 +310,7 @@
     });
 
     socket.on(EVENTS.GAME_WAITING, function () {
+      clearTimer();
       showScreen('waitingResults');
     });
 
@@ -713,16 +714,65 @@
     state.hasAnswered = false;
     clearTimer();
 
+    var catId = data.category || 'geo';
+    dom.categoryBadge.className = 'category-badge ' + catId;
+    dom.categoryBadge.textContent = (catEmojiMap[catId] || '🏴‍☠️') + ' ' + (catNameMap[catId] || 'Steal');
+    dom.roundTypeBadge.textContent = 'Steal';
+    dom.questionCounter.classList.add('hidden');
+
     dom.questionText.textContent = data.question || 'Steal this question!';
     dom.answerArea.innerHTML = '';
+    dom.answerArea.className = 'question__answers stagger-children';
 
-    renderBuzzButton(data);
+    if (data.mode === 'answer' && Array.isArray(data.options)) {
+      renderStealMCAnswers(data);
+    } else {
+      renderBuzzButton(data);
+    }
 
     if (data.timerSeconds && data.timerSeconds > 0) {
-      startTimer(data.timerSeconds);
+      startTimer(data.timerSeconds, false);
     }
 
     showScreen('question');
+  }
+
+  function renderStealMCAnswers(data) {
+    var answers = data.options || [];
+    var letters = ['A', 'B', 'C', 'D'];
+    var catColor = catColorMap[data.category] || '#ef4444';
+
+    for (var i = 0; i < answers.length; i++) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'answer-btn';
+      btn.style.setProperty('--answer-cat-color', catColor);
+      btn.setAttribute('data-cat-color', '');
+      btn.setAttribute('data-index', i);
+
+      var letterEl = document.createElement('span');
+      letterEl.className = 'answer-btn__letter';
+      letterEl.textContent = letters[i] || (i + 1);
+
+      var textEl = document.createElement('span');
+      textEl.className = 'answer-btn__text';
+      textEl.textContent = typeof answers[i] === 'string' ? answers[i] : answers[i].text || answers[i];
+
+      btn.appendChild(letterEl);
+      btn.appendChild(textEl);
+
+      btn.addEventListener('click', (function (index) {
+        return function () {
+          if (state.hasAnswered) return;
+          state.hasAnswered = true;
+          clearTimer();
+          socket.emit(EVENTS.PLAYER_STEAL_ANSWER, { answer: index });
+          showScreen('waitingResults');
+        };
+      })(i));
+
+      dom.answerArea.appendChild(btn);
+    }
   }
 
   // ─── Category Pick event (separate from question) ───

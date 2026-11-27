@@ -176,7 +176,7 @@ io.on('connection', (socket) => {
   });
 
   // Steal answer (player submits after buzzing)
-  socket.on('player:stealAnswer', (payload) => {
+  socket.on(EVENTS.PLAYER_STEAL_ANSWER, (payload) => {
     const { answer } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.submitStealAnswer(socket.id, answer);
   });

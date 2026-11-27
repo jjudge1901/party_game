@@ -7,6 +7,7 @@ const EVENTS = {
   PLAYER_JOIN: 'player:join',
   PLAYER_ANSWER: 'player:answer',
   PLAYER_BUZZ: 'player:buzz',
+  PLAYER_STEAL_ANSWER: 'player:stealAnswer',
   PLAYER_CATEGORY_PICK: 'player:categoryPick',
   PLAYER_WEDGE_PICK: 'player:wedgePick',
 
@@ -85,6 +86,7 @@ const GAME_STATES = {
   LOADING: 'loading',
   ROUND_INTRO: 'roundIntro',
   QUESTION_ACTIVE: 'questionActive',
+  STEAL_ACTIVE: 'stealActive',
   ANSWER_REVEAL: 'answerReveal',
   ROUND_RESULTS: 'roundResults',
   ENDGAME: 'endgame',

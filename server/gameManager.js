@@ -41,6 +41,9 @@ class GameManager {
     this.isPaused = false;
     this.endgameType = null;
     this.stealWindow = null;           // timer for steal phase
+    this.stealSpotlightPlayerId = null; // active spotlight player for steal question
+    this.stealBuzzWinnerId = null;      // first non-spotlight player who buzzed in
+    this.stealAttempted = false;        // whether steal window already ran for current question
     this.correctAnswerOrder = [];      // track order of correct answers for speed bonuses
     this.playerCategoryPicks = new Map(); // playerId → categoryId (for switchagories)
     this.closeCallShuffleMaps = new Map(); // playerId → shuffleMap (for close call)
@@ -216,6 +219,9 @@ class GameManager {
     this.correctAnswerOrder = [];
     this.closeCallShuffleMaps = new Map();
     this.playerCategoryPicks = new Map();
+    this.stealSpotlightPlayerId = null;
+    this.stealBuzzWinnerId = null;
+    this.stealAttempted = false;
 
     const questionData = questions[this.currentQuestionIndex];
 
@@ -223,6 +229,16 @@ class GameManager {
     if (roundData.roundType === 'switchagories' && !this._switchagoriesCategoryPicked()) {
       this._startCategoryPick(questionData);
       return;
+    }
+
+    // For steal, assign rotating spotlight player
+    let spotlightPlayer = null;
+    if (roundData.roundType === 'steal') {
+      const playerIds = Array.from(this.players.keys());
+      if (playerIds.length > 0) {
+        this.stealSpotlightPlayerId = playerIds[this.currentQuestionIndex % playerIds.length];
+        spotlightPlayer = this.players.get(this.stealSpotlightPlayerId) || null;
+      }
     }
 
     // Format for host (host-only — never broadcast answers to players)
@@ -233,10 +249,18 @@ class GameManager {
       totalQuestions: questions.length,
       roundType: roundData.roundType,
       timerSeconds: roundModule.config.timerSeconds,
+      ...(spotlightPlayer ? { spotlightPlayerId: spotlightPlayer.id, spotlightPlayerName: spotlightPlayer.name } : {}),
     });
 
     // Format for each player
     for (const [, player] of this.players) {
+      if (roundData.roundType === 'steal' && player.id !== this.stealSpotlightPlayerId) {
+        player.socket.emit(EVENTS.GAME_WAITING, {
+          message: spotlightPlayer ? `Waiting for ${spotlightPlayer.name} to answer...` : 'Waiting for active player...',
+        });
+        continue;
+      }
+
       const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
 
       // Store shuffleMap for close call
@@ -273,6 +297,7 @@ class GameManager {
     // Check if player already answered (except grab bag which allows multiple picks)
     const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
     if (!roundData) return;
+    if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) return;
     if (roundData.roundType !== 'grabBag' && this.answers.has(playerId)) return;
 
     const answerTime = timestamp || Date.now();
@@ -284,16 +309,28 @@ class GameManager {
         playerId,
         playerName: player.name,
         answered: this.answers.size,
-        total: this.players.size,
+        total: roundData.roundType === 'steal' ? 1 : this.players.size,
       });
     }
 
-    // For standard/blitz rounds, track correct answer order for speed bonuses
+    // For standard/steal rounds, track correct answer order for speed bonuses
     if (roundData.roundType === 'standard' || roundData.roundType === 'steal') {
       const questionData = roundData.questions[this.currentQuestionIndex];
       if (answer === questionData.correctIndex) {
         this.correctAnswerOrder.push(playerId);
       }
+    }
+
+    // For steal rounds, spotlight miss triggers steal window (without revealing answer yet)
+    if (roundData.roundType === 'steal') {
+      this._clearTimer();
+      const questionData = roundData.questions[this.currentQuestionIndex];
+      if (answer !== questionData.correctIndex && this.players.size > 1) {
+        this._startStealWindow(questionData);
+      } else {
+        await this.revealAnswer();
+      }
+      return;
     }
 
     // Check if all players have answered
@@ -305,13 +342,27 @@ class GameManager {
 
   async revealAnswer() {
     this._clearTimer();
-    this.state = GAME_STATES.ANSWER_REVEAL;
 
     const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
     if (!roundData) return;
     const roundModule = roundTypeModules[roundData.roundType];
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
     if (!questionData) return;
+
+    // If spotlight player timed out in a multi-player Steal round, open steal window before revealing
+    if (
+      roundData.roundType === 'steal' &&
+      this.state === GAME_STATES.QUESTION_ACTIVE &&
+      !this.stealAttempted &&
+      !this.answers.has(this.stealSpotlightPlayerId) &&
+      this.players.size > 1
+    ) {
+      this._startStealWindow(questionData);
+      return;
+    }
+
+    this._clearStealWindow();
+    this.state = GAME_STATES.ANSWER_REVEAL;
     const categoryDef = CATEGORIES.find(c => c.id === roundData.category);
     const categoryName = categoryDef ? categoryDef.name : roundData.category;
 
@@ -432,6 +483,7 @@ class GameManager {
 
       // Handle players who didn't answer (timed out)
       for (const [playerId, player] of this.players) {
+        if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) continue;
         if (!this.answers.has(playerId)) {
           scoring.updateStats(player.stats, {
             correct: false,
@@ -463,7 +515,8 @@ class GameManager {
 
     this.io.emit(EVENTS.GAME_ANSWER_REVEAL, revealPayload);
 
-    // Send individual results to each player
+    // Send individual results to each player (and dismiss buzz screen for non-participating Steal players)
+    const resultPlayerIds = new Set(results.map(r => r.playerId));
     for (const result of results) {
       const player = this.players.get(result.playerId);
       if (player) {
@@ -476,13 +529,13 @@ class GameManager {
         });
       }
     }
-
-    // Check for steal opportunity
     if (roundData.roundType === 'steal') {
-      const wrongAnswerers = results.filter(r => !r.correct && !r.timedOut);
-      if (wrongAnswerers.length > 0) {
-        this._startStealWindow(questionData);
-        return;
+      for (const [playerId, player] of this.players) {
+        if (!resultPlayerIds.has(playerId)) {
+          player.socket.emit(EVENTS.GAME_WAITING, {
+            message: 'Check the TV for the answer!',
+          });
+        }
       }
     }
 
@@ -608,6 +661,7 @@ class GameManager {
         this.startQuestion();
         break;
       case GAME_STATES.QUESTION_ACTIVE:
+      case GAME_STATES.STEAL_ACTIVE:
         // Force-skip current question
         this._clearTimer();
         this._clearStealWindow();
@@ -695,6 +749,9 @@ class GameManager {
     this.correctAnswerOrder = [];
     this.playerCategoryPicks = new Map();
     this.closeCallShuffleMaps = new Map();
+    this.stealSpotlightPlayerId = null;
+    this.stealBuzzWinnerId = null;
+    this.stealAttempted = false;
     this.isPaused = false;
   }
 
@@ -807,38 +864,51 @@ class GameManager {
   // ───────────────────────────────────────────────────────────
 
   handleBuzz(playerId) {
-    if (this.state !== GAME_STATES.QUESTION_ACTIVE) return;
-    const roundData = this.questions.rounds[this.currentRound];
-    if (roundData.roundType !== 'steal') return;
+    if (this.state !== GAME_STATES.STEAL_ACTIVE) return;
+    if (this.stealBuzzWinnerId) return;
+    if (playerId === this.stealSpotlightPlayerId) return;
 
-    // Only players who haven't answered can steal
-    if (this.answers.has(playerId)) return;
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData || roundData.roundType !== 'steal') return;
+    const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
+    if (!questionData) return;
 
     const player = this.players.get(playerId);
     if (!player) return;
 
-    // Record the steal buzz — they need to answer now
-    const questionData = roundData.questions[this.currentQuestionIndex];
+    // First buzzer wins — they now answer the steal MC options
+    this.stealBuzzWinnerId = playerId;
     this._clearStealWindow();
 
-    // Send the question to the buzzing player with steal flag
     player.socket.emit(EVENTS.GAME_STEAL_OPPORTUNITY, {
+      mode: 'answer',
       question: questionData.question,
       options: questionData.options,
       category: questionData.category,
       timerSeconds: 5,
     });
 
+    // Notify all other players that someone buzzed in
+    for (const [otherId, otherPlayer] of this.players) {
+      if (otherId !== playerId) {
+        otherPlayer.socket.emit(EVENTS.GAME_WAITING, {
+          message: `${player.name} buzzed in to steal!`,
+        });
+      }
+    }
+
     // Start steal answer timer
-    this.stealWindow = setTimeout(() => {
-      // Time's up for steal
-      this.answers.set(playerId, { answer: -1, timestamp: Date.now(), isSteal: true });
-      this.currentQuestionIndex++;
-      this.startQuestion();
+    this.stealWindow = setTimeout(async () => {
+      // Time's up for steal attempt — record miss and reveal answer
+      this.answers.set(playerId, { answer: null, timestamp: Date.now(), isSteal: true });
+      await this.revealAnswer();
     }, 5000);
   }
 
-  submitStealAnswer(playerId, answer) {
+  async submitStealAnswer(playerId, answer) {
+    if (this.state !== GAME_STATES.STEAL_ACTIVE) return;
+    if (playerId !== this.stealBuzzWinnerId) return;
+
     const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
     if (!roundData || roundData.roundType !== 'steal') return;
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
@@ -846,44 +916,7 @@ class GameManager {
 
     this._clearStealWindow();
     this.answers.set(playerId, { answer, timestamp: Date.now(), isSteal: true });
-
-    const roundModule = roundTypeModules[roundData.roundType];
-
-    const scoreResult = roundModule.scoreAnswer(
-      answer, questionData, 0, null, null, null, true
-    );
-
-    const player = this.players.get(playerId);
-    if (player && scoreResult.correct) {
-      player.score += scoreResult.points;
-      this.roundPointsThisRound.set(playerId,
-        (this.roundPointsThisRound.get(playerId) || 0) + scoreResult.points);
-
-      const categoryDef = CATEGORIES.find(c => c.id === roundData.category);
-      scoring.updateStats(player.stats, {
-        correct: true,
-        points: scoreResult.points,
-        category: categoryDef ? categoryDef.name : roundData.category,
-      });
-    }
-
-    // Notify all
-    this.io.emit(EVENTS.GAME_ANSWER_REVEAL, {
-      steal: true,
-      playerId,
-      playerName: player ? player.name : 'Unknown',
-      correct: scoreResult.correct,
-      points: scoreResult.points,
-      totalScore: player ? player.score : 0,
-      scores: this._getScoreboard(),
-    });
-
-    // Move to next question
-    this._clearTimer();
-    this.timer = setTimeout(() => {
-      this.currentQuestionIndex++;
-      this.startQuestion();
-    }, 3000);
+    await this.revealAnswer();
   }
 
   // ───────────────────────────────────────────────────────────
@@ -1082,27 +1115,30 @@ class GameManager {
 
   _startStealWindow(questionData) {
     const stealConfig = roundTypeModules.steal.config;
+    this.state = GAME_STATES.STEAL_ACTIVE;
+    this.stealAttempted = true;
+    this.stealBuzzWinnerId = null;
 
-    // Notify players who haven't answered yet that they can steal
+    // Notify all non-spotlight players that they can buzz in to steal
     for (const [playerId, player] of this.players) {
-      if (!this.answers.has(playerId)) {
+      if (playerId !== this.stealSpotlightPlayerId) {
         player.socket.emit(EVENTS.GAME_STEAL_OPPORTUNITY, {
+          mode: 'buzz',
           question: questionData.question,
-          options: questionData.options,
           category: questionData.category,
           timerSeconds: stealConfig.stealWindowSeconds,
+        });
+      } else {
+        player.socket.emit(EVENTS.GAME_WAITING, {
+          message: 'Others can buzz in to steal!',
         });
       }
     }
 
-    // Set steal window timer
-    this.stealWindow = setTimeout(() => {
-      // No one buzzed in — move on
-      this._clearTimer();
-      this.timer = setTimeout(() => {
-        this.currentQuestionIndex++;
-        this.startQuestion();
-      }, 2000);
+    // Set steal buzz window timer — if nobody buzzes, reveal answer cleanly
+    this._clearStealWindow();
+    this.stealWindow = setTimeout(async () => {
+      await this.revealAnswer();
     }, stealConfig.stealWindowSeconds * 1000);
   }
 
