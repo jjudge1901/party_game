@@ -3,11 +3,11 @@ project: partygame
 topic:   general-audit
 type:    review
 status:  active
-version: "01"
+version: "02"
 created: 2026-11-27
 updated: 2026-11-27
 tool:    antigravity
-r_id:    R4
+r_id:    R7
 ---
 
 # General Code Audit — `party_game` (Wedge Wars)
@@ -44,7 +44,7 @@ r_id:    R4
 
 | ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
 |---|---|---|---|---|---|---|
-| G1 | crash / security | High | `GAME_QUESTION` and `GAME_QUESTION_PLAYER` alias `'game:question'`; `io.emit` broadcasts host answers to all players, double-fires phone handlers, and wipes Grab Bag state (same aliasing on `GAME_ROUND_RESULTS` / `GAME_OVER`) | `public/shared/socket-helpers.js:25,28,31,40,42,43`; `server/gameManager.js:235-261,589-590,671-672,1141-1168,1234-1245`; `public/player/player.js:288-290,312-314`; `public/host/host.js:1115-1117` | High | Open |
+| G1 | crash / security | High | `GAME_QUESTION` and `GAME_QUESTION_PLAYER` alias `'game:question'`; `io.emit` broadcasts host answers to all players, double-fires phone handlers, and wipes Grab Bag state (same aliasing on `GAME_ROUND_RESULTS` / `GAME_OVER`) | `public/shared/socket-helpers.js:25,28,31,40,42,43`; `server/gameManager.js:235-261,589-590,671-672,1141-1168,1234-1245`; `public/player/player.js:288-290,312-314`; `public/host/host.js:1115-1117` | High | Fixed (e77eb13) |
 | G2 | crash | High | Unchecked destructuring in 6 Socket.IO handlers crashes the Node process on null/empty payloads; `submitStealAnswer` and `overrideVerdict` dereference `this.questions` without state/null checks | `server/index.js:8-10,140,148,166,170,175,185`; `node_modules/socket.io/dist/socket.js:692-697`; `server/gameManager.js:496-501,833-839` | Low | Open |
 | G3 | crash | High | Server and host client run identical 4s/5s auto-advance timers, racing `HOST_ADVANCE` into `QUESTION_ACTIVE` and force-skipping questions; `advance()` in `ANSWER_REVEAL` leaks `stealWindow` | `server/gameManager.js:199-201,490-493,604-623`; `public/host/host.js:531-542,853,1047-1050` | Medium | Open |
 | G4 | crash | High | Steal round is structurally unreachable: `_startStealWindow` runs in `ANSWER_REVEAL`, excludes all players who answered, `handleBuzz` requires `QUESTION_ACTIVE`, and phone never renders steal options or emits `player:stealAnswer` | `server/gameManager.js:309,480-486,801-830,1064-1088`; `public/player/player.js:656-670`; `server/index.js:175` | High | Open |
@@ -228,3 +228,4 @@ r_id:    R4
 | Version | Date | Tool | R## | Change |
 |---|---|---|---|---|
 | 01 | 2026-11-27 | antigravity | R4 | Created — general read-only code audit of `party_game` (Wedge Wars) with independent Pass 3 verification of G1–G11 |
+| 02 | 2026-11-27 | antigravity | R7 | Marked `G1` as `Fixed (e77eb13)` after Pass 1–5 verification and independent review |
