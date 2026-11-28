@@ -545,6 +545,9 @@
           reconnectId: state.playerId,
           reconnectToken: state.reconnectToken,
         });
+      } else if (state.joinPending) {
+        state.joinPending = false;
+        validateJoinForm();
       }
     });
 
@@ -554,6 +557,9 @@
       dom.connectionStatus.classList.remove('hidden');
       if (state.playerId) {
         dom.reconnectOverlay.classList.remove('hidden');
+      } else if (state.joinPending) {
+        state.joinPending = false;
+        validateJoinForm();
       }
     });
 
