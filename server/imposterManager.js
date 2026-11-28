@@ -1012,7 +1012,9 @@ class ImposterManager {
 
       this.finishRound(correct ? 'imposterSteal' : 'crewWin');
     } finally {
-      this.guessJudgingInFlight = false;
+      if (epoch === this.sessionEpoch && gEpoch === this.guessEpoch) {
+        this.guessJudgingInFlight = false;
+      }
     }
   }
 
