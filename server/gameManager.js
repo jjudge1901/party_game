@@ -371,6 +371,13 @@ class GameManager {
       return;
     }
 
+    // Prune disconnected players before starting a new game (e.g. direct Play Again from GAME_OVER)
+    for (const [id, player] of Array.from(this.players.entries())) {
+      if (player && player.disconnected) {
+        this.players.delete(id);
+      }
+    }
+
     const testMode = settings.testMode || false;
     const minPlayers = testMode ? 1 : 2;
 
