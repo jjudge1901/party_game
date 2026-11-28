@@ -29,7 +29,7 @@ const TEST_QUESTIONS = {
     { question: 'How many continents are there?', options: ['5', '6', '7', '8'], correctIndex: 2 },
   ],
   closeCall: [
-    { question: 'Which of these countries has the largest population?', rankedAnswers: ['China', 'India', 'United States', 'Indonesia', 'Brazil'], category: 'Geography' },
+    { question: 'Which of these countries has the largest population?', rankedAnswers: ['India', 'China', 'United States', 'Indonesia', 'Pakistan'], category: 'Geography' },
     { question: 'Which of these mountains is the tallest?', rankedAnswers: ['Everest', 'K2', 'Kangchenjunga', 'Lhotse', 'Makalu'], category: 'Geography' },
     { question: 'Which movie earned the most at the box office?', rankedAnswers: ['Avatar', 'Avengers: Endgame', 'Titanic', 'Star Wars: TFA', 'Jurassic World'], category: 'Entertainment' },
   ],

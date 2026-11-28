@@ -200,3 +200,38 @@ test('Wedge Wars UX #4/#6/#10/#11: UI includes phone Endgame screen, Close Call 
   assert.ok(hostJs.includes('socket.on(EVENTS.GAME_STEAL_OPPORTUNITY'), 'host.js must listen for GAME_STEAL_OPPORTUNITY');
   assert.ok(hostJs.includes('animateWedgeEarn(freshPie'), 'host.js must live-update Wedge Pie when GAME_WEDGE_AWARDED fires');
 });
+
+test('Wedge Wars difficulty levels & 2x2 MC layout: 5 distinct levels with kid/family safety and non-overlapping MC grid', () => {
+  const hostHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'host', 'index.html'), 'utf8');
+  const hostCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'host', 'host.css'), 'utf8');
+
+  for (const lvl of ['kids', 'family', 'standard', 'hard', 'expert']) {
+    assert.ok(hostHtml.includes(`data-value="${lvl}"`), `Host UI must offer ${lvl} difficulty`);
+  }
+  const descs = ['kids', 'family', 'standard', 'hard', 'expert'].map((l) => geminiClient.getDifficultyDescription(l));
+  assert.equal(new Set(descs).size, 5, 'All 5 difficulty levels must have distinct LLM prompt descriptions');
+
+  const kidsSafety = geminiClient.getSafetySettings('kids');
+  const familySafety = geminiClient.getSafetySettings('family');
+  assert.deepEqual(kidsSafety, familySafety, 'Kids difficulty must apply strict family-level safety settings');
+
+  assert.ok(
+    hostCss.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'),
+    'TV MC options must use a 2x2 grid to prevent vertical overlap with question text and player row'
+  );
+  assert.ok(hostHtml.includes('id="soundToggleBtn"'), 'Host TV must include Sound toggle/test button for AirPlay');
+
+  // Grab Bag deterministic assembly from separate correctOptions + decoyOptions
+  const correctList = ['France', 'Italy', 'Spain', 'Germany', 'Poland', 'Greece', 'Sweden', 'Norway'];
+  const decoyList = ['Brazil', 'Japan', 'Egypt', 'Canada', 'India', 'Peru', 'Kenya', 'Chile'];
+  const assembled = geminiClient.assembleGrabBagQuestion({
+    question: 'Which of these are European countries?',
+    correctOptions: correctList,
+    decoyOptions: decoyList,
+    category: 'Geography',
+  });
+  assert.equal(assembled.allOptions.length, 16);
+  assert.equal(assembled.correctIndices.length, 8);
+  const pickedCorrect = assembled.correctIndices.map((idx) => assembled.allOptions[idx]).sort();
+  assert.deepEqual(pickedCorrect, correctList.slice().sort(), 'Server-computed correctIndices must match exact correctOptions 100%');
+});

@@ -80,31 +80,118 @@
   };
 
   // ════════════════════════════════════════════════════════════
-  // AUDIO MANAGER (Web Audio API — procedural sounds)
+  // AUDIO MANAGER (Web Audio API — procedural sounds + AirPlay keep-alive)
   // ════════════════════════════════════════════════════════════
 
   const AudioManager = {
     ctx: null,
+    masterGain: null,
+    keepAliveStarted: false,
+    muted: false,
+    airplayAudioEl: null,
 
     _init() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
       if (!this.ctx) {
-        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime);
+
+        // Route via MediaStreamAudioDestination + HTMLAudioElement when supported so
+        // macOS Safari AirPlay reliably forwards Web Audio output and keeps the channel warm.
+        let routedViaMediaEl = false;
+        try {
+          if (typeof this.ctx.createMediaStreamDestination === 'function' && typeof Audio === 'function') {
+            const dest = this.ctx.createMediaStreamDestination();
+            this.masterGain.connect(dest);
+            const audioEl = new Audio();
+            audioEl.srcObject = dest.stream;
+            audioEl.autoplay = true;
+            audioEl.playsInline = true;
+            audioEl.volume = 1.0;
+            this.airplayAudioEl = audioEl;
+            routedViaMediaEl = true;
+          }
+        } catch (err) {
+          routedViaMediaEl = false;
+        }
+        if (!routedViaMediaEl) {
+          this.masterGain.connect(this.ctx.destination);
+        }
+
+        this.ctx.onstatechange = () => {
+          if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
+            this.ctx.resume().catch(() => {});
+          }
+        };
       }
       if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.airplayAudioEl && this.airplayAudioEl.paused && !this.muted) {
+        this.airplayAudioEl.play().catch(() => {
+          // Fallback to direct Web Audio destination if HTMLAudio autoplay is blocked
+          try {
+            this.masterGain.connect(this.ctx.destination);
+          } catch (_) {}
+        });
+      }
+      this._startKeepAlive();
+      return true;
+    },
+
+    _startKeepAlive() {
+      if (this.keepAliveStarted || !this.ctx || !this.masterGain) return;
+      try {
+        // Silent looping buffer keeps AirPlay receiver awake so short SFX aren't clipped
+        const silentBuf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.loop = true;
+        const silentGain = this.ctx.createGain();
+        silentGain.gain.value = 0.0001;
+        src.connect(silentGain);
+        silentGain.connect(this.masterGain);
+        src.start();
+        this.keepAliveStarted = true;
+      } catch (_) {}
+    },
+
+    unlock() {
+      this._init();
+      if (this.airplayAudioEl && !this.muted) {
+        this.airplayAudioEl.play().catch(() => {});
+      }
+    },
+
+    toggleMute() {
+      this.muted = !this.muted;
+      this._init();
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime);
+      }
+      const btn = $('#soundToggleBtn');
+      if (btn) {
+        btn.classList.toggle('muted', this.muted);
+        btn.textContent = this.muted ? '🔇 Sound Off' : '🔊 Sound On';
+      }
+      if (!this.muted) {
+        this.playCorrect();
       }
     },
 
     _osc(freq, type, startTime, duration, gain) {
-      this._init();
+      if (this.muted) return;
+      if (!this._init() || !this.ctx || !this.masterGain) return;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = type || 'sine';
       o.frequency.setValueAtTime(freq, startTime);
-      g.gain.setValueAtTime(gain || 0.15, startTime);
+      g.gain.setValueAtTime(gain || 0.22, startTime);
       g.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
       o.connect(g);
-      g.connect(this.ctx.destination);
+      g.connect(this.masterGain);
       o.start(startTime);
       o.stop(startTime + duration);
     },
@@ -1847,9 +1934,7 @@
     }
 
     // Resume audio context on any key press
-    if (AudioManager.ctx && AudioManager.ctx.state === 'suspended') {
-      AudioManager.ctx.resume();
-    }
+    AudioManager.unlock();
 
     switch (e.code) {
       case 'Space':
@@ -1987,13 +2072,31 @@
       });
     });
 
-    // Difficulty buttons
+    // Sound toggle & AirPlay unlock on any user click/tap
+    document.addEventListener('pointerdown', () => AudioManager.unlock(), { passive: true });
+    const soundBtn = $('#soundToggleBtn');
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => AudioManager.toggleMute());
+    }
+
+    // Difficulty buttons (5 levels: kids, family, standard, hard, expert)
+    const DIFFICULTY_HINTS = {
+      kids: 'Elementary & kid-friendly facts (ages 6–11)',
+      family: 'Fun all-ages trivia everyone can enjoy',
+      standard: 'Classic pub-trivia mix for teens & adults',
+      hard: 'Challenging trivia-night depth & trickier choices',
+      expert: 'Jeopardy! Champions level — deep & obscure facts',
+    };
     const diffBtns = $$('#difficultyButtons .setting-btn');
+    const diffHintEl = $('#difficultyHint');
     diffBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         diffBtns.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.settings.difficulty = btn.getAttribute('data-value');
+        if (diffHintEl) {
+          diffHintEl.textContent = DIFFICULTY_HINTS[state.settings.difficulty] || '';
+        }
         updateEstimatedDuration();
       });
     });

@@ -7,9 +7,13 @@ const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require('@googl
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
 
+function isStrictFamilyDifficulty(difficulty) {
+  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : '';
+  return key === 'family' || key === 'kids';
+}
+
 function getSafetySettings(difficulty) {
-  const isFamily = typeof difficulty === 'string' && difficulty.toLowerCase() === 'family';
-  const threshold = isFamily
+  const threshold = isStrictFamilyDifficulty(difficulty)
     ? HarmBlockThreshold.BLOCK_LOW_AND_ABOVE
     : HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE;
 
@@ -19,6 +23,23 @@ function getSafetySettings(difficulty) {
     { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold },
     { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold },
   ];
+}
+
+function getDifficultyDescription(difficulty) {
+  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
+  switch (key) {
+    case 'kids':
+      return 'kids-level (ages 6–11): simple, fun, approachable questions about animals, cartoons, Disney, basic science, space, geography, and everyday facts. Use clear language and strictly kid-safe topics.';
+    case 'family':
+      return 'family-friendly, suitable for kids and adults. Crowd-pleasing pop culture, general knowledge, and classics everyone knows. Avoid overly obscure or adult-only topics.';
+    case 'hard':
+      return 'challenging trivia-night difficulty for experienced adults: deeper history, science, world geography, literature, and sports with plausible distractors that require solid knowledge.';
+    case 'expert':
+      return 'expert / Jeopardy! Tournament of Champions difficulty: obscure historical facts, nuanced science, classical literature, fine arts, advanced geography, and very close distractors designed to stump trivia buffs.';
+    case 'standard':
+    default:
+      return 'adult-level trivia, challenging but fair. Can include pop culture, current events, and niche knowledge.';
+  }
 }
 
 let genAI = null;
@@ -97,7 +118,7 @@ async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, di
       }
     : converted;
 
-  const isFamily = typeof difficulty === 'string' && difficulty.toLowerCase() === 'family';
+  const isFamily = isStrictFamilyDifficulty(difficulty);
   const sysParts = [];
   if (systemInstruction) sysParts.push(systemInstruction);
   if (isFamily) sysParts.push('Keep all content strictly family-friendly and appropriate for kids and adults.');
@@ -206,9 +227,7 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
  * Generate trivia questions for a given category and round type.
  */
 async function generateQuestions(category, roundType, difficulty, count) {
-  const difficultyDesc = (typeof difficulty === 'string' && difficulty.toLowerCase() === 'family')
-    ? 'family-friendly, suitable for kids and adults. Avoid overly obscure or adult-only topics.'
-    : 'adult-level trivia, challenging but fair. Can include pop culture, current events, and niche knowledge.';
+  const difficultyDesc = getDifficultyDescription(difficulty);
 
   let formatInstructions = '';
   let responseSchema = {};
@@ -293,19 +312,24 @@ Return an array of objects with: question (string), rankedAnswers (array of exac
 
     case 'grabBag':
       formatInstructions = `Generate ${count} "Grab Bag" trivia questions about "${category}".
-Each question should present a broad prompt (e.g., "Which of these are European countries?") with 16 possible answers where exactly 8 are correct.
-Return an array of objects with: question (string), allOptions (array of exactly 16 strings), correctIndices (array of exactly 8 integers, each 0-15, indicating which options are correct), category (string set to "${category}").`;
+Each question must present a clear, unambiguous category prompt (e.g., "Which of these are European countries?").
+Return an array of objects with:
+- question (string)
+- correctOptions (array of EXACTLY 8 distinct strings that are 100% factually TRUE for the prompt — avoid borderline or debatable items)
+- decoyOptions (array of EXACTLY 8 distinct strings that are 100% factually FALSE for the prompt — clearly NOT matching the prompt, zero overlap with correctOptions)
+- category (string set to "${category}")
+Double-check every single item in correctOptions is undeniably true and every item in decoyOptions is undeniably false.`;
       responseSchema = {
         type: 'ARRAY',
         items: {
           type: 'OBJECT',
           properties: {
             question: { type: 'STRING' },
-            allOptions: { type: 'ARRAY', items: { type: 'STRING' } },
-            correctIndices: { type: 'ARRAY', items: { type: 'INTEGER' } },
+            correctOptions: { type: 'ARRAY', items: { type: 'STRING' } },
+            decoyOptions: { type: 'ARRAY', items: { type: 'STRING' } },
             category: { type: 'STRING' },
           },
-          required: ['question', 'allOptions', 'correctIndices', 'category'],
+          required: ['question', 'correctOptions', 'decoyOptions', 'category'],
         },
       };
       break;
@@ -340,7 +364,55 @@ ${formatInstructions}
 
 Make questions interesting, varied, and accurate. Avoid repeating topics. Ensure all facts are correct.`;
 
-  return callWithRetry(prompt, responseSchema, undefined, difficulty);
+  const raw = await callWithRetry(prompt, responseSchema, undefined, difficulty);
+  if (roundType === 'grabBag' && Array.isArray(raw)) {
+    return raw.map(assembleGrabBagQuestion);
+  }
+  return raw;
+}
+
+/**
+ * Deterministically combine & shuffle LLM-generated correctOptions + decoyOptions
+ * so correctIndices are computed in JS (never relying on the LLM to count 0-15 indices).
+ */
+function assembleGrabBagQuestion(q) {
+  if (!q || typeof q !== 'object') return q;
+  if (Array.isArray(q.allOptions) && Array.isArray(q.correctIndices)) {
+    return q;
+  }
+  const seen = new Set();
+  const cleanList = (arr) => (Array.isArray(arr) ? arr : [])
+    .map((s) => String(s || '').trim())
+    .filter((s) => {
+      if (!s) return false;
+      const key = s.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  const correctItems = cleanList(q.correctOptions).slice(0, 8).map((text) => ({ text, isCorrect: true }));
+  const decoyItems = cleanList(q.decoyOptions).slice(0, 16 - correctItems.length).map((text) => ({ text, isCorrect: false }));
+  const combined = [...correctItems, ...decoyItems];
+
+  // Fisher-Yates shuffle
+  for (let i = combined.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [combined[i], combined[j]] = [combined[j], combined[i]];
+  }
+
+  const allOptions = combined.map((item) => item.text);
+  const correctIndices = [];
+  combined.forEach((item, idx) => {
+    if (item.isCorrect) correctIndices.push(idx);
+  });
+
+  return {
+    question: q.question,
+    allOptions,
+    correctIndices,
+    category: q.category,
+  };
 }
 
 /**
@@ -451,6 +523,8 @@ module.exports = {
   judgeImposterGuess,
   init,
   getSafetySettings,
+  getDifficultyDescription,
+  assembleGrabBagQuestion,
   getActiveProvider,
   hasApiKey,
   convertSchemaForOpenAI,

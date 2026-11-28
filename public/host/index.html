@@ -21,6 +21,11 @@
     ← Exit Game
   </button>
 
+  <!-- Persistent TV / AirPlay Sound Toggle & Test Button -->
+  <button type="button" id="soundToggleBtn" class="sound-toggle-btn" title="Toggle or test TV & AirPlay sound FX">
+    🔊 Sound On
+  </button>
+
   <!-- ══════════════════════════════════════════════════════════
        FULLSCREEN QR LIGHTBOX (click QR code in lobby to zoom)
        ══════════════════════════════════════════════════════════ -->
@@ -89,10 +94,14 @@
 
             <div class="setting-group">
               <label class="setting-label">Difficulty</label>
-              <div class="setting-buttons" id="difficultyButtons">
-                <button class="btn btn-glass setting-btn active" data-value="standard">Standard</button>
-                <button class="btn btn-glass setting-btn" data-value="family">Family</button>
+              <div class="setting-buttons difficulty-grid" id="difficultyButtons">
+                <button class="btn btn-glass setting-btn" data-value="kids">🧒 Kids</button>
+                <button class="btn btn-glass setting-btn" data-value="family">👨‍👩‍👧 Family</button>
+                <button class="btn btn-glass setting-btn active" data-value="standard">🎯 Standard</button>
+                <button class="btn btn-glass setting-btn" data-value="hard">🔥 Hard</button>
+                <button class="btn btn-glass setting-btn" data-value="expert">🧠 Expert</button>
               </div>
+              <p class="setting-hint" id="difficultyHint">Classic pub-trivia mix for teens &amp; adults</p>
             </div>
 
             <div class="setting-group">

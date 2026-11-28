@@ -166,6 +166,9 @@ function validateQuestions(questions, roundType) {
         break;
 
       case 'grabBag':
+        if (Array.isArray(q.correctOptions) && Array.isArray(q.decoyOptions) && !Array.isArray(q.allOptions)) {
+          q = geminiClient.assembleGrabBagQuestion(q);
+        }
         validateField(q, 'question', 'string', roundType, i);
         validateField(q, 'allOptions', 'array', roundType, i);
         validateField(q, 'correctIndices', 'array', roundType, i);
