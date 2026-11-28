@@ -332,7 +332,7 @@ function validateQuestions(questions, roundType) {
           while (q.options.length < 4) q.options.push('(no option)');
           if (q.options.length > 4) q.options = q.options.slice(0, 4);
         }
-        if (q.correctIndex < 0 || q.correctIndex > 3) {
+        if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) {
           console.warn(`Question ${i} in ${roundType}: correctIndex ${q.correctIndex} out of range, setting to 0`);
           q.correctIndex = 0;
         }
@@ -353,7 +353,7 @@ function validateQuestions(questions, roundType) {
           while (q.options.length < 4) q.options.push('(no option)');
           if (q.options.length > 4) q.options = q.options.slice(0, 4);
         }
-        if (q.correctIndex < 0 || q.correctIndex > 3) q.correctIndex = 0;
+        if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) q.correctIndex = 0;
         break;
 
       case 'closeCall':
@@ -396,7 +396,7 @@ function validateQuestions(questions, roundType) {
           while (q.options.length < 4) q.options.push('(no option)');
           if (q.options.length > 4) q.options = q.options.slice(0, 4);
         }
-        if (q.correctIndex < 0 || q.correctIndex > 3) q.correctIndex = 0;
+        if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) q.correctIndex = 0;
         break;
     }
 
