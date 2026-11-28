@@ -2708,29 +2708,7 @@
   // MOBILE PREVENTION
   // ════════════════════════════════════════════════════════════
   function preventMobileIssues() {
-    // Prevent pull-to-refresh / overscroll
-    document.body.addEventListener('touchmove', function (e) {
-      // Allow dragging range sliders (e.g. Final Wager slider) on iPhone Safari
-      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'range') {
-        return;
-      }
-      // Allow scrolling within scrollable containers
-      var el = e.target;
-      while (el && el !== document.body) {
-        if (el.scrollHeight > el.clientHeight) {
-          var style = window.getComputedStyle(el);
-          var overflow = style.overflowY;
-          if (overflow === 'auto' || overflow === 'scroll') {
-            return; // allow natural scroll
-          }
-        }
-        el = el.parentElement;
-      }
-      // Prevent default overscroll on body
-      if (document.body.scrollTop === 0) {
-        e.preventDefault();
-      }
-    }, { passive: false });
+    // Pull-to-refresh / overscroll is handled declaratively via CSS overscroll-behavior-y: none
 
     // Prevent text selection on buttons
     document.addEventListener('selectstart', function (e) {

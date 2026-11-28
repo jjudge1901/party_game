@@ -22,6 +22,7 @@ body {
   position: fixed;
   inset: 0;
   overflow-y: auto;
+  overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
   opacity: 0;
   visibility: hidden;
