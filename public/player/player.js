@@ -94,6 +94,7 @@
     dom.connectionStatus = document.getElementById('connectionStatus');
     dom.connectionText  = document.getElementById('connectionText');
     dom.reconnectOverlay = document.getElementById('reconnectOverlay');
+    dom.phonePauseOverlay = document.getElementById('phonePauseOverlay');
     dom.scorePopup      = document.getElementById('scorePopup');
     dom.phoneToast      = document.getElementById('phoneToast');
 
@@ -735,9 +736,15 @@
         state.timerPausedRemaining = Math.max(1, Math.ceil((state.timerEndTime - Date.now()) / 1000));
       }
       clearTimer();
+      if (dom.phonePauseOverlay) {
+        dom.phonePauseOverlay.classList.remove('hidden');
+      }
     });
 
     socket.on(EVENTS.GAME_RESUMED, function (data) {
+      if (dom.phonePauseOverlay) {
+        dom.phonePauseOverlay.classList.add('hidden');
+      }
       var resumeSec = (data && data.remainingSeconds) || state.timerPausedRemaining;
       state.timerPausedRemaining = null;
       if (!resumeSec || resumeSec <= 0) return;
@@ -757,6 +764,9 @@
 
     socket.on(EVENTS.RETURN_TO_LOBBY, function (data) {
       clearTimer();
+      if (dom.phonePauseOverlay) {
+        dom.phonePauseOverlay.classList.add('hidden');
+      }
       state.score = 0;
       state.wedges = {};
       state.hasAnswered = false;
@@ -2118,7 +2128,7 @@
 
     var cats = data.availableCategories || [];
     var html = '<div class="wedge-pick-content">' +
-      '<div class="wedge-pick-title">🥧 You earned a wedge!</div>' +
+      '<div class="wedge-pick-title"><span class="wedge-pick-title-icon">🥧</span> <span class="wedge-pick-title-text">You earned a wedge!</span></div>' +
       '<div class="wedge-pick-subtitle">Pick a category (' + data.pendingWedges + ' to pick)</div>' +
       '<div class="wedge-pick-grid">';
 

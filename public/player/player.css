@@ -870,6 +870,17 @@ body {
   font-weight: 800;
   font-size: var(--font-size-2xl);
   margin-bottom: var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wedge-pick-title-icon {
+  -webkit-text-fill-color: initial;
+}
+
+.wedge-pick-title-text {
   background: linear-gradient(135deg, #ffd700, #ff8c00);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;

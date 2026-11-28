@@ -657,10 +657,10 @@
     const popup = document.createElement('div');
     popup.className = 'point-popup';
     popup.textContent = '+' + points;
-    popup.style.left = rect.left + rect.width / 2 + 'px';
-    popup.style.top = rect.top + 'px';
+    popup.style.left = Math.min(window.innerWidth - 40, rect.right - 28) + 'px';
+    popup.style.top = Math.max(16, rect.top + 6) + 'px';
     document.body.appendChild(popup);
-    setTimeout(() => popup.remove(), 1300);
+    setTimeout(() => popup.remove(), 1200);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1971,6 +1971,9 @@
       }
       stopTimer();
       if (data.boardComplete && Array.isArray(data.correctIndices)) {
+        document.querySelectorAll('.player-indicator').forEach((el) => {
+          el.classList.remove('answered');
+        });
         data.correctIndices.forEach((idx) => {
           const tile = document.querySelector('.grab-bag-tile[data-index="' + idx + '"]');
           if (tile && !tile.classList.contains('selected-correct')) {
@@ -2472,15 +2475,37 @@
 
   function handleForceSkip() {
     if (currentScreen === 'lobby' || currentScreen === 'gameOver') return;
-    // Force advance — clears all timers and tells server to move on
+    // Scope force-skip to the current screen's server state so pressing N near an
+    // auto-transition (e.g. ROUND_INTRO -> QUESTION_ACTIVE) never double-skips Question 1.
+    const skipStateMap = {
+      roundIntro: GAME_STATES.ROUND_INTRO,
+      answerReveal: GAME_STATES.ANSWER_REVEAL,
+      roundResults: GAME_STATES.ROUND_RESULTS,
+      finalWagerStake: GAME_STATES.FINAL_WAGER_STAKE,
+      finalWagerQuestion: GAME_STATES.FINAL_WAGER_QUESTION,
+      finalWagerReveal: GAME_STATES.FINAL_WAGER_REVEAL,
+      endgame: GAME_STATES.ENDGAME,
+    };
+    if (typeof IMPOSTER_STATES !== 'undefined') {
+      skipStateMap.imposterRoleReveal = IMPOSTER_STATES.ROLE_REVEAL;
+      skipStateMap.imposterClues = IMPOSTER_STATES.CLUES;
+      skipStateMap.imposterIntermission = IMPOSTER_STATES.INTERMISSION;
+      skipStateMap.imposterDiscussion = IMPOSTER_STATES.DISCUSSION;
+      skipStateMap.imposterVoting = IMPOSTER_STATES.VOTING;
+      skipStateMap.imposterVoteReveal = IMPOSTER_STATES.VOTE_REVEAL;
+      skipStateMap.imposterGuess = IMPOSTER_STATES.IMPOSTER_GUESS;
+      skipStateMap.imposterRoundResults = IMPOSTER_STATES.ROUND_RESULTS;
+    }
+    const scopedFromState = skipStateMap[currentScreen];
+
     clearTimeout(autoAdvanceTimeout);
     clearInterval(autoAdvanceInterval);
     clearTimeout(roundIntroTimeout);
     clearInterval(roundIntroInterval);
     stopTimer();
     stopImposterTimer();
-    advanceFromServer();
-    console.log('[Host] Force-skipped via N key');
+    advanceFromServer(scopedFromState);
+    console.log('[Host] Force-skipped via N key' + (scopedFromState ? ' (' + scopedFromState + ')' : ''));
   }
 
   function handleSpacePress() {
