@@ -2728,7 +2728,10 @@
 
     // Prevent text selection on buttons
     document.addEventListener('selectstart', function (e) {
-      if (e.target.closest('button')) {
+      var el = e.target && typeof e.target.closest === 'function'
+        ? e.target
+        : (e.target && e.target.parentElement);
+      if (el && typeof el.closest === 'function' && el.closest('button')) {
         e.preventDefault();
       }
     });
