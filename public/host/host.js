@@ -780,19 +780,12 @@
 
     // Visual progress bar (4 seconds — server owns the auto-advance timer)
     const progressFill = $('#roundIntroProgress');
-    progressFill.style.width = '0%';
-    let elapsed = 0;
     const totalMs = 4000;
-    const step = 50;
-
-    roundIntroInterval = setInterval(() => {
-      elapsed += step;
-      progressFill.style.width = Math.min(100, (elapsed / totalMs) * 100) + '%';
-    }, step);
-
-    roundIntroTimeout = setTimeout(() => {
-      clearInterval(roundIntroInterval);
-    }, totalMs);
+    progressFill.style.transition = 'none';
+    progressFill.style.width = '0%';
+    void progressFill.offsetWidth;
+    progressFill.style.transition = 'width ' + totalMs + 'ms linear';
+    progressFill.style.width = '100%';
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1774,19 +1767,15 @@
     clearInterval(autoAdvanceInterval);
 
     const fill = $(barSelector || '#revealAdvanceBar');
-    if (!fill) return;
-
-    let elapsed = 0;
-    const step = 50;
-    fill.style.width = '0%';
-
-    autoAdvanceInterval = setInterval(() => {
-      elapsed += step;
-      fill.style.width = Math.min(100, (elapsed / durationMs) * 100) + '%';
-    }, step);
+    if (fill) {
+      fill.style.transition = 'none';
+      fill.style.width = '0%';
+      void fill.offsetWidth;
+      fill.style.transition = 'width ' + durationMs + 'ms linear';
+      fill.style.width = '100%';
+    }
 
     autoAdvanceTimeout = setTimeout(() => {
-      clearInterval(autoAdvanceInterval);
       if (emitOnComplete !== false) {
         advanceFromServer(fromState);
       }
