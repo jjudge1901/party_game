@@ -207,6 +207,15 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
   const m = getModel();
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    if (signal && signal.aborted) {
+      throw new Error('Gemini API request aborted');
+    }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
     try {
       const request = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -219,20 +228,35 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
       if (systemInstruction) {
         request.systemInstruction = systemInstruction;
       }
-      const result = await m.generateContent(request);
+      const result = await m.generateContent(request, {
+        signal: controller.signal,
+        timeout: 15000,
+      });
 
       const text = result.response.text();
       return JSON.parse(text);
     } catch (err) {
       const msg = err && err.message ? err.message : String(err);
-      const isNonRetryable = /\[40[123]\s*\]|API key not valid|prepayment credits are depleted/i.test(msg);
+      const isExternalAborted = Boolean(signal && signal.aborted);
+      const isAbortErr = isExternalAborted || (err && err.name === 'AbortError') || /abort/i.test(msg);
+      const isNonRetryable = isAbortErr || /\[40[123]\s*\]|API key not valid|prepayment credits are depleted/i.test(msg);
       const isLastAttempt = attempt === MAX_RETRIES - 1 || isNonRetryable;
       if (isLastAttempt) {
         throw new Error(`Gemini API failed${isNonRetryable ? '' : ` after ${MAX_RETRIES} retries`}: ${msg}`);
       }
       const delay = BASE_DELAY_MS * Math.pow(2, attempt);
       console.warn(`Gemini API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, msg);
-      await new Promise(resolve => setTimeout(resolve, delay));
+      await new Promise((resolve) => {
+        const t = setTimeout(resolve, delay);
+        if (signal) {
+          signal.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+        }
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      if (signal) {
+        signal.removeEventListener('abort', onExternalAbort);
+      }
     }
   }
 }
