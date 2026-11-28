@@ -336,6 +336,29 @@ class GameManager {
         this.grabBagState.eliminatedPlayers.add(newId);
       }
     }
+    if (this.lastGrabBagTurnPayload && this.lastGrabBagTurnPayload.currentPlayerId === oldId) {
+      this.lastGrabBagTurnPayload.currentPlayerId = newId;
+    }
+    if (this.lastAnswerRevealPayload && Array.isArray(this.lastAnswerRevealPayload.results)) {
+      for (const r of this.lastAnswerRevealPayload.results) {
+        if (r && r.playerId === oldId) r.playerId = newId;
+      }
+    }
+    if (this.lastGameOverPayload) {
+      if (Array.isArray(this.lastGameOverPayload.finalScores)) {
+        for (const s of this.lastGameOverPayload.finalScores) {
+          if (s && s.id === oldId) s.id = newId;
+        }
+      }
+      if (Array.isArray(this.lastGameOverPayload.awards)) {
+        for (const a of this.lastGameOverPayload.awards) {
+          if (a && a.playerId === oldId) a.playerId = newId;
+        }
+      }
+      if (this.lastGameOverPayload.winner && this.lastGameOverPayload.winner.id === oldId) {
+        this.lastGameOverPayload.winner.id = newId;
+      }
+    }
     this.finalWager.rebindPlayerId(oldId, newId);
   }
 
@@ -1571,8 +1594,9 @@ class GameManager {
 
     // Start steal answer timer
     this._scheduleStealTimer(5000, async () => {
-      // Time's up for steal attempt — record miss and reveal answer
-      this.answers.set(playerId, { answer: null, timestamp: Date.now(), isSteal: true });
+      // Time's up for steal attempt — record miss under live rebound buzzer ID and reveal answer
+      const activeBuzzerId = this.stealBuzzWinnerId || playerId;
+      this.answers.set(activeBuzzerId, { answer: null, timestamp: Date.now(), isSteal: true });
       await this.revealAnswer();
     });
   }
@@ -2059,11 +2083,13 @@ class GameManager {
     // Start per-pick timer — timing out eliminates the active player so a solo survivor cannot loop forever
     this._scheduleTimer(roundModule.config.perPickSeconds * 1000, () => {
       if (!this.grabBagState) return;
-      this.grabBagState.eliminatedPlayers.add(currentPlayerId);
+      const liveTurnId = this.grabBagState.turnOrder[this.grabBagState.currentTurn] || currentPlayerId;
+      const livePlayer = this.players.get(liveTurnId);
+      this.grabBagState.eliminatedPlayers.add(liveTurnId);
       this.io.emit(EVENTS.GAME_GRAB_BAG_PICK, {
         grabBagPick: true,
-        playerId: currentPlayerId,
-        playerName: currentPlayer ? currentPlayer.name : 'Unknown',
+        playerId: liveTurnId,
+        playerName: livePlayer ? livePlayer.name : (currentPlayer ? currentPlayer.name : 'Unknown'),
         optionIndex: null,
         correct: false,
         points: 0,
