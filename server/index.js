@@ -23,7 +23,7 @@ const GameManager = require('./gameManager');
 const ImposterManager = require('./imposterManager');
 
 const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? Number(process.env.PORT) : 3000;
-let activePort = Number.isFinite(PORT) ? PORT : 3000;
+let activePort = (Number.isInteger(PORT) && PORT >= 0 && PORT <= 65535) ? PORT : 3000;
 
 // ─── Express Setup ──────────────────────────────────────────
 
@@ -418,6 +418,12 @@ io.on('connection', (socket) => {
 // ─── Start Server ──────────────────────────────────────────
 
 async function start() {
+  if (typeof server.on === 'function') {
+    server.on('error', (err) => {
+      console.error(`[Server] Failed to listen on port ${activePort}:`, err && err.message ? err.message : err);
+      process.exitCode = 1;
+    });
+  }
   server.listen(activePort, '0.0.0.0', async () => {
     const addr = typeof server.address === 'function' ? server.address() : null;
     if (addr && typeof addr.port === 'number') {
