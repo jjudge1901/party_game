@@ -12,6 +12,7 @@ scratch/*
 *.key
 
 # Runtime & OS
+data/.recent-questions.json
 __pycache__/
 *.pyc
 node_modules/

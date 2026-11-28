@@ -30,8 +30,116 @@ function shuffleCopy(arr) {
   return copy;
 }
 
+const HISTORY_PATH = path.join(__dirname, '..', 'data', '.recent-questions.json');
+const MAX_USED_QUESTIONS = 600;
+const MAX_USED_ANSWERS = 600;
+const MAX_USED_HINTS = 180;
+
 function normalizeQuestionKey(q) {
   return String((q && q.question) || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim();
+}
+
+function extractAnswerKey(q, roundType) {
+  if (!q || typeof q !== 'object') return '';
+  let raw = '';
+  if (roundType === 'grabBag') {
+    raw = String(q.question || '')
+      .toLowerCase()
+      .replace(/^which of these (are|is|were|belong to|come from)\s+/i, '')
+      .replace(/[^a-z0-9]/g, '');
+  } else if (roundType === 'closeCall' && Array.isArray(q.rankedAnswers) && q.rankedAnswers[0]) {
+    raw = String(q.rankedAnswers[0]).toLowerCase().replace(/[^a-z0-9]/g, '');
+  } else if (typeof q.answer === 'string' && q.answer.trim()) {
+    raw = q.answer.toLowerCase().replace(/^(the|a|an)\s+/i, '').replace(/[^a-z0-9]/g, '');
+  } else if (Array.isArray(q.options) && Number.isInteger(q.correctIndex) && q.options[q.correctIndex] != null) {
+    raw = String(q.options[q.correctIndex]).toLowerCase().replace(/^(the|a|an)\s+/i, '').replace(/[^a-z0-9]/g, '');
+  }
+  if (!raw || raw.length < 3 || /^\d+$/.test(raw)) return '';
+  return `${roundType || 'any'}:${raw}`;
+}
+
+function extractQuestionHint(q, roundType) {
+  if (!q || typeof q !== 'object') return '';
+  if (roundType === 'grabBag') {
+    const subj = String(q.question || '')
+      .replace(/^which of these (are|is|were|belong to)\s+/i, '')
+      .replace(/[?.!]+$/, '')
+      .trim()
+      .slice(0, 42);
+    return subj ? `GrabBag: ${subj}` : '';
+  }
+  if (roundType === 'closeCall') {
+    const top = Array.isArray(q.rankedAnswers) && q.rankedAnswers[0] ? String(q.rankedAnswers[0]).trim() : '';
+    const promptShort = String(q.question || '').replace(/[?.!]+$/, '').trim().slice(0, 32);
+    if (promptShort && top) return `${promptShort} (${top})`.slice(0, 48);
+    return top.slice(0, 40);
+  }
+  const ans = q.answer
+    || (Array.isArray(q.options) && Number.isInteger(q.correctIndex) && q.options[q.correctIndex])
+    || '';
+  return String(ans).trim().slice(0, 40);
+}
+
+function addBoundedToSet(set, value, maxSize) {
+  if (!set || !value) return;
+  if (set.has(value)) set.delete(value);
+  set.add(value);
+  while (set.size > maxSize) {
+    const oldest = set.values().next().value;
+    set.delete(oldest);
+  }
+}
+
+function recordQuestionsIntoHistory(questions, roundType, usedQuestions, usedAnswerKeys, usedQuestionHints) {
+  if (!Array.isArray(questions)) return;
+  for (const q of questions) {
+    const qKey = normalizeQuestionKey(q);
+    addBoundedToSet(usedQuestions, qKey, MAX_USED_QUESTIONS);
+    const aKey = extractAnswerKey(q, roundType);
+    addBoundedToSet(usedAnswerKeys, aKey, MAX_USED_ANSWERS);
+    const hint = extractQuestionHint(q, roundType);
+    if (hint && Array.isArray(usedQuestionHints)) {
+      const lower = hint.toLowerCase();
+      if (!usedQuestionHints.some((h) => String(h).toLowerCase() === lower)) {
+        usedQuestionHints.push(hint);
+        while (usedQuestionHints.length > MAX_USED_HINTS) {
+          usedQuestionHints.shift();
+        }
+      }
+    }
+  }
+}
+
+function loadPersistedHistory() {
+  try {
+    if (!fs.existsSync(HISTORY_PATH)) {
+      return { usedQuestions: [], usedAnswerKeys: [], usedQuestionHints: [] };
+    }
+    const parsed = JSON.parse(fs.readFileSync(HISTORY_PATH, 'utf8'));
+    return {
+      usedQuestions: Array.isArray(parsed.usedQuestions) ? parsed.usedQuestions.slice(-MAX_USED_QUESTIONS) : [],
+      usedAnswerKeys: Array.isArray(parsed.usedAnswerKeys) ? parsed.usedAnswerKeys.slice(-MAX_USED_ANSWERS) : [],
+      usedQuestionHints: Array.isArray(parsed.usedQuestionHints) ? parsed.usedQuestionHints.slice(-MAX_USED_HINTS) : [],
+    };
+  } catch (_) {
+    return { usedQuestions: [], usedAnswerKeys: [], usedQuestionHints: [] };
+  }
+}
+
+let saveHistoryTimer = null;
+function savePersistedHistory(usedQuestions, usedAnswerKeys, usedQuestionHints) {
+  if (saveHistoryTimer) clearTimeout(saveHistoryTimer);
+  saveHistoryTimer = setTimeout(() => {
+    saveHistoryTimer = null;
+    const payload = JSON.stringify({
+      usedQuestions: Array.from(usedQuestions || []).slice(-MAX_USED_QUESTIONS),
+      usedAnswerKeys: Array.from(usedAnswerKeys || []).slice(-MAX_USED_ANSWERS),
+      usedQuestionHints: (Array.isArray(usedQuestionHints) ? usedQuestionHints : []).slice(-MAX_USED_HINTS),
+      updatedAt: new Date().toISOString(),
+    });
+    fs.promises.writeFile(HISTORY_PATH, payload, 'utf8').catch(() => {});
+  }, 250);
+  if (typeof saveHistoryTimer.unref === 'function') saveHistoryTimer.unref();
 }
 
 function pickFromPool(pool, count, usedQuestions, preferredCategoryName = null) {
@@ -105,25 +213,97 @@ function pickOfflineFinalWagerQuestion(difficulty, usedQuestions = new Set()) {
 }
 
 /**
- * Generate a single round's questions with optional offline fallback and dedup filtering.
+ * Generate a single round's questions with optional offline fallback and live post-generation dedup.
  */
 async function generateSingleRound(roundDef, difficulty, options = {}) {
   const count = ROUND_QUESTION_COUNTS[roundDef.roundType] || 5;
   const categoryName = roundDef.roundType === 'switchagories'
     ? 'all categories'
     : getCategoryName(roundDef.category);
+  const usedQ = options.usedQuestions instanceof Set ? options.usedQuestions : null;
+  const usedA = options.usedAnswerKeys instanceof Set ? options.usedAnswerKeys : null;
+  const usedHints = Array.isArray(options.usedQuestionHints) ? options.usedQuestionHints : null;
+
+  const isDuplicate = (q, batchQKeys, batchAKeys) => {
+    const qKey = normalizeQuestionKey(q);
+    if (qKey && ((usedQ && usedQ.has(qKey)) || batchQKeys.has(qKey))) return true;
+    const aKey = extractAnswerKey(q, roundDef.roundType);
+    if (aKey && ((usedA && usedA.has(aKey)) || batchAKeys.has(aKey))) return true;
+    return false;
+  };
 
   try {
     const raw = await geminiClient.generateQuestions(categoryName, roundDef.roundType, difficulty, count, {
       customTopic: options.customTopic || '',
-      usedQuestionHints: options.usedQuestionHints || [],
+      usedQuestionHints: usedHints || [],
       signal: options.signal || null,
     });
     const validated = validateQuestions(raw, roundDef.roundType);
+
+    // Post-generation deduplication against cross-game history + intra-batch repeats
+    const batchQKeys = new Set();
+    const batchAKeys = new Set();
+    const fresh = [];
+    const rejectedHints = [];
+
+    for (const q of validated) {
+      if (isDuplicate(q, batchQKeys, batchAKeys)) {
+        const rh = extractQuestionHint(q, roundDef.roundType);
+        if (rh) rejectedHints.push(rh);
+      } else {
+        const qKey = normalizeQuestionKey(q);
+        const aKey = extractAnswerKey(q, roundDef.roundType);
+        if (qKey) batchQKeys.add(qKey);
+        if (aKey) batchAKeys.add(aKey);
+        fresh.push(q);
+      }
+    }
+
+    // If duplicates were filtered out (for non-switchagories rounds), do 1 fast targeted top-up call
+    const rejectedCount = validated.length - fresh.length;
+    const needed = rejectedCount > 0 ? Math.min(rejectedCount, Math.max(0, count - fresh.length)) : 0;
+    if (needed > 0 && roundDef.roundType !== 'switchagories' && !(options.signal && options.signal.aborted)) {
+      try {
+        const extraAvoid = (usedHints || []).concat(
+          rejectedHints,
+          fresh.map((q) => extractQuestionHint(q, roundDef.roundType)).filter(Boolean)
+        );
+        const topUpRaw = await geminiClient.generateQuestions(categoryName, roundDef.roundType, difficulty, needed, {
+          customTopic: options.customTopic || '',
+          usedQuestionHints: extraAvoid,
+          signal: options.signal || null,
+        });
+        const topUpValidated = validateQuestions(topUpRaw, roundDef.roundType);
+        for (const q of topUpValidated) {
+          if (fresh.length >= count) break;
+          if (!isDuplicate(q, batchQKeys, batchAKeys)) {
+            const qKey = normalizeQuestionKey(q);
+            const aKey = extractAnswerKey(q, roundDef.roundType);
+            if (qKey) batchQKeys.add(qKey);
+            if (aKey) batchAKeys.add(aKey);
+            fresh.push(q);
+          }
+        }
+      } catch (topUpErr) {
+        console.warn(`[QuestionGen] Dedup top-up skipped for ${roundDef.roundType}: ${topUpErr.message}`);
+      }
+    }
+
+    // Backfill any still-missing slots (e.g. if top-up still collided) so round always has full question count
+    if (fresh.length < count) {
+      for (const q of validated) {
+        if (fresh.length >= count) break;
+        if (!fresh.includes(q)) fresh.push(q);
+      }
+    }
+
+    // Immediately record accepted questions so subsequent parallel/future rounds won't repeat them
+    recordQuestionsIntoHistory(fresh, roundDef.roundType, usedQ, usedA, usedHints);
+
     return {
       roundType: roundDef.roundType,
       category: roundDef.category,
-      questions: validated,
+      questions: fresh,
       fallbackUsed: false,
     };
   } catch (err) {
@@ -138,6 +318,7 @@ async function generateSingleRound(roundDef, difficulty, options = {}) {
       count,
       options.usedQuestions
     );
+    recordQuestionsIntoHistory(offlineQs, roundDef.roundType, usedQ, usedA, usedHints);
     return {
       roundType: roundDef.roundType,
       category: roundDef.category,
@@ -431,4 +612,9 @@ module.exports = {
   getCategoryName,
   validateQuestions,
   ROUND_QUESTION_COUNTS,
+  extractAnswerKey,
+  extractQuestionHint,
+  recordQuestionsIntoHistory,
+  loadPersistedHistory,
+  savePersistedHistory,
 };

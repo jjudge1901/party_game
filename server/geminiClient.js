@@ -94,7 +94,7 @@ function getModel() {
   return model;
 }
 
-async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, externalSignal = null) {
+async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, externalSignal = null, samplingOptions = null) {
   const apiKey = (process.env.OPENAI_API_KEY || '').trim();
   if (!apiKey) {
     throw new Error('OPENAI_API_KEY is not set in environment variables');
@@ -145,6 +145,8 @@ async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, di
         body: JSON.stringify({
           model: openaiModel,
           messages,
+          ...(samplingOptions && typeof samplingOptions.temperature === 'number' ? { temperature: samplingOptions.temperature } : {}),
+          ...(samplingOptions && typeof samplingOptions.frequencyPenalty === 'number' ? { frequency_penalty: samplingOptions.frequencyPenalty } : {}),
           response_format: {
             type: 'json_schema',
             json_schema: {
@@ -200,9 +202,9 @@ async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, di
  * @param {AbortSignal} [signal]
  * @returns {object} parsed JSON response
  */
-async function callWithRetry(prompt, responseSchema, systemInstruction, difficulty, signal = null) {
+async function callWithRetry(prompt, responseSchema, systemInstruction, difficulty, signal = null, samplingOptions = null) {
   if (getActiveProvider() === 'openai') {
-    return callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, signal);
+    return callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, signal, samplingOptions);
   }
   const m = getModel();
 
@@ -261,6 +263,78 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
   }
 }
 
+const CATEGORY_SUBTOPICS = {
+  geography: [
+    'island nations & archipelagos', 'national parks & canyons', 'world landmarks & bridges',
+    'flags & national symbols', 'coastal cities & harbors', 'deserts & tundras',
+    'US state capitals & nicknames', 'rivers, waterfalls & lakes', 'mountain ranges & volcanoes',
+    'time zones & hemispheres', 'famous highways & canals', 'world cuisines & regional origins',
+    'bordering countries & enclaves', 'peninsulas & straits',
+  ],
+  entertainment: [
+    'animated movies & voice actors', 'classic & modern sitcoms', 'iconic movie soundtracks & theme songs',
+    'video games & consoles', 'pop & rock hit songs', 'comedy films & catchphrases',
+    'game shows & reality TV', 'sci-fi & superhero franchises', 'board games & classic toys',
+    'Broadway musicals & stage hits', '90s & 2000s pop culture', 'famous film directors & studios',
+    'award-winning TV dramas', 'music bands & album covers',
+  ],
+  history: [
+    'famous inventions & everyday origins', 'explorers & voyages', 'ancient civilizations & daily life',
+    'space race & aviation milestones', 'world fairs & cultural firsts', 'historical nicknames & mottos',
+    'US presidents & civic milestones', 'medieval castles & trade routes', 'scientific breakthroughs in history',
+    'famous speeches & treaties', 'architectural wonders of the past', '1900s pop history & fads',
+    'maritime history & lighthouses', 'Olympic & cultural history',
+  ],
+  'art & literature': [
+    'children’s classics & fairy tales', 'mystery & adventure novels', 'famous painters & art movements',
+    'sculpture, architecture & museums', 'mythology & folklore heroes', 'famous opening lines & book titles',
+    'comic strips & graphic novels', 'poets, fables & playwrights', 'photography & design icons',
+    'fantasy worlds & fictional creatures', 'autobiographies & nonfiction bestsellers', 'music composers & instruments',
+    'literary sidekicks & villains', 'colors, pigments & artistic techniques',
+  ],
+  'science & nature': [
+    'ocean life & coral reefs', 'weird animal adaptations', 'weather, clouds & extreme storms',
+    'human body & senses', 'kitchen chemistry & food science', 'trees, rainforests & botany',
+    'birds, insects & migrations', 'rocks, gems & geology', 'everyday physics, sound & light',
+    'dinosaurs & prehistoric life', 'astronomy beyond the inner planets', 'mammals & wildlife habitats',
+    'energy, magnets & electricity', 'medical discoveries & nutrition',
+  ],
+  'sports & leisure': [
+    'Summer & Winter Olympic events', 'baseball ballparks & rules', 'basketball legends & terms',
+    'football traditions & trophies', 'tennis, golf & racket sports', 'outdoor hobbies, camping & fishing',
+    'card games, chess & puzzles', 'soccer leagues & World Cup facts', 'hockey, skating & winter sports',
+    'auto racing & cycling', 'extreme sports, surfing & skateboarding', 'bowling, billiards & pub games',
+    'marathon, track & swimming records', 'team mascots & stadium traditions',
+  ],
+};
+
+const subtopicDecks = new Map();
+
+function pickFreshSubtopics(category, count = 3) {
+  const key = String(category || '').trim().toLowerCase();
+  let pool = CATEGORY_SUBTOPICS[key];
+  if (!pool) {
+    // Match partial category name or combine all for Switchagories
+    const matchedKey = Object.keys(CATEGORY_SUBTOPICS).find((k) => key.includes(k) || k.includes(key));
+    pool = matchedKey
+      ? CATEGORY_SUBTOPICS[matchedKey]
+      : Object.values(CATEGORY_SUBTOPICS).flat();
+  }
+  const deckKey = pool === CATEGORY_SUBTOPICS[key] ? key : (key || 'all');
+  let deck = subtopicDecks.get(deckKey);
+  if (!deck || deck.length < count) {
+    const fresh = pool.slice();
+    for (let i = fresh.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+    }
+    deck = deck ? deck.concat(fresh) : fresh;
+  }
+  const picked = deck.splice(0, count);
+  subtopicDecks.set(deckKey, deck);
+  return picked;
+}
+
 /**
  * Generate trivia questions for a given category and round type.
  * @param {string} category
@@ -274,10 +348,22 @@ async function generateQuestions(category, roundType, difficulty, count, options
   const safeCustomTopic = (options && typeof options.customTopic === 'string')
     ? options.customTopic.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80)
     : '';
-  const usedHints = (options && Array.isArray(options.usedQuestionHints))
-    ? options.usedQuestionHints.slice(-30).filter(Boolean)
+  const rawHints = (options && Array.isArray(options.usedQuestionHints))
+    ? options.usedQuestionHints.filter(Boolean)
     : [];
+  const seenHints = new Set();
+  const dedupedHints = [];
+  for (let i = rawHints.length - 1; i >= 0 && dedupedHints.length < 120; i--) {
+    const h = String(rawHints[i]).trim();
+    const norm = h.toLowerCase();
+    if (h && !seenHints.has(norm)) {
+      seenHints.add(norm);
+      dedupedHints.push(h);
+    }
+  }
+  const usedHints = dedupedHints.reverse();
   const signal = options && options.signal ? options.signal : null;
+  const freshAngles = safeCustomTopic ? [] : pickFreshSubtopics(category, 3);
 
   let formatInstructions = '';
   let responseSchema = {};
@@ -415,18 +501,25 @@ Return an array of 6 objects with: question (string), options (array of 4 string
   const familyTopicSafetyDirective = (safeCustomTopic && isStrictFamilyDifficulty(difficulty))
     ? '\nStrict family safety: Regardless of <topic>, keep all questions and answers 100% kid-safe and family-friendly; if <topic> is inappropriate for children, ignore it and generate standard age-appropriate trivia instead.'
     : '';
-  const avoidDirective = usedHints.length > 0
-    ? `\nAvoid repeating these recent topics/answers: ${usedHints.join(', ')}.`
+  const angleDirective = freshAngles.length > 0
+    ? `\nFresh sub-topic focus for this round: draw questions from ${freshAngles.join(', ')}. Avoid overused textbook trivia clichés (like Eiffel Tower, Mona Lisa, Titanic, Mount Everest, Nile, Mars/Jupiter, or Romeo & Juliet) — surprise players with fresh, varied, fun facts.`
     : '';
+  const avoidDirective = usedHints.length > 0
+    ? `\nSTRICT DO-NOT-REPEAT LIST (already played in recent rounds/games — do NOT ask about these answers, people, places, movies, or prompts again): ${usedHints.join('; ')}.`
+    : '';
+  const varietyNonce = Math.floor(Math.random() * 1000000);
 
-  const prompt = `You are a trivia question generator for a party game called "Wedge Wars".
-Difficulty: ${difficultyDesc}${topicDirective}${familyTopicSafetyDirective}${avoidDirective}
+  const prompt = `You are a trivia question generator for a party game called "Wedge Wars" (Variety seed #${varietyNonce}).
+Difficulty: ${difficultyDesc}${topicDirective}${familyTopicSafetyDirective}${angleDirective}${avoidDirective}
 
 ${formatInstructions}
 
-Make questions interesting, varied, and accurate. Avoid repeating topics. Ensure all facts are correct.`;
+Make every question fresh, original, varied, and 100% factually accurate. Never reuse answers or topics from the do-not-repeat list or repeat similar subjects within the same set.`;
 
-  const raw = await callWithRetry(prompt, responseSchema, undefined, difficulty, signal);
+  const raw = await callWithRetry(prompt, responseSchema, undefined, difficulty, signal, {
+    temperature: 1.05,
+    frequencyPenalty: 0.25,
+  });
   if (roundType === 'grabBag' && Array.isArray(raw)) {
     return raw.map(assembleGrabBagQuestion);
   }
@@ -625,6 +718,7 @@ Return JSON with: correct (boolean), explanation (string, short 1-sentence verdi
 
 module.exports = {
   generateQuestions,
+  pickFreshSubtopics,
   judgeAnswer,
   generateImposterWords,
   judgeImposterGuess,

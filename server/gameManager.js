@@ -10,7 +10,9 @@ const { EVENTS, CATEGORIES, ROUND_TYPES, AVATAR_EMOJIS, GAME_STATES, ENDGAME_TYP
 const {
   generateAllQuestions,
   createRoundStream,
-  pickOfflineFinalWagerQuestion,
+  recordQuestionsIntoHistory,
+  loadPersistedHistory,
+  savePersistedHistory,
 } = require('./questionGenerator');
 const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
@@ -76,7 +78,9 @@ class GameManager {
     this.sessionEpoch = 0;
     this.roundStream = null;
     this.usedQuestions = new Set();
+    this.usedAnswerKeys = new Set();
     this.usedQuestionHints = [];
+    this.persistHistory = false;
     this.customTopic = '';
     this.offlineFallbackActive = false;
     this.allowOfflineFallback = false;
@@ -448,6 +452,7 @@ class GameManager {
         this.roundStream = createRoundStream(roundDefs, this.difficulty, {
           customTopic: this.customTopic,
           usedQuestions: this.usedQuestions,
+          usedAnswerKeys: this.usedAnswerKeys,
           usedQuestionHints: this.usedQuestionHints,
           allowOfflineFallback: this.allowOfflineFallback,
           onRoundReady: (idx, roundResult) => {
@@ -1689,24 +1694,25 @@ class GameManager {
   // Private Helpers
   // ───────────────────────────────────────────────────────────
 
+  enablePersistentHistory() {
+    this.persistHistory = true;
+    const saved = loadPersistedHistory();
+    saved.usedQuestions.forEach((k) => this.usedQuestions.add(k));
+    saved.usedAnswerKeys.forEach((k) => this.usedAnswerKeys.add(k));
+    this.usedQuestionHints = saved.usedQuestionHints.slice();
+  }
+
   _recordUsedQuestions(roundResult) {
     if (!roundResult || !Array.isArray(roundResult.questions)) return;
-    for (const q of roundResult.questions) {
-      const qKey = String((q && q.question) || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim();
-      if (qKey) {
-        if (this.usedQuestions.has(qKey)) this.usedQuestions.delete(qKey);
-        this.usedQuestions.add(qKey);
-        while (this.usedQuestions.size > 500) {
-          const oldest = this.usedQuestions.values().next().value;
-          this.usedQuestions.delete(oldest);
-        }
-      }
-      const hint = (q && (q.answer || (Array.isArray(q.options) && q.options[q.correctIndex]) || (Array.isArray(q.rankedAnswers) && q.rankedAnswers[0]))) || '';
-      const cleanHint = String(hint).trim().slice(0, 40);
-      if (cleanHint && !this.usedQuestionHints.includes(cleanHint)) {
-        this.usedQuestionHints.push(cleanHint);
-        if (this.usedQuestionHints.length > 40) this.usedQuestionHints.shift();
-      }
+    recordQuestionsIntoHistory(
+      roundResult.questions,
+      roundResult.roundType,
+      this.usedQuestions,
+      this.usedAnswerKeys,
+      this.usedQuestionHints
+    );
+    if (this.persistHistory && !this.testMode) {
+      savePersistedHistory(this.usedQuestions, this.usedAnswerKeys, this.usedQuestionHints);
     }
   }
 

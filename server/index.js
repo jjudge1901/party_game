@@ -139,6 +139,7 @@ const io = new Server(server, {
 });
 
 const gameManager = new GameManager(io);
+gameManager.enablePersistentHistory();
 const imposterManager = new ImposterManager(io, gameManager);
 
 let selectedGame = 'wedgeWars'; // 'wedgeWars' | 'imposter'
