@@ -115,6 +115,13 @@
               </div>
               <p class="setting-hint" id="modeHint"></p>
             </div>
+
+            <div class="setting-group ww-customize-group">
+              <button type="button" id="wwCustomizeBtn" class="btn btn-glass ww-customize-btn">
+                <span class="ww-customize-btn-label">⚙️ Customize</span>
+                <span id="wwCustomizeBadge" class="ww-customize-badge">All 7 rounds · Final Wager ON</span>
+              </button>
+            </div>
           </div>
 
           <!-- Imposter Settings (matches dark-purple 3-tile + modal UX) -->
@@ -331,6 +338,48 @@
       </div>
     </div>
   </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       WEDGE WARS CUSTOMIZE MODAL
+       ══════════════════════════════════════════════════════════ -->
+  <div id="wwCustomizeModal" class="imp-modal-backdrop hidden">
+    <div class="imp-modal-sheet">
+      <div class="imp-sheet-handle"></div>
+      <div class="imp-modal-header">
+        <h2>Customize Wedge Wars</h2>
+        <div class="imp-modal-header-actions">
+          <button type="button" class="imp-clear-btn" id="wwCustomizeResetBtn">Reset</button>
+          <button type="button" class="imp-done-btn" id="wwCustomizeDoneBtn">Done</button>
+        </div>
+      </div>
+
+      <div class="ww-customize-section">
+        <label class="imp-cat-section-label" for="wwCustomTopicInput">CUSTOM THEME / TOPIC (OPTIONAL)</label>
+        <input type="text" id="wwCustomTopicInput" class="imp-text-input" maxlength="80" placeholder="Optional theme (e.g. 90s Movies, Family Inside Jokes)">
+        <p class="ww-customize-note">Works in Live AI mode; ignored in Test/Offline mode.</p>
+      </div>
+
+      <div class="imp-rules-divider"></div>
+
+      <div class="ww-customize-section">
+        <div class="imp-cat-section-label">ROUND TYPES MIXER</div>
+        <div id="wwRoundTypeGrid" class="ww-round-type-grid"></div>
+        <p id="wwRoundTypeHint" class="ww-round-hint"></p>
+      </div>
+
+      <div class="imp-rules-divider"></div>
+
+      <div class="ww-customize-section">
+        <label class="imp-toggle-row">
+          <span class="imp-toggle-left">
+            <span class="imp-toggle-icon">💰</span>
+            <span>Final Wager Finale <small>Dramatic final bet before the winner is crowned</small></span>
+          </span>
+          <input type="checkbox" id="wwFinalWagerToggle" class="imp-switch" checked>
+        </label>
+      </div>
+    </div>
+  </div>
 
   <!-- ══════════════════════════════════════════════════════════
        IMPOSTER MODALS (RULES & CATEGORIES)

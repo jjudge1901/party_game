@@ -2815,3 +2815,190 @@ body.theme-imposter .start-btn:not(:disabled) {
   text-align: center;
   animation: pulse 1.8s ease-in-out infinite;
 }
+
+/* ════════════════════════════════════════════════════════════════
+   WEDGE WARS LOBBY CUSTOMIZER & COMPACT 1280x800 FIT
+   ════════════════════════════════════════════════════════════════ */
+
+.ww-customize-group {
+  margin-top: 2px;
+}
+
+.ww-customize-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 14px !important;
+  border-radius: var(--radius-md) !important;
+  text-align: left;
+  background: rgba(99, 102, 241, 0.12) !important;
+  border: 1px solid rgba(129, 140, 248, 0.35) !important;
+  transition: all 0.2s ease;
+}
+
+.ww-customize-btn:hover {
+  background: rgba(99, 102, 241, 0.22) !important;
+  border-color: rgba(165, 180, 252, 0.6) !important;
+  transform: translateY(-1px);
+}
+
+.ww-customize-btn-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #ffffff;
+}
+
+.ww-customize-badge {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #c7d2fe;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ww-customize-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ww-customize-note {
+  font-size: 0.8rem;
+  color: #a99bc4;
+  line-height: 1.35;
+}
+
+.ww-round-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ww-round-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #1d1435;
+  border: 1.5px solid rgba(200, 162, 255, 0.16);
+  color: #b7a8d4;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.ww-round-chip:hover {
+  background: #271b48;
+  border-color: rgba(200, 162, 255, 0.4);
+  color: #f3ecff;
+}
+
+.ww-round-chip.selected {
+  background: rgba(99, 102, 241, 0.28);
+  border-color: #a5b4fc;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.28);
+}
+
+.ww-round-chip-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.ww-round-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ww-round-hint {
+  min-height: 1.15em;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fca5a5;
+}
+
+@media (max-height: 860px) {
+  .lobby-container {
+    padding: 14px var(--space-xl);
+  }
+
+  .lobby-header {
+    margin-bottom: 10px;
+  }
+
+  .game-selector {
+    margin-bottom: 8px;
+    padding: 4px;
+  }
+
+  .game-selector-btn {
+    padding: 7px 18px;
+    font-size: 0.95rem;
+  }
+
+  .game-title {
+    font-size: 2.15rem;
+  }
+
+  .title-accent {
+    font-size: 2.9rem;
+  }
+
+  .game-subtitle {
+    margin-top: 2px;
+    font-size: 0.88rem;
+  }
+
+  .lobby-settings {
+    padding: 14px 16px;
+    gap: 8px;
+  }
+
+  .settings-panel-body {
+    gap: 8px;
+  }
+
+  .setting-group {
+    gap: 5px;
+  }
+
+  .setting-btn {
+    padding: 6px 10px !important;
+  }
+
+  .difficulty-grid .setting-btn {
+    padding: 6px 4px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .setting-hint {
+    margin-top: 2px;
+    min-height: 1em;
+    font-size: 0.72rem;
+  }
+
+  .ww-customize-btn {
+    padding: 8px 12px !important;
+  }
+
+  .start-btn {
+    padding: 11px var(--space-lg) !important;
+    font-size: 1.05rem !important;
+  }
+
+  .estimated-duration {
+    padding: 6px 10px;
+    margin-top: 2px;
+  }
+}

@@ -51,7 +51,16 @@
   const state = {
     selectedGame: 'wedgeWars', // 'wedgeWars' | 'imposter'
     players: [],
-    settings: { rounds: 5, difficulty: 'standard', testMode: false },
+    settings: {
+      rounds: 5,
+      difficulty: 'standard',
+      testMode: false,
+      customTopic: '',
+      enabledRoundTypes: (typeof ROUND_TYPES !== 'undefined' && Array.isArray(ROUND_TYPES))
+        ? ROUND_TYPES.map((r) => r.id)
+        : ['standard', 'freeText', 'blitz', 'closeCall', 'grabBag', 'switchagories', 'steal'],
+      finalWager: true,
+    },
     imposterSettings: {
       wordsPerGame: 5,
       clueRoundsPerWord: 2,
@@ -1967,6 +1976,7 @@
       if (e.code === 'Escape') {
         $('#imposterRulesModal').classList.add('hidden');
         $('#imposterCategoriesModal').classList.add('hidden');
+        closeWedgeWarsCustomizeModal();
       }
       return;
     }
@@ -2072,6 +2082,11 @@
       qrModal.classList.add('hidden');
       return;
     }
+    const wwModal = $('#wwCustomizeModal');
+    if (wwModal && !wwModal.classList.contains('hidden')) {
+      closeWedgeWarsCustomizeModal();
+      return;
+    }
     const rulesModal = $('#imposterRulesModal');
     if (rulesModal && !rulesModal.classList.contains('hidden')) {
       rulesModal.classList.add('hidden');
@@ -2160,6 +2175,9 @@
         applySelectedGameUI(gameType, true);
       });
     });
+
+    // Wedge Wars Customizer Modal (Custom Topic, 7-Round Mixer, Final Wager)
+    initWedgeWarsCustomizeModal();
 
     // Imposter Settings Controls & Modals
     initImposterLobbyControls();
@@ -2533,6 +2551,176 @@
     $('#impTileRules').textContent = String(rulesOn);
   }
 
+  let wwRoundHintTimer = null;
+
+  function getDefaultWedgeWarsRoundTypeIds() {
+    return (typeof ROUND_TYPES !== 'undefined' && Array.isArray(ROUND_TYPES))
+      ? ROUND_TYPES.map((r) => r.id)
+      : ['standard', 'freeText', 'blitz', 'closeCall', 'grabBag', 'switchagories', 'steal'];
+  }
+
+  function updateWedgeWarsCustomizeBadge() {
+    const badge = $('#wwCustomizeBadge');
+    if (!badge) return;
+    const totalTypes = getDefaultWedgeWarsRoundTypeIds().length;
+    const enabledCount = state.settings.enabledRoundTypes.length;
+    const roundPart = enabledCount >= totalTypes
+      ? 'All ' + totalTypes + ' rounds'
+      : enabledCount + '/' + totalTypes + ' rounds';
+    const topic = (state.settings.customTopic || '').trim();
+    if (topic) {
+      const shortTopic = topic.length > 18 ? topic.slice(0, 17) + '…' : topic;
+      badge.textContent = '✨ ' + shortTopic + ' · ' + roundPart + ' · ' + (state.settings.finalWager ? 'Wager ON' : 'Wager OFF');
+    } else {
+      badge.textContent = roundPart + ' · ' + (state.settings.finalWager ? 'Final Wager ON' : 'Final Wager OFF');
+    }
+  }
+
+  function syncWedgeWarsRoundChips() {
+    const enabledSet = new Set(state.settings.enabledRoundTypes);
+    $$('#wwRoundTypeGrid .ww-round-chip').forEach((chip) => {
+      const id = chip.getAttribute('data-round-type');
+      const isSelected = enabledSet.has(id);
+      chip.classList.toggle('selected', isSelected);
+      chip.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    });
+  }
+
+  function clearWedgeWarsRoundHint() {
+    clearTimeout(wwRoundHintTimer);
+    wwRoundHintTimer = null;
+    const hint = $('#wwRoundTypeHint');
+    if (hint) hint.textContent = '';
+  }
+
+  function closeWedgeWarsCustomizeModal() {
+    const modal = $('#wwCustomizeModal');
+    const topicInput = $('#wwCustomTopicInput');
+    if (topicInput) {
+      const cleaned = (topicInput.value || '').trim().slice(0, 80);
+      state.settings.customTopic = cleaned;
+      topicInput.value = cleaned;
+      if (document.activeElement === topicInput) {
+        topicInput.blur();
+      }
+    }
+    if (modal) {
+      modal.classList.add('hidden');
+    }
+    clearWedgeWarsRoundHint();
+    updateWedgeWarsCustomizeBadge();
+    updateEstimatedDuration();
+  }
+
+  function initWedgeWarsCustomizeModal() {
+    const openBtn = $('#wwCustomizeBtn');
+    const modal = $('#wwCustomizeModal');
+    const doneBtn = $('#wwCustomizeDoneBtn');
+    const resetBtn = $('#wwCustomizeResetBtn');
+    const topicInput = $('#wwCustomTopicInput');
+    const roundGrid = $('#wwRoundTypeGrid');
+    const roundHint = $('#wwRoundTypeHint');
+    const finalWagerToggle = $('#wwFinalWagerToggle');
+
+    if (roundGrid) {
+      const roundDefs = (typeof ROUND_TYPES !== 'undefined' && Array.isArray(ROUND_TYPES))
+        ? ROUND_TYPES
+        : getDefaultWedgeWarsRoundTypeIds().map((id) => ({ id: id, name: id }));
+
+      roundGrid.innerHTML = '';
+      roundDefs.forEach((rt) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'ww-round-chip';
+        chip.setAttribute('data-round-type', rt.id);
+        const icon = ROUND_TYPE_ICONS[rt.id] || '📝';
+        chip.innerHTML =
+          '<span class="ww-round-chip-icon">' + escapeHTML(icon) + '</span>' +
+          '<span class="ww-round-chip-name">' + escapeHTML(rt.name) + '</span>';
+
+        chip.addEventListener('click', () => {
+          const list = state.settings.enabledRoundTypes;
+          const idx = list.indexOf(rt.id);
+          if (idx >= 0) {
+            if (list.length <= 1) {
+              if (roundHint) {
+                roundHint.textContent = 'Keep at least 1 round type enabled';
+                clearTimeout(wwRoundHintTimer);
+                wwRoundHintTimer = setTimeout(() => {
+                  if (roundHint) roundHint.textContent = '';
+                }, 2500);
+              }
+              return;
+            }
+            list.splice(idx, 1);
+          } else {
+            list.push(rt.id);
+          }
+          clearWedgeWarsRoundHint();
+          syncWedgeWarsRoundChips();
+          updateWedgeWarsCustomizeBadge();
+        });
+
+        roundGrid.appendChild(chip);
+      });
+      syncWedgeWarsRoundChips();
+    }
+
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', () => {
+        if (topicInput) topicInput.value = state.settings.customTopic || '';
+        if (finalWagerToggle) finalWagerToggle.checked = Boolean(state.settings.finalWager);
+        syncWedgeWarsRoundChips();
+        clearWedgeWarsRoundHint();
+        modal.classList.remove('hidden');
+      });
+    }
+
+    if (doneBtn) {
+      doneBtn.addEventListener('click', () => closeWedgeWarsCustomizeModal());
+    }
+
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target.id === 'wwCustomizeModal') {
+          closeWedgeWarsCustomizeModal();
+        }
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        state.settings.customTopic = '';
+        state.settings.enabledRoundTypes = getDefaultWedgeWarsRoundTypeIds();
+        state.settings.finalWager = true;
+        if (topicInput) topicInput.value = '';
+        if (finalWagerToggle) finalWagerToggle.checked = true;
+        clearWedgeWarsRoundHint();
+        syncWedgeWarsRoundChips();
+        updateWedgeWarsCustomizeBadge();
+        updateEstimatedDuration();
+      });
+    }
+
+    if (topicInput) {
+      topicInput.addEventListener('input', () => {
+        state.settings.customTopic = (topicInput.value || '').trim().slice(0, 80);
+        updateWedgeWarsCustomizeBadge();
+      });
+    }
+
+    if (finalWagerToggle) {
+      finalWagerToggle.checked = Boolean(state.settings.finalWager);
+      finalWagerToggle.addEventListener('change', (e) => {
+        state.settings.finalWager = Boolean(e.target.checked);
+        updateWedgeWarsCustomizeBadge();
+        updateEstimatedDuration();
+      });
+    }
+
+    updateWedgeWarsCustomizeBadge();
+  }
+
   /**
    * Estimate game duration based on settings.
    */
@@ -2550,7 +2738,8 @@
     const rounds = state.settings.rounds || 5;
     const avgMinPerRound = 2.5;
     const overhead = 1.5;
-    const totalMin = Math.round(rounds * avgMinPerRound + overhead);
+    const finalWagerMin = state.settings.finalWager ? 2 : 0;
+    const totalMin = Math.round(rounds * avgMinPerRound + overhead + finalWagerMin);
     const low = Math.max(totalMin - 2, rounds);
     const high = totalMin + 3;
     el.textContent = 'Est. ~' + low + '–' + high + ' min';
@@ -2593,6 +2782,9 @@
         difficulty: state.settings.difficulty,
         testMode: state.settings.testMode,
         totalRounds: state.settings.rounds,
+        customTopic: state.settings.customTopic,
+        enabledRoundTypes: state.settings.enabledRoundTypes.slice(),
+        finalWager: Boolean(state.settings.finalWager),
         allowOfflineFallback: true,
       });
     }
