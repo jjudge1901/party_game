@@ -218,9 +218,9 @@ io.on('connection', (socket) => {
     if (imposterManager.isActive()) return;
     const { answer, timestamp } = (payload && typeof payload === 'object') ? payload : {};
     // Route to appropriate handler based on round type
-    if (gameManager.questions && gameManager.currentRound < gameManager.questions.rounds.length) {
+    if (gameManager.questions && Array.isArray(gameManager.questions.rounds) && gameManager.currentRound < gameManager.questions.rounds.length) {
       const roundData = gameManager.questions.rounds[gameManager.currentRound];
-      if (roundData.roundType === 'grabBag') {
+      if (roundData && roundData.roundType === 'grabBag') {
         gameManager.submitGrabBagPick(socket.id, answer);
       } else {
         gameManager.submitAnswer(socket.id, answer, timestamp);
