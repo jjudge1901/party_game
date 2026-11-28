@@ -110,9 +110,15 @@
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return false;
       if (!this.ctx) {
-        this.ctx = new AudioCtx();
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime);
+        try {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime);
+        } catch (err) {
+          this.ctx = null;
+          this.masterGain = null;
+          return false;
+        }
 
         // Route via MediaStreamAudioDestination + HTMLAudioElement when supported so
         // macOS Safari AirPlay reliably forwards Web Audio output and keeps the channel warm.
@@ -213,7 +219,7 @@
     },
 
     playCorrect() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(523.25, 'sine', t, 0.15, 0.18);       // C5
       this._osc(659.25, 'sine', t + 0.1, 0.15, 0.18);  // E5
@@ -221,26 +227,26 @@
     },
 
     playIncorrect() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(311.13, 'sawtooth', t, 0.2, 0.1);      // Eb4
       this._osc(277.18, 'sawtooth', t + 0.15, 0.3, 0.1); // Db4
     },
 
     playTick() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(800, 'sine', t, 0.05, 0.08);
     },
 
     playUrgentTick() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(1200, 'square', t, 0.06, 0.12);
     },
 
     playDramaticReveal() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(220, 'sine', t, 0.4, 0.12);
       this._osc(277, 'sine', t + 0.2, 0.4, 0.12);
@@ -249,7 +255,7 @@
     },
 
     playRoundStart() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(392, 'sine', t, 0.15, 0.15);        // G4
       this._osc(440, 'sine', t + 0.12, 0.15, 0.15);  // A4
@@ -258,7 +264,7 @@
     },
 
     playWedgeEarned() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       const notes = [523.25, 587.33, 659.25, 783.99, 1046.5]; // C5 D5 E5 G5 C6
       notes.forEach((f, i) => {
@@ -267,7 +273,7 @@
     },
 
     playGameOver() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       // Triumphant chord sequence
       [523.25, 659.25, 783.99].forEach((f) => {
@@ -282,7 +288,7 @@
     },
 
     playCountdownFinal() {
-      this._init();
+      if (!this._init() || !this.ctx) return;
       const t = this.ctx.currentTime;
       this._osc(110, 'sine', t, 0.4, 0.2);
       this._osc(110, 'square', t, 0.4, 0.05);
