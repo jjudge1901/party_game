@@ -39,6 +39,14 @@
     impSelectedCandidate: null,
     impGuessSent: false,
     phoneToastTimer: null,
+    // Final Wager state
+    fwMaxWager: 200,
+    fwMinWager: 0,
+    fwCurrentWager: 0,
+    fwWagerSubmitted: false,
+    fwHasFinaleWedgeNote: false,
+    fwAnswered: false,
+    fwAwardedWedgeCat: null,
   };
 
   // ─── DOM cache ───
@@ -202,6 +210,41 @@
     dom.phoneEndgameTypeName = document.getElementById('phoneEndgameTypeName');
     dom.phoneEndgameTypeDesc = document.getElementById('phoneEndgameTypeDesc');
 
+    // Final Wager
+    dom.fwStakeScreen        = document.getElementById('finalWagerStake');
+    dom.fwPhoneCategory      = document.getElementById('fwPhoneCategory');
+    dom.fwPhoneEndgameLabel  = document.getElementById('fwPhoneEndgameLabel');
+    dom.fwPhoneWedgeNote     = document.getElementById('fwPhoneWedgeNote');
+    dom.fwPhoneScoreSummary  = document.getElementById('fwPhoneScoreSummary');
+    dom.fwWagerControls      = document.getElementById('fwWagerControls');
+    dom.fwWagerAmountDisplay = document.getElementById('fwWagerAmountDisplay');
+    dom.fwWedgeQualifyHint   = document.getElementById('fwWedgeQualifyHint');
+    dom.fwWagerSlider        = document.getElementById('fwWagerSlider');
+    dom.fwSliderMinLabel     = document.getElementById('fwSliderMinLabel');
+    dom.fwSliderMaxLabel     = document.getElementById('fwSliderMaxLabel');
+    dom.fwWagerNumberInput   = document.getElementById('fwWagerNumberInput');
+    dom.fwLockWagerBtn       = document.getElementById('fwLockWagerBtn');
+    dom.fwWagerLocked        = document.getElementById('fwWagerLocked');
+    dom.fwWagerLockedAmount  = document.getElementById('fwWagerLockedAmount');
+
+    dom.fwQuestionScreen     = document.getElementById('finalWagerQuestion');
+    dom.fwPhoneQCategory     = document.getElementById('fwPhoneQCategory');
+    dom.fwPhoneQBetBadge     = document.getElementById('fwPhoneQBetBadge');
+    dom.fwPhoneQText         = document.getElementById('fwPhoneQText');
+    dom.fwPhoneQAnswers      = document.getElementById('fwPhoneQAnswers');
+
+    dom.fwRevealScreen          = document.getElementById('finalWagerReveal');
+    dom.fwRevealOverrideBadge   = document.getElementById('fwRevealOverrideBadge');
+    dom.fwRevealIcon            = document.getElementById('fwRevealIcon');
+    dom.fwRevealHeading         = document.getElementById('fwRevealHeading');
+    dom.fwRevealYourAnswer      = document.getElementById('fwRevealYourAnswer');
+    dom.fwRevealCorrectAnswer   = document.getElementById('fwRevealCorrectAnswer');
+    dom.fwRevealExplanation     = document.getElementById('fwRevealExplanation');
+    dom.fwRevealDelta           = document.getElementById('fwRevealDelta');
+    dom.fwRevealWagerMeta       = document.getElementById('fwRevealWagerMeta');
+    dom.fwRevealScoreTransition = document.getElementById('fwRevealScoreTransition');
+    dom.fwRevealWedgePill       = document.getElementById('fwRevealWedgePill');
+
     // Game Over
     dom.gameOverScreen  = document.getElementById('gameOver');
     dom.gameOverRank    = document.getElementById('gameOverRank');
@@ -232,8 +275,17 @@
     }
     state.currentScreen = id;
 
-    // Auto-dismiss Wedge Pick overlay if host advances into next round/endgame/lobby
-    if (id === 'question' || id === 'waiting' || id === 'endgame' || id === 'gameOver' || id === 'join') {
+    // Auto-dismiss Wedge Pick overlay if host advances into next round/final wager/endgame/lobby
+    if (
+      id === 'question' ||
+      id === 'waiting' ||
+      id === 'finalWagerStake' ||
+      id === 'finalWagerQuestion' ||
+      id === 'finalWagerReveal' ||
+      id === 'endgame' ||
+      id === 'gameOver' ||
+      id === 'join'
+    ) {
       var wedgeOverlay = document.getElementById('wedgePickOverlay');
       if (wedgeOverlay) wedgeOverlay.classList.remove('active');
     }
@@ -313,6 +365,9 @@
       state.score = 0;
       state.wedges = {};
       state.hasAnswered = false;
+      state.fwWagerSubmitted = false;
+      state.fwAnswered = false;
+      state.fwAwardedWedgeCat = null;
       showScreen('waiting');
       if (socket && socket.connected) {
         socket.emit(EVENTS.RETURN_TO_LOBBY);
@@ -320,6 +375,7 @@
     });
 
     bindImposterPhoneEvents();
+    bindFinalWagerEvents();
   }
 
   function bindImposterPhoneEvents() {
@@ -637,6 +693,18 @@
       handleEndgame(data);
     });
 
+    socket.on(EVENTS.GAME_FINAL_WAGER_STAKE, function (data) {
+      handleFinalWagerStake(data);
+    });
+
+    socket.on(EVENTS.GAME_FINAL_WAGER_QUESTION, function (data) {
+      handleFinalWagerQuestion(data);
+    });
+
+    socket.on(EVENTS.GAME_FINAL_WAGER_REVEAL, function (data) {
+      handleFinalWagerReveal(data);
+    });
+
     socket.on(EVENTS.GAME_WEDGE_PICK, function (data) {
       handleWedgePick(data);
     });
@@ -670,7 +738,9 @@
         state.currentScreen === 'imposterIntermission' ||
         state.currentScreen === 'imposterClues' ||
         state.currentScreen === 'imposterVote' ||
-        state.currentScreen === 'imposterGuess'
+        state.currentScreen === 'imposterGuess' ||
+        state.currentScreen === 'finalWagerStake' ||
+        state.currentScreen === 'finalWagerQuestion'
       ) {
         startVisualTimerOnly(resumeSec);
       }
@@ -681,6 +751,9 @@
       state.score = 0;
       state.wedges = {};
       state.hasAnswered = false;
+      state.fwWagerSubmitted = false;
+      state.fwAnswered = false;
+      state.fwAwardedWedgeCat = null;
       if (data && data.selectedGame) {
         updateSelectedGameBadge(data.selectedGame);
       }
@@ -720,6 +793,563 @@
       dom.phoneEndgameTypeDesc.textContent = (data && (data.description || data.message)) || 'Final rankings are being tallied on the TV!';
     }
     showScreen('endgame');
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // FINAL WAGER PHONE HANDLERS
+  // ════════════════════════════════════════════════════════════
+
+  function bindFinalWagerEvents() {
+    // Quick-bet buttons (0, 25%, 50%, ALL IN)
+    if (dom.fwStakeScreen) {
+      var quickBtns = dom.fwStakeScreen.querySelectorAll('[data-fw-quick]');
+      for (var i = 0; i < quickBtns.length; i++) {
+        quickBtns[i].addEventListener('click', (function (btn) {
+          return function () {
+            if (state.fwWagerSubmitted) return;
+            var pct = parseInt(btn.getAttribute('data-fw-quick'), 10);
+            var target = 0;
+            if (pct === 0) {
+              target = 0;
+            } else if (pct === 25) {
+              target = Math.round(state.fwMaxWager * 0.25);
+            } else if (pct === 50) {
+              target = Math.ceil(state.fwMaxWager * 0.5);
+            } else if (pct === 100) {
+              target = state.fwMaxWager;
+            }
+            setFinalWagerAmount(target, 'quick');
+          };
+        })(quickBtns[i]));
+      }
+    }
+
+    // Range slider -> display + number input
+    if (dom.fwWagerSlider) {
+      dom.fwWagerSlider.addEventListener('input', function () {
+        if (state.fwWagerSubmitted) return;
+        setFinalWagerAmount(dom.fwWagerSlider.value, 'slider');
+      });
+    }
+
+    // Numeric input -> display + slider (clamped to [minWager, maxWager])
+    if (dom.fwWagerNumberInput) {
+      dom.fwWagerNumberInput.addEventListener('input', function () {
+        if (state.fwWagerSubmitted) return;
+        var raw = dom.fwWagerNumberInput.value.trim();
+        if (raw === '') {
+          setFinalWagerAmount(state.fwMinWager, 'input-empty');
+          return;
+        }
+        var parsed = parseInt(raw, 10);
+        if (isNaN(parsed)) {
+          setFinalWagerAmount(state.fwMinWager, 'input-empty');
+          return;
+        }
+        var clamped = Math.max(state.fwMinWager, Math.min(state.fwMaxWager, parsed));
+        setFinalWagerAmount(clamped, 'input');
+        if (parsed !== clamped) {
+          dom.fwWagerNumberInput.value = String(clamped);
+        }
+      });
+
+      dom.fwWagerNumberInput.addEventListener('blur', function () {
+        dom.fwWagerNumberInput.value = String(state.fwCurrentWager);
+      });
+
+      dom.fwWagerNumberInput.addEventListener('change', function () {
+        dom.fwWagerNumberInput.value = String(state.fwCurrentWager);
+      });
+
+      dom.fwWagerNumberInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !state.fwWagerSubmitted) {
+          e.preventDefault();
+          dom.fwWagerNumberInput.blur();
+          lockFinalWager();
+        }
+      });
+    }
+
+    // Lock In Wager button
+    if (dom.fwLockWagerBtn) {
+      dom.fwLockWagerBtn.addEventListener('click', function () {
+        lockFinalWager();
+      });
+    }
+  }
+
+  function setFinalWagerAmount(rawAmount, source) {
+    var minW = state.fwMinWager || 0;
+    var maxW = Math.max(minW, state.fwMaxWager || 0);
+    var parsed = parseInt(rawAmount, 10);
+    var amount = isNaN(parsed) ? minW : Math.floor(parsed);
+    if (amount < minW) amount = minW;
+    if (amount > maxW) amount = maxW;
+
+    state.fwCurrentWager = amount;
+
+    if (dom.fwWagerAmountDisplay) {
+      dom.fwWagerAmountDisplay.textContent = amount + ' pts';
+    }
+    if (dom.fwWagerSlider && source !== 'slider') {
+      dom.fwWagerSlider.value = String(amount);
+    }
+    if (dom.fwWagerSlider) {
+      var pct = maxW > minW ? ((amount - minW) / (maxW - minW)) * 100 : 0;
+      dom.fwWagerSlider.style.setProperty('--fw-slider-pct', pct + '%');
+    }
+    if (dom.fwWagerNumberInput && source !== 'input' && source !== 'input-empty') {
+      dom.fwWagerNumberInput.value = String(amount);
+    }
+
+    // Highlight matching quick-bet button
+    if (dom.fwStakeScreen) {
+      var quickTargets = {
+        '0': 0,
+        '25': Math.round(maxW * 0.25),
+        '50': Math.ceil(maxW * 0.5),
+        '100': maxW,
+      };
+      var quickBtns = dom.fwStakeScreen.querySelectorAll('[data-fw-quick]');
+      for (var i = 0; i < quickBtns.length; i++) {
+        var key = quickBtns[i].getAttribute('data-fw-quick');
+        quickBtns[i].classList.toggle('fw-quick-btn--active', quickTargets[key] === amount);
+      }
+    }
+
+    // Live Finale Wedge qualification hint when Classic TP bonus note is active
+    if (dom.fwWedgeQualifyHint) {
+      if (state.fwHasFinaleWedgeNote && maxW > 0) {
+        var threshold = Math.ceil(maxW * 0.5);
+        var qualifies = amount >= threshold;
+        dom.fwWedgeQualifyHint.textContent = qualifies
+          ? '🥧 Qualifies for +1 Finale Wedge if correct!'
+          : 'Bet ' + threshold + '+ pts to qualify for +1 Finale Wedge';
+        dom.fwWedgeQualifyHint.className = 'fw-wedge-qualify-hint' + (qualifies ? ' fw-wedge-qualify-hint--active' : '');
+      } else {
+        dom.fwWedgeQualifyHint.className = 'fw-wedge-qualify-hint hidden';
+      }
+    }
+  }
+
+  function lockFinalWager() {
+    if (state.fwWagerSubmitted) return;
+    state.fwWagerSubmitted = true;
+
+    var amount = Math.max(state.fwMinWager, Math.min(state.fwMaxWager, Math.floor(state.fwCurrentWager || 0)));
+    state.fwCurrentWager = amount;
+
+    if (dom.fwWagerControls) dom.fwWagerControls.classList.add('hidden');
+    if (dom.fwWagerLocked) dom.fwWagerLocked.classList.remove('hidden');
+    if (dom.fwWagerLockedAmount) {
+      dom.fwWagerLockedAmount.textContent = 'Wager Locked: ' + amount + ' pts';
+    }
+
+    if (socket) {
+      socket.emit(EVENTS.PLAYER_WAGER, { amount: amount });
+    }
+  }
+
+  function handleFinalWagerStake(data) {
+    if (!data) return;
+    var catId = resolveCategoryId(data.category);
+    var catEmoji = data.categoryEmoji || catEmojiMap[catId] || '💰';
+    var catName = data.categoryName || catNameMap[catId] || 'Final Wager';
+
+    if (dom.fwPhoneCategory) {
+      dom.fwPhoneCategory.className = 'category-badge ' + catId;
+      dom.fwPhoneCategory.textContent = catEmoji + ' ' + catName;
+    }
+
+    if (dom.fwPhoneEndgameLabel) {
+      dom.fwPhoneEndgameLabel.textContent = data.endgameLabel || 'Highest Score Wins';
+    }
+
+    var hasWedgeNote = Boolean(data.finaleWedgeNote && String(data.finaleWedgeNote).trim());
+    state.fwHasFinaleWedgeNote = hasWedgeNote;
+    if (dom.fwPhoneWedgeNote) {
+      if (hasWedgeNote) {
+        dom.fwPhoneWedgeNote.textContent = data.finaleWedgeNote;
+        dom.fwPhoneWedgeNote.classList.remove('hidden');
+      } else {
+        dom.fwPhoneWedgeNote.textContent = '';
+        dom.fwPhoneWedgeNote.classList.add('hidden');
+      }
+    }
+
+    var yourScore = Math.max(0, Math.floor(Number(data.yourScore) || 0));
+    var minWager = Math.max(0, Math.floor(Number(data.minWager) || 0));
+    var maxWager = Math.max(minWager, Math.floor(Number(data.maxWager) || 0));
+    state.score = yourScore;
+    state.fwMinWager = minWager;
+    state.fwMaxWager = maxWager;
+
+    if (dom.fwPhoneScoreSummary) {
+      dom.fwPhoneScoreSummary.innerHTML = '';
+      var baseText = document.createTextNode('Your Score: ' + yourScore + ' · Max Wager: ' + maxWager + ' pts');
+      dom.fwPhoneScoreSummary.appendChild(baseText);
+      if (yourScore < maxWager) {
+        var floorBadge = document.createElement('span');
+        floorBadge.className = 'fw-score-summary__floor';
+        floorBadge.textContent = maxWager + ' pt comeback floor';
+        dom.fwPhoneScoreSummary.appendChild(floorBadge);
+      }
+    }
+
+    if (dom.fwWagerSlider) {
+      dom.fwWagerSlider.min = String(minWager);
+      dom.fwWagerSlider.max = String(maxWager);
+      dom.fwWagerSlider.step = '1';
+    }
+    if (dom.fwSliderMinLabel) dom.fwSliderMinLabel.textContent = String(minWager);
+    if (dom.fwSliderMaxLabel) dom.fwSliderMaxLabel.textContent = String(maxWager);
+    if (dom.fwWagerNumberInput) {
+      dom.fwWagerNumberInput.min = String(minWager);
+      dom.fwWagerNumberInput.max = String(maxWager);
+    }
+
+    var isLocked = Boolean(data.alreadySubmitted || data.wagerLocked);
+    if (isLocked) {
+      state.fwWagerSubmitted = true;
+      var lockedAmt = data.submittedWager != null
+        ? Math.max(minWager, Math.min(maxWager, Math.floor(Number(data.submittedWager) || 0)))
+        : state.fwCurrentWager;
+      state.fwCurrentWager = lockedAmt;
+      if (dom.fwWagerControls) dom.fwWagerControls.classList.add('hidden');
+      if (dom.fwWagerLocked) dom.fwWagerLocked.classList.remove('hidden');
+      if (dom.fwWagerLockedAmount) {
+        dom.fwWagerLockedAmount.textContent = 'Wager Locked: ' + lockedAmt + ' pts';
+      }
+    } else {
+      state.fwWagerSubmitted = false;
+      state.fwAnswered = false;
+      state.fwAwardedWedgeCat = null;
+      if (dom.fwWagerControls) dom.fwWagerControls.classList.remove('hidden');
+      if (dom.fwWagerLocked) dom.fwWagerLocked.classList.add('hidden');
+      setFinalWagerAmount(Math.ceil(maxWager * 0.5), 'init');
+    }
+
+    // Start visual timer (avoid resetting bar to 100% if just confirming lock on the same screen)
+    var shouldStartTimer = !(data.wagerLocked && state.currentScreen === 'finalWagerStake' && state.timerEndTime);
+    if (shouldStartTimer && data.timerSeconds && data.timerSeconds > 0) {
+      startVisualTimerOnly(data.timerSeconds);
+    }
+
+    showScreen('finalWagerStake');
+  }
+
+  function handleFinalWagerQuestion(data) {
+    if (!data) return;
+    state.fwAnswered = Boolean(data.alreadyAnswered);
+
+    var catId = resolveCategoryId(data.category);
+    var catColor = data.categoryColor || catColorMap[catId] || '#f59e0b';
+    var catEmoji = data.categoryEmoji || catEmojiMap[catId] || '💰';
+    var catName = data.categoryName || catNameMap[catId] || 'Final Wager';
+
+    if (dom.fwPhoneQCategory) {
+      dom.fwPhoneQCategory.className = 'category-badge ' + catId;
+      dom.fwPhoneQCategory.textContent = catEmoji + ' ' + catName;
+    }
+
+    var wagerAmt = Math.max(0, Math.floor(Number(data.yourWager) || 0));
+    state.fwCurrentWager = wagerAmt;
+    if (dom.fwPhoneQBetBadge) {
+      dom.fwPhoneQBetBadge.textContent = '💰 Bet: ' + wagerAmt + ' pts';
+    }
+
+    if (dom.fwPhoneQText) {
+      dom.fwPhoneQText.textContent = data.question || '';
+    }
+
+    if (dom.fwPhoneQAnswers) {
+      dom.fwPhoneQAnswers.innerHTML = '';
+      if (state.fwAnswered) {
+        dom.fwPhoneQAnswers.className = 'question__answers';
+        renderFinalWagerWaitingCard();
+      } else if (data.inputMode === 'freeText') {
+        dom.fwPhoneQAnswers.className = 'question__answers';
+        renderFinalWagerFreeText(data);
+      } else {
+        dom.fwPhoneQAnswers.className = 'question__answers stagger-children';
+        renderFinalWagerMC(data, catColor);
+      }
+    }
+
+    if (data.timerSeconds && data.timerSeconds > 0) {
+      startVisualTimerOnly(data.timerSeconds);
+    } else {
+      clearTimer();
+    }
+
+    showScreen('finalWagerQuestion');
+  }
+
+  function renderFinalWagerWaitingCard() {
+    if (!dom.fwPhoneQAnswers) return;
+    dom.fwPhoneQAnswers.innerHTML = '';
+    var card = document.createElement('div');
+    card.className = 'fw-waiting-inline glass-panel';
+
+    var icon = document.createElement('div');
+    icon.className = 'fw-waiting-inline__icon';
+    icon.textContent = '✅';
+
+    var title = document.createElement('h3');
+    title.className = 'fw-waiting-inline__title';
+    title.textContent = 'Final answer locked in!';
+
+    var sub = document.createElement('p');
+    sub.className = 'text-muted waiting-results__dots';
+    sub.appendChild(document.createTextNode('Waiting for other players'));
+    var dots = document.createElement('span');
+    dots.className = 'dots';
+    sub.appendChild(dots);
+
+    card.appendChild(icon);
+    card.appendChild(title);
+    card.appendChild(sub);
+    dom.fwPhoneQAnswers.appendChild(card);
+  }
+
+  function renderFinalWagerMC(data, catColor) {
+    var options = Array.isArray(data.options) ? data.options : [];
+    var letters = ['A', 'B', 'C', 'D'];
+
+    for (var i = 0; i < options.length; i++) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'answer-btn mc-btn';
+      btn.style.setProperty('--answer-cat-color', catColor);
+      btn.setAttribute('data-cat-color', '');
+      btn.setAttribute('data-index', String(i));
+
+      var letterEl = document.createElement('span');
+      letterEl.className = 'answer-btn__letter';
+      letterEl.textContent = letters[i] || String(i + 1);
+
+      var textEl = document.createElement('span');
+      textEl.className = 'answer-btn__text';
+      textEl.textContent = typeof options[i] === 'string' ? options[i] : (options[i].text || String(options[i]));
+
+      btn.appendChild(letterEl);
+      btn.appendChild(textEl);
+
+      btn.addEventListener('click', (function (idx) {
+        return function () {
+          submitFinalWagerAnswer(idx);
+        };
+      })(i));
+
+      dom.fwPhoneQAnswers.appendChild(btn);
+    }
+  }
+
+  function renderFinalWagerFreeText(data) {
+    var wrap = document.createElement('div');
+    wrap.className = 'free-text-wrap';
+
+    if (data.hint && String(data.hint).trim()) {
+      var hintEl = document.createElement('div');
+      hintEl.className = 'fw-hint-banner';
+      hintEl.textContent = '💡 Hint: ' + data.hint;
+      wrap.appendChild(hintEl);
+    }
+
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'free-text-input';
+    input.placeholder = 'Type your final answer…';
+    input.maxLength = 200;
+    input.autocomplete = 'off';
+    input.autocorrect = 'off';
+    input.spellcheck = false;
+
+    var meta = document.createElement('div');
+    meta.className = 'free-text-meta';
+    var charCount = document.createElement('span');
+    charCount.className = 'free-text-char-count';
+    charCount.textContent = '0/200';
+    meta.appendChild(charCount);
+
+    var submitBtn = document.createElement('button');
+    submitBtn.type = 'button';
+    submitBtn.className = 'btn btn-fw-gold free-text-submit';
+    submitBtn.textContent = 'Lock In Final Answer';
+    submitBtn.disabled = true;
+
+    input.addEventListener('input', function () {
+      var trimmedLen = input.value.trim().length;
+      charCount.textContent = input.value.length + '/200';
+      submitBtn.disabled = trimmedLen === 0 || state.fwAnswered;
+    });
+
+    submitBtn.addEventListener('click', function () {
+      var trimmed = input.value.trim();
+      if (!trimmed || state.fwAnswered) return;
+      input.disabled = true;
+      submitBtn.disabled = true;
+      submitFinalWagerAnswer(trimmed);
+    });
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !submitBtn.disabled) {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(meta);
+    wrap.appendChild(submitBtn);
+    dom.fwPhoneQAnswers.appendChild(wrap);
+  }
+
+  function submitFinalWagerAnswer(answerValue) {
+    if (state.fwAnswered) return;
+    state.fwAnswered = true;
+
+    // Immediately show visual lock-in feedback and prevent double-submit
+    if (dom.fwPhoneQAnswers) {
+      var btns = dom.fwPhoneQAnswers.querySelectorAll('.answer-btn');
+      for (var i = 0; i < btns.length; i++) {
+        if (parseInt(btns[i].getAttribute('data-index'), 10) === answerValue) {
+          btns[i].classList.add('answer-btn--selected');
+        } else {
+          btns[i].classList.add('answer-btn--disabled');
+        }
+        btns[i].disabled = true;
+      }
+      renderFinalWagerWaitingCard();
+    }
+
+    if (socket) {
+      socket.emit(EVENTS.PLAYER_FINAL_ANSWER, { answer: answerValue });
+    }
+  }
+
+  function handleFinalWagerReveal(data) {
+    if (!data) return;
+    clearTimer();
+
+    var correct = Boolean(data.correct);
+    var wager = Math.max(0, Math.floor(Number(data.wager) || 0));
+    var preScore = Math.max(0, Math.floor(Number(data.preScore) || 0));
+    var newScore = Math.max(0, Math.floor(Number(data.newScore) || 0));
+    var scoreDelta = data.scoreDelta != null ? Number(data.scoreDelta) : (newScore - preScore);
+    var isOverride = Boolean(data.override);
+
+    state.score = newScore;
+
+    // Sync local wedges for Finale Wedge (including clean reversal on host override)
+    if (data.finaleWedgeAwarded && data.finaleWedgeCategory) {
+      if (!state.wedges[data.finaleWedgeCategory]) {
+        state.fwAwardedWedgeCat = data.finaleWedgeCategory;
+      }
+      state.wedges[data.finaleWedgeCategory] = true;
+    } else if (isOverride && !data.finaleWedgeAwarded && state.fwAwardedWedgeCat) {
+      delete state.wedges[state.fwAwardedWedgeCat];
+      state.fwAwardedWedgeCat = null;
+    }
+
+    // Override badge
+    if (dom.fwRevealOverrideBadge) {
+      dom.fwRevealOverrideBadge.classList.toggle('hidden', !isOverride);
+    }
+
+    // Icon & heading
+    if (dom.fwRevealIcon) {
+      dom.fwRevealIcon.textContent = correct ? '🎉' : '😬';
+      dom.fwRevealIcon.className = 'fw-reveal-icon ' + (correct ? 'result__icon--correct' : 'result__icon--incorrect');
+    }
+
+    if (dom.fwRevealHeading) {
+      if (wager === 0) {
+        dom.fwRevealHeading.textContent = 'No Wager';
+        dom.fwRevealHeading.className = 'fw-reveal-heading fw-reveal-heading--neutral';
+      } else if (correct) {
+        dom.fwRevealHeading.textContent = 'You Won Your Wager!';
+        dom.fwRevealHeading.className = 'fw-reveal-heading fw-reveal-heading--won';
+      } else {
+        dom.fwRevealHeading.textContent = 'Wager Lost';
+        dom.fwRevealHeading.className = 'fw-reveal-heading fw-reveal-heading--lost';
+      }
+    }
+
+    // Player answer + correct answer + explanation
+    if (dom.fwRevealYourAnswer) {
+      if (data.answerText) {
+        dom.fwRevealYourAnswer.textContent = 'Your Answer: ' + data.answerText;
+        dom.fwRevealYourAnswer.classList.remove('hidden');
+      } else {
+        dom.fwRevealYourAnswer.classList.add('hidden');
+      }
+    }
+
+    if (dom.fwRevealCorrectAnswer) {
+      if (data.correctAnswerText) {
+        dom.fwRevealCorrectAnswer.textContent = 'Correct Answer: ' + data.correctAnswerText;
+        dom.fwRevealCorrectAnswer.classList.remove('hidden');
+      } else {
+        dom.fwRevealCorrectAnswer.classList.add('hidden');
+      }
+    }
+
+    if (dom.fwRevealExplanation) {
+      if (data.explanation) {
+        dom.fwRevealExplanation.textContent = (isOverride ? '⚖️ ' : '') + data.explanation;
+        dom.fwRevealExplanation.classList.remove('hidden');
+      } else {
+        dom.fwRevealExplanation.classList.add('hidden');
+      }
+    }
+
+    // Delta & wager summary
+    if (dom.fwRevealDelta) {
+      var deltaPrefix = scoreDelta > 0 ? '+' : '';
+      dom.fwRevealDelta.textContent = deltaPrefix + scoreDelta + ' pts';
+      if (scoreDelta > 0) {
+        dom.fwRevealDelta.className = 'fw-reveal-delta fw-reveal-delta--positive';
+      } else if (scoreDelta < 0) {
+        dom.fwRevealDelta.className = 'fw-reveal-delta fw-reveal-delta--negative';
+      } else {
+        dom.fwRevealDelta.className = 'fw-reveal-delta fw-reveal-delta--zero';
+      }
+    }
+
+    if (dom.fwRevealWagerMeta) {
+      dom.fwRevealWagerMeta.textContent = 'Wagered: ' + wager + ' pts';
+    }
+
+    if (dom.fwRevealScoreTransition) {
+      dom.fwRevealScoreTransition.textContent = preScore + ' → ' + newScore + ' pts';
+    }
+
+    // Finale Wedge pill
+    if (dom.fwRevealWedgePill) {
+      if (data.finaleWedgeAwarded) {
+        var wedgeLabel = '🥧 +1 Finale Wedge!';
+        if (data.finaleWedgeCategoryName) {
+          var wEmoji = data.finaleWedgeCategoryEmoji ? data.finaleWedgeCategoryEmoji + ' ' : '';
+          wedgeLabel = '🥧 +1 Finale Wedge (' + wEmoji + data.finaleWedgeCategoryName + ')!';
+        }
+        dom.fwRevealWedgePill.textContent = wedgeLabel;
+        dom.fwRevealWedgePill.classList.remove('hidden');
+      } else {
+        dom.fwRevealWedgePill.classList.add('hidden');
+      }
+    }
+
+    if (scoreDelta > 0 && !isOverride) {
+      showScorePopup('+' + scoreDelta);
+    }
+    if (!isOverride) {
+      triggerVibration(correct);
+    }
+
+    if (state.currentScreen !== 'finalWagerReveal') {
+      showScreen('finalWagerReveal');
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -2071,6 +2701,10 @@
   function preventMobileIssues() {
     // Prevent pull-to-refresh / overscroll
     document.body.addEventListener('touchmove', function (e) {
+      // Allow dragging range sliders (e.g. Final Wager slider) on iPhone Safari
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'range') {
+        return;
+      }
       // Allow scrolling within scrollable containers
       var el = e.target;
       while (el && el !== document.body) {

@@ -191,6 +191,135 @@
   </section>
 
   <!-- ════════════════════════════════════════════════════════════
+       SCREEN: FINAL WAGER — STAKE SELECTION
+       ════════════════════════════════════════════════════════════ -->
+  <section id="finalWagerStake" class="screen hidden">
+    <div class="screen__inner fw-phone-inner">
+      <div class="fw-phone-top">
+        <span class="fw-gold-badge">💰 FINAL WAGER</span>
+        <div id="fwPhoneCategory" class="category-badge">Category</div>
+      </div>
+
+      <div class="fw-wincond-card glass-panel">
+        <div class="fw-wincond-label">WIN CONDITION</div>
+        <div id="fwPhoneEndgameLabel" class="fw-wincond-title">Highest Score Wins</div>
+        <p id="fwPhoneWedgeNote" class="fw-wedge-note hidden"></p>
+      </div>
+
+      <div id="fwPhoneScoreSummary" class="fw-score-summary">
+        Your Score: 0 · Max Wager: 200 pts
+      </div>
+
+      <div id="fwWagerControls" class="fw-wager-card glass-panel">
+        <div class="fw-wager-display-label">YOUR WAGER</div>
+        <div id="fwWagerAmountDisplay" class="fw-wager-amount">0 pts</div>
+        <div id="fwWedgeQualifyHint" class="fw-wedge-qualify-hint hidden"></div>
+
+        <div class="fw-quick-row">
+          <button type="button" class="fw-quick-btn" data-fw-quick="0">0</button>
+          <button type="button" class="fw-quick-btn" data-fw-quick="25">25%</button>
+          <button type="button" class="fw-quick-btn" data-fw-quick="50">50%</button>
+          <button type="button" class="fw-quick-btn fw-quick-btn--allin" data-fw-quick="100">ALL IN</button>
+        </div>
+
+        <div class="fw-slider-wrap">
+          <input
+            type="range"
+            id="fwWagerSlider"
+            class="fw-slider"
+            min="0"
+            max="200"
+            step="1"
+            value="0"
+            aria-label="Wager amount slider"
+          >
+          <div class="fw-slider-bounds">
+            <span id="fwSliderMinLabel">0</span>
+            <span id="fwSliderMaxLabel">200</span>
+          </div>
+        </div>
+
+        <div class="fw-number-wrap">
+          <label for="fwWagerNumberInput" class="fw-number-label">Exact pts</label>
+          <input
+            type="number"
+            id="fwWagerNumberInput"
+            class="fw-number-input"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            min="0"
+            max="200"
+            step="1"
+            value="0"
+            autocomplete="off"
+          >
+        </div>
+
+        <button type="button" id="fwLockWagerBtn" class="btn btn-fw-gold join__btn">
+          🔒 Lock In Wager
+        </button>
+      </div>
+
+      <div id="fwWagerLocked" class="fw-locked-card glass-panel hidden">
+        <div class="fw-locked-icon">🔒</div>
+        <h2 id="fwWagerLockedAmount" class="fw-locked-title">Wager Locked: 0 pts</h2>
+        <p class="text-muted waiting-results__dots">Waiting for other players<span class="dots"></span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: FINAL WAGER — QUESTION
+       ════════════════════════════════════════════════════════════ -->
+  <section id="finalWagerQuestion" class="screen hidden">
+    <div class="screen__inner fw-phone-inner">
+      <div class="fw-phone-top">
+        <div id="fwPhoneQCategory" class="category-badge">Category</div>
+        <span id="fwPhoneQBetBadge" class="fw-bet-badge">💰 Bet: 0 pts</span>
+      </div>
+
+      <div class="question__text-wrap fw-question-wrap glass-panel">
+        <p id="fwPhoneQText" class="question__text">Final Wager question goes here?</p>
+      </div>
+
+      <div id="fwPhoneQAnswers" class="question__answers stagger-children">
+        <!-- MC buttons, free-text form, or locked waiting card rendered by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCREEN: FINAL WAGER — REVEAL
+       ════════════════════════════════════════════════════════════ -->
+  <section id="finalWagerReveal" class="screen hidden">
+    <div class="screen__inner screen__inner--center fw-phone-inner">
+      <div class="fw-reveal-card glass-panel">
+        <div class="fw-reveal-badges">
+          <span class="fw-gold-badge">💰 FINAL WAGER</span>
+          <span id="fwRevealOverrideBadge" class="fw-override-badge hidden">⚖️ Host Override</span>
+        </div>
+
+        <div id="fwRevealIcon" class="fw-reveal-icon">🎉</div>
+        <h2 id="fwRevealHeading" class="fw-reveal-heading">You Won Your Wager!</h2>
+
+        <div class="fw-reveal-answers">
+          <p id="fwRevealYourAnswer" class="fw-reveal-your-answer hidden"></p>
+          <p id="fwRevealCorrectAnswer" class="fw-reveal-correct-answer hidden"></p>
+          <p id="fwRevealExplanation" class="result__explanation hidden"></p>
+        </div>
+
+        <div id="fwRevealDelta" class="fw-reveal-delta">+200 pts</div>
+        <div id="fwRevealWagerMeta" class="fw-reveal-wager-meta">Wagered: 200 pts</div>
+        <div id="fwRevealScoreTransition" class="fw-reveal-transition">500 → 700 pts</div>
+
+        <div id="fwRevealWedgePill" class="fw-finale-wedge-pill hidden">
+          🥧 +1 Finale Wedge!
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
        SCREEN: ENDGAME (surprise win condition reveal)
        ════════════════════════════════════════════════════════════ -->
   <section id="endgame" class="screen hidden">

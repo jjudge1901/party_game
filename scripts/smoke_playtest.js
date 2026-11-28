@@ -102,7 +102,7 @@ async function runWedgeWarsSmoke() {
   gm.addPlayer(p2, 'Bob', '🚀');
 
   try {
-    await gm.startGame({ totalRounds: 7, difficulty: 'standard', testMode: true });
+    await gm.startGame({ totalRounds: 7, difficulty: 'standard', testMode: true, finalWager: true });
     assert.equal(gm.state, GAME_STATES.ROUND_INTRO);
 
     const seenRoundTypes = new Set();
@@ -178,6 +178,19 @@ async function runWedgeWarsSmoke() {
     }
 
     assert.equal(seenRoundTypes.size, ROUND_TYPES.length, 'All 7 round types must run in a 7-round match');
+    // Final Wager Finale: STAKE -> QUESTION -> REVEAL -> ENDGAME -> GAME_OVER
+    // Allow microtask queue for async startStake() / reveal() to settle
+    await new Promise((r) => setImmediate(r));
+    assert.equal(gm.state, GAME_STATES.FINAL_WAGER_STAKE, 'Last round must enter FINAL_WAGER_STAKE');
+    gm.submitFinalWager(p1.id, 200);
+    gm.submitFinalWager(p2.id, 100);
+    assert.equal(gm.state, GAME_STATES.FINAL_WAGER_QUESTION, 'All wagers locked must enter FINAL_WAGER_QUESTION');
+    const fwCorrectIdx = gm.finalWager.question.correctIndex;
+    gm.submitFinalAnswer(p1.id, fwCorrectIdx);
+    gm.submitFinalAnswer(p2.id, (fwCorrectIdx + 1) % 4);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(gm.state, GAME_STATES.FINAL_WAGER_REVEAL, 'All answers submitted must enter FINAL_WAGER_REVEAL');
+    gm.advance(GAME_STATES.FINAL_WAGER_REVEAL);
     assert.equal(gm.state, GAME_STATES.ENDGAME);
     gm.advance(GAME_STATES.ENDGAME);
     assert.equal(gm.state, GAME_STATES.GAME_OVER);

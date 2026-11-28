@@ -13,6 +13,7 @@ const {
 } = require('./questionGenerator');
 const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
+const FinalWagerController = require('./finalWager');
 
 // Round type modules
 const roundTypeModules = {
@@ -77,6 +78,10 @@ class GameManager {
     this.customTopic = '';
     this.offlineFallbackActive = false;
     this.allowOfflineFallback = false;
+    // Dedicated Final Wager finale controller
+    this.finalWager = new FinalWagerController(this);
+    this.finalWagerEnabled = false;
+    this.finalWagerCompleted = false;
   }
 
   // ───────────────────────────────────────────────────────────
@@ -231,7 +236,9 @@ class GameManager {
     }
 
     // If disconnecting leaves all remaining connected players already answered, reveal now
-    if (this.state === GAME_STATES.QUESTION_ACTIVE) {
+    if (this.state === GAME_STATES.FINAL_WAGER_STAKE || this.state === GAME_STATES.FINAL_WAGER_QUESTION) {
+      this.finalWager.handleDisconnect(socketId);
+    } else if (this.state === GAME_STATES.QUESTION_ACTIVE) {
       const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
       if (roundData && roundData.roundType === 'grabBag' && this.grabBagState) {
         if (this.grabBagState.turnOrder[this.grabBagState.currentTurn] === socketId) {
@@ -296,6 +303,7 @@ class GameManager {
         this.grabBagState.eliminatedPlayers.add(newId);
       }
     }
+    this.finalWager.rebindPlayerId(oldId, newId);
   }
 
   // ───────────────────────────────────────────────────────────
@@ -321,6 +329,9 @@ class GameManager {
     this.customTopic = typeof settings.customTopic === 'string' ? settings.customTopic.trim().slice(0, 80) : '';
     this.allowOfflineFallback = Boolean(settings.allowOfflineFallback);
     this.offlineFallbackActive = false;
+    this.finalWagerEnabled = Boolean(settings.finalWager);
+    this.finalWagerCompleted = false;
+    this.finalWager.reset();
     this.state = GAME_STATES.LOADING;
     const epoch = ++this.sessionEpoch;
     if (this.roundStream) {
@@ -333,7 +344,7 @@ class GameManager {
 
     // Shuffle round types (respecting optional enabledRoundTypes filter)
     const allowedTypes = Array.isArray(settings.enabledRoundTypes) && settings.enabledRoundTypes.length > 0
-      ? settings.enabledRoundTypes.filter((t) => Boolean(roundTypeModules[t]))
+      ? settings.enabledRoundTypes.filter((t) => Object.prototype.hasOwnProperty.call(roundTypeModules, t))
       : null;
     this.roundOrder = this._shuffleRoundTypes(this.totalRounds, allowedTypes);
     this.categoryOrder = this._shuffleCategoryOrder();
@@ -420,6 +431,10 @@ class GameManager {
 
   startRound() {
     if (this.currentRound >= this.totalRounds) {
+      if (this.finalWagerEnabled && !this.finalWagerCompleted) {
+        this.finalWager.startStake();
+        return;
+      }
       this.startEndgame();
       return;
     }
@@ -1127,6 +1142,11 @@ class GameManager {
         this.currentQuestionIndex++;
         this.startQuestion();
         break;
+      case GAME_STATES.FINAL_WAGER_STAKE:
+      case GAME_STATES.FINAL_WAGER_QUESTION:
+      case GAME_STATES.FINAL_WAGER_REVEAL:
+        this.finalWager.advance(expectedState);
+        break;
       case GAME_STATES.ENDGAME:
         this.endGame();
         break;
@@ -1236,6 +1256,18 @@ class GameManager {
     }
   }
 
+  submitFinalWager(playerId, amount) {
+    this.finalWager.submitWager(playerId, amount);
+  }
+
+  submitFinalAnswer(playerId, answer) {
+    this.finalWager.submitAnswer(playerId, answer);
+  }
+
+  overrideFinalVerdict(playerId, isCorrect) {
+    this.finalWager.overrideVerdict(playerId, isCorrect);
+  }
+
   returnToLobby() {
     this._clearTimer();
     this._clearStealWindow();
@@ -1245,6 +1277,9 @@ class GameManager {
       this.roundStream.cancel();
       this.roundStream = null;
     }
+    this.finalWager.reset();
+    this.finalWagerEnabled = false;
+    this.finalWagerCompleted = false;
     this.offlineFallbackActive = false;
     this.state = GAME_STATES.LOBBY;
     this.lastRevealVerdicts = new Map();
@@ -1380,6 +1415,11 @@ class GameManager {
       const delay = this.timerRemaining;
       remainingSeconds = Math.max(1, Math.ceil(delay / 1000));
       this.timerEndTime = Date.now() + delay;
+      if (this.state === GAME_STATES.FINAL_WAGER_STAKE) {
+        this.finalWager.stakeDeadline = this.timerEndTime;
+      } else if (this.state === GAME_STATES.FINAL_WAGER_QUESTION) {
+        this.finalWager.questionDeadline = this.timerEndTime;
+      }
       this.timerRemaining = null;
       this.timer = setTimeout(() => {
         this.timer = null;
@@ -2020,6 +2060,9 @@ class GameManager {
   }
 
   _syncReconnectedPlayer(socket, player) {
+    if (this.finalWager && this.finalWager.syncPlayerState(player)) {
+      return;
+    }
     const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
     const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
     const roundModule = roundData ? roundTypeModules[roundData.roundType] : null;
@@ -2152,6 +2195,13 @@ class GameManager {
 
   syncHostState(targetSocket = this.hostSocket) {
     if (!targetSocket || this.state === GAME_STATES.LOBBY) return;
+
+    if (this.finalWager && this.finalWager.syncHostState(targetSocket)) {
+      if (this.isPaused) {
+        targetSocket.emit(EVENTS.GAME_PAUSED, {});
+      }
+      return;
+    }
 
     if (this.state === GAME_STATES.LOADING) {
       targetSocket.emit(EVENTS.GAME_LOADING, { message: 'Generating questions...', progress: 50 });

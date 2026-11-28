@@ -254,6 +254,19 @@ io.on('connection', (socket) => {
     gameManager.submitStealAnswer(socket.id, answer);
   });
 
+  // Final Wager player actions
+  socket.on(EVENTS.PLAYER_WAGER, (payload) => {
+    if (imposterManager.isActive()) return;
+    const amount = (payload && typeof payload === 'object') ? payload.amount : payload;
+    gameManager.submitFinalWager(socket.id, amount);
+  });
+
+  socket.on(EVENTS.PLAYER_FINAL_ANSWER, (payload) => {
+    if (imposterManager.isActive()) return;
+    const answer = (payload && typeof payload === 'object') ? payload.answer : payload;
+    gameManager.submitFinalAnswer(socket.id, answer);
+  });
+
   // ── Imposter Player Events ──
   socket.on(IMPOSTER_EVENTS.PLAYER_READY, () => {
     imposterManager.handlePlayerReady(socket.id);
@@ -308,6 +321,12 @@ io.on('connection', (socket) => {
     if (socket !== gameManager.hostSocket) return;
     const { playerId, correct } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.overrideVerdict(playerId, correct);
+  });
+
+  socket.on(EVENTS.HOST_FINAL_OVERRIDE, (payload) => {
+    if (socket !== gameManager.hostSocket) return;
+    const { playerId, correct } = (payload && typeof payload === 'object') ? payload : {};
+    gameManager.overrideFinalVerdict(playerId, correct);
   });
 
   socket.on(EVENTS.HOST_PAUSE, () => {

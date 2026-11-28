@@ -2625,7 +2625,8 @@ body.theme-imposter .start-btn:not(:disabled) {
 
 /* Give top bars room so Exit & Sound buttons never overlap top pills/timer */
 .imp-top-bar,
-.question-top-bar {
+.question-top-bar,
+.fw-top-bar {
   padding-left: 155px;
   padding-right: 150px;
 }
@@ -3000,5 +3001,497 @@ body.theme-imposter .start-btn:not(:disabled) {
   .estimated-duration {
     padding: 6px 10px;
     margin-top: 2px;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   FINAL WAGER TV SCREENS (Stake, Question, Reveal — 1280x800 safe)
+   ════════════════════════════════════════════════════════════════ */
+
+.fw-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px var(--space-3xl) 14px;
+  overflow-y: auto;
+}
+
+.fw-top-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-shrink: 0;
+  animation: fadeInDown 0.4s ease forwards;
+}
+
+.fw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.24), rgba(245, 158, 11, 0.16));
+  border: 1.5px solid rgba(255, 215, 0, 0.55);
+  color: #fef08a;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.96rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 24px rgba(255, 215, 0, 0.22);
+}
+
+/* ─── Final Wager Stake ─── */
+.fw-stake-hero {
+  width: 100%;
+  max-width: 940px;
+  padding: 20px 30px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border-color: rgba(255, 215, 0, 0.35) !important;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 215, 0, 0.14), rgba(255, 255, 255, 0.05));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 0 36px rgba(255, 215, 0, 0.12);
+  flex-shrink: 0;
+  animation: fadeInScale 0.45s ease forwards;
+}
+
+.fw-win-label {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #facc15;
+  text-transform: uppercase;
+}
+
+.fw-endgame-label {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.12;
+  background: linear-gradient(135deg, #fffbeb, #fde047, #f59e0b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.fw-finale-wedge-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.18));
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  color: #fef9c3;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1rem;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.22);
+}
+
+.fw-subtitle {
+  font-size: 1.05rem;
+  color: var(--color-text-muted);
+  max-width: 720px;
+}
+
+.fw-stake-player-grid {
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  flex: 1 0 auto;
+  align-content: center;
+}
+
+.fw-stake-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
+  border: 1.5px solid var(--color-glass-border);
+  backdrop-filter: blur(14px);
+  transition: all 0.25s ease;
+  animation: fadeInUp 0.4s ease both;
+}
+
+.fw-stake-card.locked-in {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.1);
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.22);
+  transform: translateY(-2px);
+}
+
+.fw-stake-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.fw-stake-emoji {
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+
+.fw-stake-name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-stake-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.fw-stake-score {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.fw-stake-max {
+  font-weight: 700;
+  color: #fde047;
+}
+
+.fw-stake-status {
+  margin-top: 2px;
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
+.fw-stake-card.locked-in .fw-stake-status {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #86efac;
+}
+
+/* ─── Final Wager Question ─── */
+.fw-question-container {
+  gap: 10px;
+}
+
+.fw-question-text {
+  margin: 4px auto 8px;
+}
+
+.fw-answer-area {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
+.fw-freetext-indicator {
+  padding: 28px 42px;
+  border-radius: var(--radius-xl);
+  border: 1.5px solid rgba(255, 215, 0, 0.35);
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 215, 0, 0.12), rgba(255, 255, 255, 0.04));
+  box-shadow: 0 0 36px rgba(255, 215, 0, 0.12);
+  text-align: center;
+}
+
+.fw-freetext-indicator .free-text-waiting-text {
+  color: #fef08a;
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+}
+
+.fw-freetext-sub {
+  margin-top: 8px;
+  font-size: 0.98rem;
+  color: var(--color-text-muted);
+}
+
+.fw-question-player-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 1040px;
+  margin-top: auto;
+  padding: 6px 0 2px;
+  flex-shrink: 0;
+}
+
+.fw-q-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-glass);
+  border: 1.5px solid var(--color-glass-border);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: all 0.25s ease;
+}
+
+.fw-q-chip.answered {
+  border-color: rgba(34, 197, 94, 0.65);
+  background: rgba(34, 197, 94, 0.16);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.22);
+}
+
+.fw-q-chip-emoji {
+  font-size: 1.25rem;
+}
+
+.fw-q-chip-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-q-chip-status {
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.fw-q-chip.answered .fw-q-chip-status {
+  color: #86efac;
+}
+
+/* ─── Final Wager Reveal ─── */
+.fw-reveal-container {
+  gap: 12px;
+}
+
+.fw-reveal-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 150px;
+  flex-shrink: 0;
+  animation: fadeInDown 0.4s ease forwards;
+}
+
+.fw-correct-answer-card {
+  margin-bottom: 4px;
+  padding: 14px 28px;
+  flex-shrink: 0;
+}
+
+.fw-reveal-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 1100px;
+  flex-shrink: 0;
+}
+
+.fw-reveal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
+  border: 1.5px solid var(--color-glass-border);
+  backdrop-filter: blur(14px);
+  animation: fadeInUp 0.4s ease both;
+}
+
+.fw-reveal-card.is-correct {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.09);
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.14);
+}
+
+.fw-reveal-card.is-incorrect {
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.07);
+}
+
+.fw-reveal-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fw-reveal-avatar {
+  font-size: 1.9rem;
+  flex-shrink: 0;
+}
+
+.fw-reveal-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.fw-reveal-name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.08rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-reveal-answer {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-reveal-verdict {
+  font-size: 1.55rem;
+  flex-shrink: 0;
+}
+
+.fw-reveal-card-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: wrap;
+}
+
+.fw-reveal-wager {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #fde047;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.fw-reveal-score-block {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.fw-reveal-delta {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.25rem;
+}
+
+.fw-delta-positive {
+  color: #4ade80;
+  text-shadow: 0 0 14px rgba(34, 197, 94, 0.35);
+}
+
+.fw-delta-negative {
+  color: #f87171;
+  text-shadow: 0 0 14px rgba(239, 68, 68, 0.3);
+}
+
+.fw-delta-zero {
+  color: var(--color-text-muted);
+}
+
+.fw-reveal-transition {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
+.fw-finale-wedge-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.26), rgba(245, 158, 11, 0.22));
+  border: 1.5px solid rgba(255, 215, 0, 0.72);
+  color: #fef08a;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.86rem;
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.24);
+  align-self: flex-start;
+}
+
+.fw-override-section {
+  max-width: 900px;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+
+.fw-reveal-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+@media (max-height: 860px) {
+  .fw-container {
+    padding: 14px var(--space-2xl) 10px;
+    gap: 10px;
+  }
+
+  .fw-stake-hero {
+    padding: 14px 22px;
+    gap: 7px;
+  }
+
+  .fw-stake-card {
+    padding: 12px 14px;
+    gap: 6px;
+  }
+
+  .fw-correct-answer-card {
+    padding: 10px 22px;
+  }
+
+  .fw-correct-answer-card .correct-icon {
+    font-size: 1.8rem;
+  }
+
+  .fw-correct-answer-card .correct-text {
+    font-size: 1.55rem;
+  }
+
+  .fw-reveal-card {
+    padding: 11px 14px;
+    gap: 6px;
   }
 }

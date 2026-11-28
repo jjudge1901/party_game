@@ -302,6 +302,89 @@
   </section>
 
   <!-- ══════════════════════════════════════════════════════════
+       FINAL WAGER — STAKE SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="finalWagerStake" class="screen hidden">
+    <div class="fw-container fw-stake-container">
+      <div class="fw-top-bar">
+        <span class="fw-pill">💰 FINAL WAGER</span>
+        <div id="fwStakeCategory" class="category-badge"></div>
+        <div class="timer-circle" id="fwStakeTimerCircle">
+          <svg viewBox="0 0 100 100">
+            <circle class="timer-bg" cx="50" cy="50" r="45"/>
+            <circle class="timer-progress" id="fwStakeTimerProgress" cx="50" cy="50" r="45"/>
+          </svg>
+          <div class="timer-text" id="fwStakeTimerText">20</div>
+        </div>
+      </div>
+
+      <div class="fw-stake-hero glass-panel-strong">
+        <span class="fw-win-label">WIN CONDITION REVEALED</span>
+        <h1 class="fw-endgame-label" id="fwEndgameLabel">Highest Score Wins</h1>
+        <div id="fwFinaleWedgeNote" class="fw-finale-wedge-note hidden"></div>
+        <p class="fw-subtitle">Place your secret wager on your phone! (Up to your score — 200 pt comeback floor)</p>
+      </div>
+
+      <div id="fwStakePlayerGrid" class="fw-stake-player-grid"></div>
+
+      <p class="advance-hint">Press <kbd>SPACE</kbd> to lock wagers early</p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       FINAL WAGER — QUESTION SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="finalWagerQuestion" class="screen hidden">
+    <div class="fw-container fw-question-container">
+      <div class="fw-top-bar">
+        <span class="fw-pill">💰 FINAL WAGER QUESTION</span>
+        <div id="fwQuestionCategory" class="category-badge"></div>
+        <div class="timer-circle" id="fwQuestionTimerCircle">
+          <svg viewBox="0 0 100 100">
+            <circle class="timer-bg" cx="50" cy="50" r="45"/>
+            <circle class="timer-progress" id="fwQuestionTimerProgress" cx="50" cy="50" r="45"/>
+          </svg>
+          <div class="timer-text" id="fwQuestionTimerText">30</div>
+        </div>
+      </div>
+
+      <h2 class="question-text fw-question-text" id="fwQuestionText">Loading final question...</h2>
+
+      <div id="fwQuestionAnswerArea" class="answer-area fw-answer-area"></div>
+
+      <div id="fwQuestionPlayerRow" class="fw-question-player-row"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       FINAL WAGER — REVEAL SCREEN
+       ══════════════════════════════════════════════════════════ -->
+  <section id="finalWagerReveal" class="screen hidden">
+    <div class="fw-container fw-reveal-container">
+      <div class="fw-reveal-header">
+        <span class="fw-pill">💰 FINAL WAGER RESULTS</span>
+        <div id="fwRevealCategory" class="category-badge"></div>
+      </div>
+
+      <div class="correct-answer-card glass-panel-strong fw-correct-answer-card">
+        <span class="correct-icon">✓</span>
+        <span class="correct-text" id="fwCorrectAnswerText">Correct Answer</span>
+      </div>
+
+      <div id="fwRevealResults" class="fw-reveal-results"></div>
+
+      <div id="fwOverrideSection" class="override-section fw-override-section hidden"></div>
+
+      <div class="fw-reveal-footer">
+        <div class="auto-advance-bar">
+          <div class="auto-advance-fill" id="fwRevealAdvanceBar"></div>
+        </div>
+        <p class="advance-hint">Press <kbd>SPACE</kbd> to continue</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
        ENDGAME SCREEN
        ══════════════════════════════════════════════════════════ -->
   <section id="endgame" class="screen hidden">

@@ -10,10 +10,13 @@ const EVENTS = {
   PLAYER_STEAL_ANSWER: 'player:stealAnswer',
   PLAYER_CATEGORY_PICK: 'player:categoryPick',
   PLAYER_WEDGE_PICK: 'player:wedgePick',
+  PLAYER_WAGER: 'player:wager',
+  PLAYER_FINAL_ANSWER: 'player:finalAnswer',
 
   // Host → Server
   HOST_START_GAME: 'host:startGame',
   HOST_OVERRIDE: 'host:override',
+  HOST_FINAL_OVERRIDE: 'host:finalOverride',
   HOST_PAUSE: 'host:pause',
   HOST_RESUME: 'host:resume',
   HOST_ADVANCE: 'host:advance',
@@ -26,6 +29,9 @@ const EVENTS = {
   GAME_PLAYER_ANSWERED: 'game:playerAnswered',
   GAME_ANSWER_REVEAL: 'game:answerReveal',
   GAME_ROUND_RESULTS: 'game:roundResults',
+  GAME_FINAL_WAGER_STAKE: 'game:finalWagerStake',
+  GAME_FINAL_WAGER_QUESTION: 'game:finalWagerQuestion',
+  GAME_FINAL_WAGER_REVEAL: 'game:finalWagerReveal',
   GAME_ENDGAME: 'game:endgame',
   GAME_OVER: 'game:gameOver',
   GAME_PAUSED: 'game:paused',
@@ -169,8 +175,20 @@ const GAME_STATES = {
   STEAL_ACTIVE: 'stealActive',
   ANSWER_REVEAL: 'answerReveal',
   ROUND_RESULTS: 'roundResults',
+  FINAL_WAGER_STAKE: 'FINAL_WAGER_STAKE',
+  FINAL_WAGER_QUESTION: 'FINAL_WAGER_QUESTION',
+  FINAL_WAGER_REVEAL: 'FINAL_WAGER_REVEAL',
   ENDGAME: 'endgame',
   GAME_OVER: 'gameOver',
+};
+
+const FINAL_WAGER_CONFIG = {
+  stakeSeconds: 20,
+  questionSeconds: 30,
+  revealMs: 10000,
+  overrideExtendMs: 6000,
+  comebackFloor: 200,
+  finaleWedgeThresholdRatio: 0.5,
 };
 
 const ENDGAME_TYPES = [
@@ -291,6 +309,7 @@ if (typeof module !== 'undefined' && module.exports) {
     ROUND_TYPES,
     AVATAR_EMOJIS,
     GAME_STATES,
+    FINAL_WAGER_CONFIG,
     ENDGAME_TYPES,
     WEDGE_WARS_POINTS,
     DIFFICULTY_LEVELS,
@@ -305,6 +324,7 @@ if (typeof module !== 'undefined' && module.exports) {
   window.ROUND_TYPES = ROUND_TYPES;
   window.AVATAR_EMOJIS = AVATAR_EMOJIS;
   window.GAME_STATES = GAME_STATES;
+  window.FINAL_WAGER_CONFIG = FINAL_WAGER_CONFIG;
   window.ENDGAME_TYPES = ENDGAME_TYPES;
   window.WEDGE_WARS_POINTS = WEDGE_WARS_POINTS;
   window.DIFFICULTY_LEVELS = DIFFICULTY_LEVELS;

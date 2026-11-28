@@ -19,6 +19,9 @@
     question: $('#question'),
     answerReveal: $('#answerReveal'),
     roundResults: $('#roundResults'),
+    finalWagerStake: $('#finalWagerStake'),
+    finalWagerQuestion: $('#finalWagerQuestion'),
+    finalWagerReveal: $('#finalWagerReveal'),
     endgame: $('#endgame'),
     gameOver: $('#gameOver'),
     imposterRoleReveal: $('#imposterRoleReveal'),
@@ -40,6 +43,10 @@
   let isPaused = false;
   let timerInterval = null;
   let impTimerInterval = null;
+  let fwTimerInterval = null;
+  let fwTimerRemainingSec = 0;
+  let fwTimerTotalSec = 0;
+  let fwTimerTarget = null;
   let timerRemainingSec = 0;
   let timerTotalSec = 0;
   let timerOnComplete = null;
@@ -466,11 +473,12 @@
   // ════════════════════════════════════════════════════════════
 
   function showScreen(screenId) {
-    // Clear any pending auto-advances
+    // Clear any pending auto-advances and Final Wager timers
     clearTimeout(autoAdvanceTimeout);
     clearInterval(autoAdvanceInterval);
     clearTimeout(roundIntroTimeout);
     clearInterval(roundIntroInterval);
+    stopFinalWagerTimer();
 
     Object.keys(screens).forEach((id) => {
       screens[id].classList.remove('active');
@@ -550,6 +558,63 @@
     clearInterval(timerInterval);
     timerInterval = null;
     timerRemainingSec = 0;
+    stopFinalWagerTimer();
+  }
+
+  function stopFinalWagerTimer(preserveState) {
+    clearInterval(fwTimerInterval);
+    fwTimerInterval = null;
+    if (!preserveState) {
+      fwTimerRemainingSec = 0;
+      fwTimerTotalSec = 0;
+      fwTimerTarget = null;
+    }
+  }
+
+  function startFinalWagerTimer(circleSel, progressSel, textSel, seconds, totalSeconds) {
+    stopFinalWagerTimer();
+    const circle = $(circleSel);
+    const progress = $(progressSel);
+    const text = $(textSel);
+    if (!circle || !progress || !text) return;
+
+    const circumference = 2 * Math.PI * 45;
+    let remaining = Math.max(0, Number(seconds) || 0);
+    const total = Math.max(1, Number(totalSeconds) || remaining || 1);
+
+    fwTimerRemainingSec = remaining;
+    fwTimerTotalSec = total;
+    fwTimerTarget = { circleSel: circleSel, progressSel: progressSel, textSel: textSel };
+
+    const initFraction = Math.min(1, Math.max(0, 1 - remaining / total));
+    text.textContent = remaining;
+    progress.style.strokeDasharray = circumference;
+    progress.style.strokeDashoffset = (initFraction * circumference).toString();
+    circle.classList.toggle('timer-urgent', remaining <= 5 && remaining > 0);
+
+    if (remaining <= 0) return;
+
+    fwTimerInterval = setInterval(() => {
+      if (isPaused) return;
+      remaining = Math.max(0, remaining - 1);
+      fwTimerRemainingSec = remaining;
+
+      const fraction = Math.min(1, Math.max(0, 1 - remaining / fwTimerTotalSec));
+      progress.style.strokeDashoffset = (fraction * circumference).toString();
+      text.textContent = remaining;
+
+      if (remaining <= 5 && remaining > 0) {
+        circle.classList.add('timer-urgent');
+        AudioManager.playUrgentTick();
+      } else if (remaining > 5) {
+        AudioManager.playTick();
+      }
+
+      if (remaining <= 0) {
+        stopFinalWagerTimer();
+        AudioManager.playCountdownFinal();
+      }
+    }, 1000);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1230,6 +1295,364 @@
   }
 
   // ════════════════════════════════════════════════════════════
+  // RENDER: FINAL WAGER (STAKE, QUESTION, REVEAL)
+  // ════════════════════════════════════════════════════════════
+
+  function setFinalWagerCategoryBadge(badgeEl, data) {
+    if (!badgeEl) return;
+    const cat = getCategoryById(data && (data.category || data.categoryId));
+    const catEmoji = (data && data.categoryEmoji) || cat.emoji;
+    const catName = (data && data.categoryName) || cat.name;
+    badgeEl.className = 'category-badge ' + cat.id;
+    badgeEl.textContent = catEmoji + ' ' + catName;
+  }
+
+  function renderFinalWagerStake(data) {
+    showScreen('finalWagerStake');
+    stopTimer();
+    AudioManager.playDramaticReveal();
+
+    setFinalWagerCategoryBadge($('#fwStakeCategory'), data);
+
+    const endgameLabel = $('#fwEndgameLabel');
+    if (endgameLabel) {
+      endgameLabel.textContent = (data && data.endgameLabel) || (
+        data && data.endgameType === 'classicTP'
+          ? 'Classic Trivial Pursuit (Most Wedges Wins)'
+          : 'Highest Score Wins'
+      );
+    }
+
+    const wedgeNote = $('#fwFinaleWedgeNote');
+    if (wedgeNote) {
+      const noteText = data && data.finaleWedgeNote ? String(data.finaleWedgeNote).trim() : '';
+      if (noteText) {
+        wedgeNote.textContent = noteText.startsWith('🥧') ? noteText : ('🥧 ' + noteText);
+        wedgeNote.classList.remove('hidden');
+      } else {
+        wedgeNote.textContent = '';
+        wedgeNote.classList.add('hidden');
+      }
+    }
+
+    const grid = $('#fwStakePlayerGrid');
+    if (grid) {
+      const players = (data && Array.isArray(data.players)) ? data.players : [];
+      grid.innerHTML = players.map((p, idx) => {
+        const pid = p.id || p.playerId || '';
+        const locked = Boolean(p.lockedIn);
+        const scoreVal = Number(p.score) || 0;
+        const maxWagerVal = Number(p.maxWager) || 0;
+        return (
+          '<div class="fw-stake-card' + (locked ? ' locked-in' : '') + '" data-player-id="' + escapeHTML(String(pid)) + '" style="animation-delay:' + (idx * 0.06) + 's">' +
+          '<div class="fw-stake-card-header">' +
+          '<span class="fw-stake-emoji">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
+          '<span class="fw-stake-name">' + escapeHTML(p.name || '') + '</span>' +
+          '</div>' +
+          '<div class="fw-stake-meta">' +
+          '<span class="fw-stake-score">' + scoreVal + ' pts</span>' +
+          '<span>·</span>' +
+          '<span class="fw-stake-max">Max: ' + maxWagerVal + ' pts</span>' +
+          '</div>' +
+          '<span class="fw-stake-status">' + (locked ? '🔒 Locked In' : '⏳ Betting…') + '</span>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    const seconds = (data && Number(data.timerSeconds)) || (typeof FINAL_WAGER_CONFIG !== 'undefined' ? FINAL_WAGER_CONFIG.stakeSeconds : 20);
+    startFinalWagerTimer('#fwStakeTimerCircle', '#fwStakeTimerProgress', '#fwStakeTimerText', seconds);
+  }
+
+  function markFinalWagerLockedIn(playerId) {
+    if (!playerId) return;
+    const grid = $('#fwStakePlayerGrid');
+    if (!grid) return;
+    const targetId = String(playerId);
+    grid.querySelectorAll('.fw-stake-card').forEach((card) => {
+      if (card.getAttribute('data-player-id') === targetId) {
+        if (!card.classList.contains('locked-in')) {
+          AudioManager.playTick();
+        }
+        card.classList.add('locked-in');
+        const status = card.querySelector('.fw-stake-status');
+        if (status) status.textContent = '🔒 Locked In';
+      }
+    });
+  }
+
+  function renderFinalWagerQuestion(data) {
+    showScreen('finalWagerQuestion');
+    stopTimer();
+    AudioManager.playRoundStart();
+
+    const cat = getCategoryById(data && (data.category || data.categoryId));
+    setFinalWagerCategoryBadge($('#fwQuestionCategory'), data);
+
+    const qText = $('#fwQuestionText');
+    if (qText) {
+      qText.textContent = (data && data.question) || 'Loading final question...';
+    }
+
+    const answerArea = $('#fwQuestionAnswerArea');
+    if (answerArea) {
+      answerArea.innerHTML = '';
+      if (data && data.inputMode === 'mc' && Array.isArray(data.options) && data.options.length > 0) {
+        renderMCOptions(answerArea, data.options, cat.id);
+        const catColor = (data && data.categoryColor) || cat.color;
+        answerArea.querySelectorAll('.mc-option').forEach((el) => {
+          el.style.borderLeftColor = catColor;
+          el.style.borderLeftWidth = '4px';
+        });
+        answerArea.querySelectorAll('.mc-option-letter').forEach((el) => {
+          el.style.background = catColor + '22';
+          el.style.color = catColor;
+        });
+      } else {
+        const div = document.createElement('div');
+        div.className = 'free-text-waiting fw-freetext-indicator';
+        div.innerHTML =
+          '<p class="free-text-waiting-text">Players are typing their final answers' +
+          '<span class="typing-dots"><span></span><span></span><span></span></span></p>' +
+          '<p class="fw-freetext-sub">Secret wagers stay hidden until the big reveal!</p>';
+        answerArea.appendChild(div);
+      }
+    }
+
+    const row = $('#fwQuestionPlayerRow');
+    if (row) {
+      const players = (data && Array.isArray(data.players)) ? data.players : [];
+      row.innerHTML = players.map((p) => {
+        const pid = p.playerId || p.id || '';
+        const answered = Boolean(p.answered);
+        return (
+          '<div class="fw-q-chip' + (answered ? ' answered' : '') + '" data-player-id="' + escapeHTML(String(pid)) + '">' +
+          '<span class="fw-q-chip-emoji">' + escapeHTML(p.emoji || p.avatar || '🎮') + '</span>' +
+          '<span class="fw-q-chip-name">' + escapeHTML(p.name || '') + '</span>' +
+          '<span class="fw-q-chip-status">' + (answered ? '✅ Answered' : '⏳ Thinking…') + '</span>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    const seconds = (data && Number(data.timerSeconds)) || (typeof FINAL_WAGER_CONFIG !== 'undefined' ? FINAL_WAGER_CONFIG.questionSeconds : 30);
+    startFinalWagerTimer('#fwQuestionTimerCircle', '#fwQuestionTimerProgress', '#fwQuestionTimerText', seconds);
+  }
+
+  function markFinalWagerAnswered(playerId) {
+    if (!playerId) return;
+    const row = $('#fwQuestionPlayerRow');
+    if (!row) return;
+    const targetId = String(playerId);
+    row.querySelectorAll('.fw-q-chip').forEach((chip) => {
+      if (chip.getAttribute('data-player-id') === targetId) {
+        if (!chip.classList.contains('answered')) {
+          AudioManager.playTick();
+        }
+        chip.classList.add('answered');
+        const status = chip.querySelector('.fw-q-chip-status');
+        if (status) status.textContent = '✅ Answered';
+      }
+    });
+  }
+
+  function syncFinalWagerScores(scores) {
+    if (!Array.isArray(scores)) return;
+    scores.forEach((s) => {
+      const pid = s && (s.id || s.playerId);
+      if (!pid) return;
+      state.scores[pid] = s.score;
+      if (s.wedges) {
+        state.wedges[pid] = s.wedges;
+      }
+    });
+  }
+
+  function renderFinalWagerRevealCards(results, animateStagger) {
+    const container = $('#fwRevealResults');
+    if (!container) return;
+    const list = Array.isArray(results) ? results : [];
+
+    container.innerHTML = list.map((r, i) => {
+      const pid = r.playerId || r.id || '';
+      const isCorrect = Boolean(r.correct);
+      const answerDisplay = r.answerText != null && r.answerText !== ''
+        ? String(r.answerText)
+        : 'No answer';
+      const wagerVal = Number(r.wager) || 0;
+      const preScore = Number(r.preScore) || 0;
+      const newScore = Number(r.newScore) || 0;
+      const delta = typeof r.scoreDelta === 'number' ? r.scoreDelta : (newScore - preScore);
+      const deltaClass = delta > 0
+        ? 'fw-reveal-delta fw-delta-positive'
+        : (delta < 0 ? 'fw-reveal-delta fw-delta-negative' : 'fw-reveal-delta fw-delta-zero');
+      const deltaText = delta > 0 ? ('+' + delta) : (delta < 0 ? String(delta) : '±0');
+      const verdictIcon = isCorrect ? '✅' : '❌';
+
+      let wedgeBadgeHTML = '';
+      if (r.finaleWedgeAwarded) {
+        const catDetail = (r.finaleWedgeCategoryEmoji || r.finaleWedgeCategoryName)
+          ? (' (' + escapeHTML((r.finaleWedgeCategoryEmoji ? r.finaleWedgeCategoryEmoji + ' ' : '') + (r.finaleWedgeCategoryName || '')) + ')')
+          : '';
+        wedgeBadgeHTML = '<div class="fw-finale-wedge-badge">🥧 +1 Finale Wedge!' + catDetail + '</div>';
+      }
+
+      return (
+        '<div class="fw-reveal-card ' + (isCorrect ? 'is-correct' : 'is-incorrect') + '" data-player-id="' + escapeHTML(String(pid)) + '"' +
+        (animateStagger ? ' style="animation-delay:' + (i * 0.08) + 's"' : '') + '>' +
+        '<div class="fw-reveal-card-top">' +
+        '<span class="fw-reveal-avatar">' + escapeHTML(r.playerEmoji || r.avatar || '🎮') + '</span>' +
+        '<div class="fw-reveal-identity">' +
+        '<div class="fw-reveal-name">' + escapeHTML(r.playerName || '') + '</div>' +
+        '<div class="fw-reveal-answer">' + escapeHTML(answerDisplay) + '</div>' +
+        '</div>' +
+        '<span class="fw-reveal-verdict">' + verdictIcon + '</span>' +
+        '</div>' +
+        '<div class="fw-reveal-card-stats">' +
+        '<span class="fw-reveal-wager">Wagered ' + wagerVal + ' pts</span>' +
+        '<div class="fw-reveal-score-block">' +
+        '<span class="' + deltaClass + '">' + deltaText + '</span>' +
+        '<span class="fw-reveal-transition">' + preScore + ' → ' + newScore + ' pts</span>' +
+        '</div>' +
+        '</div>' +
+        wedgeBadgeHTML +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderFinalWagerOverrides(results) {
+    const overrideSection = $('#fwOverrideSection');
+    if (!overrideSection) return;
+    const list = Array.isArray(results) ? results : [];
+
+    overrideSection.classList.remove('hidden');
+    overrideSection.innerHTML = '<h3 style="margin-bottom:8px; font-family:var(--font-display); font-size:var(--font-size-md);">Host Overrides (press <kbd>O</kbd>)</h3>';
+
+    list.forEach((r) => {
+      const pid = r.playerId || r.id || '';
+      const row = document.createElement('div');
+      row.className = 'override-row';
+      row.setAttribute('data-player-id', String(pid));
+
+      const currentlyCorrect = Boolean(r.correct);
+      const correctBtnClass = currentlyCorrect ? 'override-btn correct-override' : 'override-btn';
+      const incorrectBtnClass = !currentlyCorrect ? 'override-btn incorrect-override' : 'override-btn';
+
+      row.innerHTML =
+        '<span class="override-player-name">' + escapeHTML(r.playerName || '') + '</span>' +
+        '<span class="override-answer-text">' + escapeHTML(r.answerText != null ? String(r.answerText) : 'No answer') + '</span>' +
+        '<span class="override-explanation">' + escapeHTML(r.explanation || '') + '</span>' +
+        '<button type="button" class="' + correctBtnClass + '" data-player-id="' + escapeHTML(String(pid)) + '" data-verdict="correct" title="Mark correct">✓</button>' +
+        '<button type="button" class="' + incorrectBtnClass + '" data-player-id="' + escapeHTML(String(pid)) + '" data-verdict="incorrect" title="Mark incorrect">✗</button>';
+
+      overrideSection.appendChild(row);
+    });
+
+    overrideSection.querySelectorAll('.override-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const playerId = btn.getAttribute('data-player-id');
+        const verdict = btn.getAttribute('data-verdict');
+        const isCorrect = verdict === 'correct';
+
+        const row = btn.closest('.override-row');
+        if (row) {
+          row.querySelectorAll('.override-btn').forEach((b) => {
+            b.classList.remove('correct-override', 'incorrect-override');
+          });
+          btn.classList.add(isCorrect ? 'correct-override' : 'incorrect-override');
+        }
+
+        if (socket) {
+          socket.emit(EVENTS.HOST_FINAL_OVERRIDE, { playerId: playerId, correct: isCorrect });
+        }
+      });
+    });
+  }
+
+  function updateFinalWagerOverrideHighlights(results) {
+    const overrideSection = $('#fwOverrideSection');
+    if (!overrideSection) return;
+    const list = Array.isArray(results) ? results : [];
+    const byId = new Map(list.map((r) => [String(r.playerId || r.id || ''), r]));
+
+    overrideSection.querySelectorAll('.override-row').forEach((row) => {
+      const pid = row.getAttribute('data-player-id');
+      const r = byId.get(pid);
+      if (!r) return;
+      const isCorrect = Boolean(r.correct);
+      const explainEl = row.querySelector('.override-explanation');
+      if (explainEl) explainEl.textContent = r.explanation || '';
+      const correctBtn = row.querySelector('.override-btn[data-verdict="correct"]');
+      const incorrectBtn = row.querySelector('.override-btn[data-verdict="incorrect"]');
+      if (correctBtn) correctBtn.classList.toggle('correct-override', isCorrect);
+      if (incorrectBtn) incorrectBtn.classList.toggle('incorrect-override', !isCorrect);
+    });
+  }
+
+  function renderFinalWagerReveal(data) {
+    if (!data) return;
+    const results = Array.isArray(data.results) ? data.results : [];
+    syncFinalWagerScores(data.scores);
+
+    // Handle live Host Override in-place without replaying full reveal SFX
+    if (data.override && currentScreen === 'finalWagerReveal') {
+      renderFinalWagerRevealCards(results, false);
+      if (data.canOverride) {
+        const overrideSection = $('#fwOverrideSection');
+        if (overrideSection && overrideSection.querySelectorAll('.override-row').length > 0) {
+          updateFinalWagerOverrideHighlights(results);
+        } else {
+          renderFinalWagerOverrides(results);
+        }
+      }
+      const overrideMs = Number(data.autoAdvanceMs) || (typeof FINAL_WAGER_CONFIG !== 'undefined' ? FINAL_WAGER_CONFIG.overrideExtendMs : 6000);
+      startAutoAdvance(overrideMs, false, GAME_STATES.FINAL_WAGER_REVEAL, '#fwRevealAdvanceBar');
+      return;
+    }
+
+    showScreen('finalWagerReveal');
+    stopTimer();
+    AudioManager.playDramaticReveal();
+
+    setFinalWagerCategoryBadge($('#fwRevealCategory'), data);
+
+    const correctEl = $('#fwCorrectAnswerText');
+    if (correctEl) {
+      correctEl.textContent = data.correctAnswerText || 'N/A';
+    }
+
+    renderFinalWagerRevealCards(results, true);
+
+    const anyCorrect = results.some((r) => r.correct);
+    const anyIncorrect = results.some((r) => !r.correct);
+    const anyFinaleWedge = results.some((r) => r.finaleWedgeAwarded);
+
+    setTimeout(() => {
+      if (currentScreen !== 'finalWagerReveal') return;
+      if (anyFinaleWedge) {
+        AudioManager.playWedgeEarned();
+        Confetti.fire(40);
+      } else if (anyCorrect && !anyIncorrect) {
+        AudioManager.playCorrect();
+      } else if (!anyCorrect && anyIncorrect) {
+        AudioManager.playIncorrect();
+      }
+    }, 400);
+
+    const overrideSection = $('#fwOverrideSection');
+    if (data.canOverride && results.length > 0) {
+      renderFinalWagerOverrides(results);
+    } else if (overrideSection) {
+      overrideSection.classList.add('hidden');
+      overrideSection.innerHTML = '';
+    }
+
+    const revealMs = Number(data.autoAdvanceMs) || (typeof FINAL_WAGER_CONFIG !== 'undefined' ? FINAL_WAGER_CONFIG.revealMs : 10000);
+    startAutoAdvance(revealMs, false, GAME_STATES.FINAL_WAGER_REVEAL, '#fwRevealAdvanceBar');
+  }
+
+  // ════════════════════════════════════════════════════════════
   // RENDER: ENDGAME
   // ════════════════════════════════════════════════════════════
 
@@ -1340,11 +1763,11 @@
   // AUTO-ADVANCE HELPER
   // ════════════════════════════════════════════════════════════
 
-  function startAutoAdvance(durationMs, emitOnComplete, fromState) {
+  function startAutoAdvance(durationMs, emitOnComplete, fromState, barSelector) {
     clearTimeout(autoAdvanceTimeout);
     clearInterval(autoAdvanceInterval);
 
-    const fill = $('#revealAdvanceBar');
+    const fill = $(barSelector || '#revealAdvanceBar');
     if (!fill) return;
 
     let elapsed = 0;
@@ -1507,8 +1930,12 @@
     });
 
     socket.on(EVENTS.GAME_PLAYER_ANSWERED, (data) => {
-      // data: { playerId }
-      if (data.playerId) {
+      if (!data) return;
+      if (currentScreen === 'finalWagerStake' && (data.wagerLocked || data.playerId)) {
+        markFinalWagerLockedIn(data.playerId);
+      } else if (currentScreen === 'finalWagerQuestion' && data.playerId) {
+        markFinalWagerAnswered(data.playerId);
+      } else if (data.playerId) {
         markPlayerAnswered(data.playerId);
       }
     });
@@ -1597,6 +2024,18 @@
       }
     });
 
+    socket.on(EVENTS.GAME_FINAL_WAGER_STAKE, (data) => {
+      renderFinalWagerStake(data);
+    });
+
+    socket.on(EVENTS.GAME_FINAL_WAGER_QUESTION, (data) => {
+      renderFinalWagerQuestion(data);
+    });
+
+    socket.on(EVENTS.GAME_FINAL_WAGER_REVEAL, (data) => {
+      renderFinalWagerReveal(data);
+    });
+
     socket.on(EVENTS.GAME_ENDGAME, (data) => {
       renderEndgame(data);
     });
@@ -1609,6 +2048,7 @@
       isPaused = true;
       clearInterval(timerInterval);
       timerInterval = null;
+      stopFinalWagerTimer(true);
       $('#pauseOverlay').classList.remove('hidden');
     });
 
@@ -1618,6 +2058,17 @@
       const resumeSec = (data && data.remainingSeconds) || timerRemainingSec;
       if (currentScreen === 'question' && resumeSec > 0) {
         startTimer(resumeSec, timerOnComplete);
+      } else if ((currentScreen === 'finalWagerStake' || currentScreen === 'finalWagerQuestion') && fwTimerTarget) {
+        const fwResumeSec = (data && data.remainingSeconds) || fwTimerRemainingSec;
+        if (fwResumeSec > 0) {
+          startFinalWagerTimer(
+            fwTimerTarget.circleSel,
+            fwTimerTarget.progressSel,
+            fwTimerTarget.textSel,
+            fwResumeSec,
+            fwTimerTotalSec || fwResumeSec
+          );
+        }
       }
     });
 
@@ -2024,15 +2475,26 @@
       if (!btn.disabled) {
         startGame();
       }
-    } else if (currentScreen === 'answerReveal' || currentScreen === 'roundResults' || currentScreen === 'endgame') {
+    } else if (
+      currentScreen === 'answerReveal' ||
+      currentScreen === 'roundResults' ||
+      currentScreen === 'endgame' ||
+      currentScreen === 'finalWagerStake' ||
+      currentScreen === 'finalWagerReveal'
+    ) {
       // Advance early (scoped to current screen state to prevent skipping next question)
       const screenToState = {
         answerReveal: GAME_STATES.ANSWER_REVEAL,
         roundResults: GAME_STATES.ROUND_RESULTS,
         endgame: GAME_STATES.ENDGAME,
+        finalWagerStake: GAME_STATES.FINAL_WAGER_STAKE,
+        finalWagerReveal: GAME_STATES.FINAL_WAGER_REVEAL,
       };
       clearTimeout(autoAdvanceTimeout);
       clearInterval(autoAdvanceInterval);
+      if (currentScreen === 'finalWagerStake') {
+        stopFinalWagerTimer();
+      }
       advanceFromServer(screenToState[currentScreen]);
     } else if (currentScreen.startsWith('imposter')) {
       // Scope SPACE to the active Imposter screen state, and never accidentally skip Voting or Last-Chance Guess
@@ -2069,10 +2531,16 @@
   }
 
   function handleOverrideToggle() {
-    if (currentScreen !== 'answerReveal') return;
-    const section = $('#overrideSection');
-    if (section) {
-      section.classList.toggle('hidden');
+    if (currentScreen === 'answerReveal') {
+      const section = $('#overrideSection');
+      if (section) {
+        section.classList.toggle('hidden');
+      }
+    } else if (currentScreen === 'finalWagerReveal') {
+      const section = $('#fwOverrideSection');
+      if (section) {
+        section.classList.toggle('hidden');
+      }
     }
   }
 
