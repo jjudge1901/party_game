@@ -59,8 +59,14 @@ function formatQuestionForPlayer(questionData) {
  * @returns {{ correct: boolean, points: number, rankPicked: number }}
  */
 function scoreAnswer(answer, questionData, answerOrder, _isCorrect, shuffleMap) {
+  if (answer === null || answer === undefined || !Number.isInteger(answer)) {
+    return { correct: false, points: 0, rankPicked: null };
+  }
   const rankPicked = shuffleMap ? shuffleMap[answer] : answer;
-  // All answers are "correct" in close call, but points vary by rank
+  if (!Number.isInteger(rankPicked) || rankPicked < 0) {
+    return { correct: false, points: 0, rankPicked: null };
+  }
+  // All valid answers are "correct" in close call, but points vary by rank
   const points = calculatePoints('closeCall', true, 0, { rankPicked });
   return { correct: true, points, rankPicked };
 }
