@@ -775,13 +775,14 @@ class GameManager {
       const judgments = judgedEntries.filter(Boolean);
 
       for (const { playerId, player, answerData, judgment } of judgments) {
+        const liveId = (player && this.players.get(player.id) === player) ? player.id : playerId;
         const { correct, points } = roundModule.scoreAnswer(
           answerData.answer, questionData, 0, judgment.correct
         );
         player.score += points;
-        this.roundPointsThisRound.set(playerId,
-          (this.roundPointsThisRound.get(playerId) || 0) + points);
-        this.lastRevealVerdicts.set(playerId, Boolean(judgment.correct));
+        this.roundPointsThisRound.set(liveId,
+          (this.roundPointsThisRound.get(liveId) || 0) + points);
+        this.lastRevealVerdicts.set(liveId, Boolean(judgment.correct));
         scoring.updateStats(player.stats, {
           correct: judgment.correct,
           points,
@@ -792,7 +793,7 @@ class GameManager {
         });
 
         results.push({
-          playerId,
+          playerId: liveId,
           playerName: player.name,
           playerEmoji: player.emoji,
           answer: answerData.answer,

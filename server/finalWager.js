@@ -381,12 +381,13 @@ class FinalWagerController {
       ? this.question.acceptableAnswers
       : [];
 
-    const judgedEntries = await Promise.all(playerEntries.map(async ([playerId]) => {
+    const judgedEntries = await Promise.all(playerEntries.map(async ([playerId, player]) => {
       const ansObj = this.answers.get(playerId);
 
       if (this.inputMode === 'mc') {
         if (!ansObj || ansObj.answer === null || ansObj.answer === undefined) {
           return {
+            player,
             playerId,
             correct: false,
             answerText: 'No answer',
@@ -397,6 +398,7 @@ class FinalWagerController {
         const correct = Number.isInteger(idx) && idx === this.question.correctIndex;
         const answerText = options[idx] != null ? options[idx] : 'No answer';
         return {
+          player,
           playerId,
           correct,
           answerText,
@@ -408,6 +410,7 @@ class FinalWagerController {
       const rawText = ansObj && ansObj.answer != null ? String(ansObj.answer).trim() : '';
       if (!rawText) {
         return {
+          player,
           playerId,
           correct: false,
           answerText: 'No answer',
@@ -418,6 +421,7 @@ class FinalWagerController {
       const normalized = rawText.toLowerCase();
       if (normalized === canonical || acceptable.some((a) => typeof a === 'string' && a.toLowerCase().trim() === normalized)) {
         return {
+          player,
           playerId,
           correct: true,
           answerText: rawText,
@@ -434,6 +438,7 @@ class FinalWagerController {
         );
         const correct = Boolean(judgment && judgment.correct);
         return {
+          player,
           playerId,
           correct,
           answerText: rawText,
@@ -442,6 +447,7 @@ class FinalWagerController {
       } catch (err) {
         const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable));
         return {
+          player,
           playerId,
           correct: fuzzyOk,
           answerText: rawText,
@@ -455,7 +461,10 @@ class FinalWagerController {
     }
 
     for (const entry of judgedEntries) {
-      this._applyVerdictToPlayer(entry.playerId, entry.correct, entry.explanation, entry.answerText);
+      const liveId = (entry.player && this.gm.players.get(entry.player.id) === entry.player)
+        ? entry.player.id
+        : entry.playerId;
+      this._applyVerdictToPlayer(liveId, entry.correct, entry.explanation, entry.answerText);
     }
 
     const catMeta = this._resolveCategoryMeta(this.question && this.question.category);
