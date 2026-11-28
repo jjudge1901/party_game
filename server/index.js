@@ -194,13 +194,13 @@ io.on('connection', (socket) => {
 
   // ── Player Events ──
   socket.on(EVENTS.PLAYER_JOIN, (payload) => {
-    const { name, emoji, reconnectId } = (payload && typeof payload === 'object') ? payload : {};
+    const { name, emoji, reconnectId, reconnectToken } = (payload && typeof payload === 'object') ? payload : {};
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Please enter a valid name' });
       return;
     }
     if (imposterManager.isActive()) {
-      if (imposterManager.reconnectPlayer(socket, name.trim(), reconnectId)) {
+      if (imposterManager.reconnectPlayer(socket, name.trim(), reconnectId, reconnectToken)) {
         return;
       }
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is already in progress' });
@@ -208,7 +208,7 @@ io.on('connection', (socket) => {
     }
     // Allow up to 12 players in lobby so large Imposter groups can scan before host switches tabs
     const maxPlayers = 12;
-    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, false, maxPlayers);
+    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, false, maxPlayers, reconnectToken);
     if (gameManager.players.has(socket.id)) {
       socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
     }

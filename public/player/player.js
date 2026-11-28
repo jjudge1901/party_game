@@ -9,6 +9,7 @@
   // ─── State ───
   var state = {
     playerId: null,
+    reconnectToken: null,
     playerName: '',
     playerEmoji: '',
     score: 0,
@@ -542,6 +543,7 @@
           name: state.playerName,
           emoji: state.playerEmoji,
           reconnectId: state.playerId,
+          reconnectToken: state.reconnectToken,
         });
       }
     });
@@ -564,6 +566,7 @@
     socket.on(EVENTS.JOIN_SUCCESS, function (data) {
       state.joinPending = false;
       state.playerId = data.playerId || data.id;
+      if (data.reconnectToken) state.reconnectToken = data.reconnectToken;
       state.score = data.score || 0;
       state.wedges = data.wedges || {};
 

@@ -3,6 +3,7 @@
    ============================================================ */
 
 const path = require('path');
+const crypto = require('crypto');
 const { EVENTS, CATEGORIES, ROUND_TYPES, AVATAR_EMOJIS, GAME_STATES, ENDGAME_TYPES } = require(
   path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js')
 );
@@ -89,26 +90,50 @@ class GameManager {
   // Player Management
   // ───────────────────────────────────────────────────────────
 
-  addPlayer(socket, name, emoji, reconnectId, isExternalGameActive = false, maxPlayers = 8) {
+  _matchesReconnectToken(expected, provided) {
+    if (typeof expected !== 'string' || typeof provided !== 'string' || !expected || expected.length !== provided.length) {
+      return false;
+    }
+    try {
+      return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(provided, 'utf8'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  addPlayer(socket, name, emoji, reconnectId, isExternalGameActive = false, maxPlayers = 8, reconnectToken = null) {
     if (isExternalGameActive) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Game is already in progress' });
       return;
     }
 
     if (this.state !== GAME_STATES.LOBBY) {
-      // Attempt mid-game reconnection for an existing player matching reconnectId or disconnected name
+      // Attempt mid-game reconnection:
+      // 1) Valid private reconnectToken authorizes rebinding active or disconnected player.
+      // 2) Without a token, ONLY disconnected players matching exact name (+ optional old socketId) may reconnect.
       let existingEntry = null;
-      if (reconnectId && this.players.has(reconnectId)) {
-        const candidate = this.players.get(reconnectId);
-        if (candidate) {
-          existingEntry = [reconnectId, candidate];
-        }
-      }
-      if (!existingEntry) {
+      const hasToken = typeof reconnectToken === 'string' && reconnectToken.length > 0;
+      if (hasToken) {
         for (const [oldId, candidate] of this.players) {
-          if (candidate.disconnected && candidate.name.toLowerCase() === name.toLowerCase()) {
+          if (this._matchesReconnectToken(candidate.reconnectToken, reconnectToken)) {
             existingEntry = [oldId, candidate];
             break;
+          }
+        }
+      } else {
+        const lowerName = typeof name === 'string' ? name.toLowerCase() : '';
+        if (reconnectId && this.players.has(reconnectId)) {
+          const candidate = this.players.get(reconnectId);
+          if (candidate && candidate.disconnected && candidate.name.toLowerCase() === lowerName) {
+            existingEntry = [reconnectId, candidate];
+          }
+        }
+        if (!existingEntry && lowerName) {
+          for (const [oldId, candidate] of this.players) {
+            if (candidate.disconnected && candidate.name.toLowerCase() === lowerName) {
+              existingEntry = [oldId, candidate];
+              break;
+            }
           }
         }
       }
@@ -120,6 +145,9 @@ class GameManager {
         player.socket = socket;
         player.disconnected = false;
         delete player.disconnectedAt;
+        if (!player.reconnectToken) {
+          player.reconnectToken = crypto.randomBytes(16).toString('hex');
+        }
         this.players.set(socket.id, player);
 
         this._rebindPlayerId(oldId, socket.id);
@@ -127,6 +155,7 @@ class GameManager {
         socket.emit(EVENTS.JOIN_SUCCESS, {
           id: socket.id,
           playerId: socket.id,
+          reconnectToken: player.reconnectToken,
           name: player.name,
           emoji: player.emoji,
           score: player.score,
@@ -175,8 +204,10 @@ class GameManager {
       }
     }
 
+    const newReconnectToken = crypto.randomBytes(16).toString('hex');
     const player = {
       id: socket.id,
+      reconnectToken: newReconnectToken,
       name,
       emoji: safeEmoji,
       socket,
@@ -192,6 +223,7 @@ class GameManager {
     socket.emit(EVENTS.JOIN_SUCCESS, {
       id: socket.id,
       playerId: socket.id,
+      reconnectToken: newReconnectToken,
       name,
       emoji: safeEmoji,
       score: 0,

@@ -11,6 +11,7 @@
    ============================================================ */
 
 const path = require('path');
+const crypto = require('crypto');
 const {
   EVENTS,
   IMPOSTER_EVENTS,
@@ -1466,20 +1467,43 @@ class ImposterManager {
     }
   }
 
-  reconnectPlayer(socket, name, reconnectId) {
+  _matchesReconnectToken(expected, provided) {
+    if (typeof expected !== 'string' || typeof provided !== 'string' || !expected || expected.length !== provided.length) {
+      return false;
+    }
+    try {
+      return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(provided, 'utf8'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  reconnectPlayer(socket, name, reconnectId, reconnectToken = null) {
     if (!this.isActive()) return false;
 
     let existingEntry = null;
-    if (reconnectId && this.players.has(reconnectId)) {
-      const candidate = this.players.get(reconnectId);
-      if (candidate) existingEntry = [reconnectId, candidate];
-    }
-    if (!existingEntry && name) {
-      const lower = name.toLowerCase();
+    const hasToken = typeof reconnectToken === 'string' && reconnectToken.length > 0;
+    if (hasToken) {
       for (const [oldId, candidate] of this.players) {
-        if (candidate.disconnected && candidate.name.toLowerCase() === lower) {
+        if (this._matchesReconnectToken(candidate.reconnectToken, reconnectToken)) {
           existingEntry = [oldId, candidate];
           break;
+        }
+      }
+    } else {
+      const lower = typeof name === 'string' ? name.toLowerCase() : '';
+      if (reconnectId && this.players.has(reconnectId)) {
+        const candidate = this.players.get(reconnectId);
+        if (candidate && candidate.disconnected && candidate.name.toLowerCase() === lower) {
+          existingEntry = [reconnectId, candidate];
+        }
+      }
+      if (!existingEntry && lower) {
+        for (const [oldId, candidate] of this.players) {
+          if (candidate.disconnected && candidate.name.toLowerCase() === lower) {
+            existingEntry = [oldId, candidate];
+            break;
+          }
         }
       }
     }
@@ -1497,6 +1521,9 @@ class ImposterManager {
     player.socket = socket;
     player.disconnected = false;
     delete player.disconnectedAt;
+    if (!player.reconnectToken) {
+      player.reconnectToken = crypto.randomBytes(16).toString('hex');
+    }
     this.players.set(socket.id, player);
 
     this._rebindPlayerId(oldId, socket.id);
@@ -1504,6 +1531,7 @@ class ImposterManager {
     socket.emit(EVENTS.JOIN_SUCCESS, {
       id: socket.id,
       playerId: socket.id,
+      reconnectToken: player.reconnectToken,
       name: player.name,
       emoji: player.emoji,
       score: this.scores.get(socket.id) || 0,
