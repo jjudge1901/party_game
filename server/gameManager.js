@@ -55,6 +55,7 @@ class GameManager {
     this.stealAttempted = false;        // whether steal window already ran for current question
     this.correctAnswerOrder = [];      // track order of correct answers for speed bonuses
     this.playerCategoryPicks = new Map(); // playerId → categoryId (for switchagories)
+    this.switchagoriesSubPhase = null;    // 'categoryPick' | 'question' | null
     this.closeCallShuffleMaps = new Map(); // playerId → shuffleMap (for close call)
     this.grabBagState = null;          // { pickedIndices, eliminatedPlayers, turnOrder, currentTurn }
     this.roundPointsThisRound = new Map(); // playerId → points earned this round
@@ -523,6 +524,7 @@ class GameManager {
     this.correctAnswerOrder = [];
     this.closeCallShuffleMaps = new Map();
     this.playerCategoryPicks = new Map();
+    this.switchagoriesSubPhase = null;
     this.stealSpotlightPlayerId = null;
     this.stealBuzzWinnerId = null;
     this.stealAttempted = false;
@@ -615,6 +617,7 @@ class GameManager {
     // Check if player already answered (except grab bag which allows multiple picks)
     const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
     if (!roundData) return;
+    if (roundData.roundType === 'switchagories' && this.switchagoriesSubPhase === 'categoryPick') return;
     if (roundData.roundType === 'steal' && playerId !== this.stealSpotlightPlayerId) return;
     if (roundData.roundType !== 'grabBag' && this.answers.has(playerId)) return;
 
@@ -1300,6 +1303,7 @@ class GameManager {
     this.roundPointsThisRound = new Map();
     this.correctAnswerOrder = [];
     this.playerCategoryPicks = new Map();
+    this.switchagoriesSubPhase = null;
     this.closeCallShuffleMaps = new Map();
     this.stealSpotlightPlayerId = null;
     this.stealBuzzWinnerId = null;
@@ -1462,6 +1466,11 @@ class GameManager {
     if (this.state !== GAME_STATES.QUESTION_ACTIVE) return;
     if (!this.players.has(playerId)) return;
 
+    const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData || roundData.roundType !== 'switchagories') return;
+    if (this.switchagoriesSubPhase !== 'categoryPick') return;
+    if (this.playerCategoryPicks.has(playerId)) return;
+
     const normalizedId = this._normalizeCategoryId(categoryId);
     if (!normalizedId) return;
 
@@ -1471,8 +1480,7 @@ class GameManager {
     if (this._allConnectedPlayersPickedCategory()) {
       this._clearTimer();
       // Now start the actual question
-      const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
-      const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
+      const questionData = roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
       if (!questionData) return;
       this._deliverSwitchagoriesQuestion(questionData);
     }
@@ -1849,6 +1857,7 @@ class GameManager {
   }
 
   _startCategoryPick(questionData) {
+    this.switchagoriesSubPhase = 'categoryPick';
     const roundModule = roundTypeModules.switchagories;
     const availableCategories = CATEGORIES.map(c => ({
       id: c.id,
@@ -1888,6 +1897,7 @@ class GameManager {
   }
 
   _deliverSwitchagoriesQuestion(questionData) {
+    this.switchagoriesSubPhase = 'question';
     const roundModule = roundTypeModules.switchagories;
     const roundData = this.questions.rounds[this.currentRound];
 
