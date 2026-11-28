@@ -1155,6 +1155,7 @@ class GameManager {
    * @param {string} [expectedState] - if provided, ignore stale advance if state already changed
    */
   advance(expectedState) {
+    if (this.isPaused) return;
     if (expectedState && this.state !== expectedState) return;
     switch (this.state) {
       case GAME_STATES.ROUND_INTRO:

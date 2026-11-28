@@ -2054,6 +2054,10 @@
       isPaused = true;
       clearInterval(timerInterval);
       timerInterval = null;
+      clearTimeout(autoAdvanceTimeout);
+      clearInterval(autoAdvanceInterval);
+      clearTimeout(roundIntroTimeout);
+      clearInterval(roundIntroInterval);
       stopFinalWagerTimer(true);
       $('#pauseOverlay').classList.remove('hidden');
     });
