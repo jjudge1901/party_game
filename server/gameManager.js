@@ -2296,16 +2296,19 @@ class GameManager {
       if (this.grabBagState && this.lastGrabBagTurnPayload) {
         const roundData = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
         const questionData = roundData && roundData.questions ? roundData.questions[this.currentQuestionIndex] : null;
-        if (questionData) {
-          for (const idx of this.grabBagState.pickedIndices) {
-            targetSocket.emit(EVENTS.GAME_GRAB_BAG_PICK, {
-              grabBagPick: true,
+        if (questionData && this.grabBagState.pickedIndices.size > 0) {
+          const pickedIndices = Array.from(this.grabBagState.pickedIndices);
+          const scores = this._getScoreboard();
+          targetSocket.emit(EVENTS.GAME_GRAB_BAG_PICK, {
+            grabBagPick: true,
+            boardSync: true,
+            pickedTiles: pickedIndices.map((idx) => ({
               optionIndex: idx,
               correct: questionData.correctIndices.includes(idx),
-              pickedIndices: Array.from(this.grabBagState.pickedIndices),
-              scores: this._getScoreboard(),
-            });
-          }
+            })),
+            pickedIndices,
+            scores,
+          });
         }
         targetSocket.emit(EVENTS.GAME_GRAB_BAG_TURN, {
           ...this.lastGrabBagTurnPayload,

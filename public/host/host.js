@@ -1965,6 +1965,21 @@
 
     socket.on(EVENTS.GAME_GRAB_BAG_PICK, (data) => {
       if (!data) return;
+      if (data.boardSync && Array.isArray(data.pickedTiles)) {
+        data.pickedTiles.forEach((entry) => {
+          if (!Number.isInteger(entry.optionIndex)) return;
+          const tile = document.querySelector('.grab-bag-tile[data-index="' + entry.optionIndex + '"]');
+          if (tile) {
+            tile.classList.add(entry.correct ? 'selected-correct' : 'selected-incorrect');
+          }
+        });
+        if (data.scores) {
+          data.scores.forEach((s) => {
+            state.scores[s.id] = s.score;
+          });
+        }
+        return;
+      }
       stopTimer();
       if (data.boardComplete && Array.isArray(data.correctIndices)) {
         data.correctIndices.forEach((idx) => {
