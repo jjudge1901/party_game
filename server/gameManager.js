@@ -6,7 +6,11 @@ const path = require('path');
 const { EVENTS, CATEGORIES, ROUND_TYPES, AVATAR_EMOJIS, GAME_STATES, ENDGAME_TYPES } = require(
   path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js')
 );
-const { generateAllQuestions } = require('./questionGenerator');
+const {
+  generateAllQuestions,
+  createRoundStream,
+  pickOfflineFinalWagerQuestion,
+} = require('./questionGenerator');
 const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
 
@@ -65,6 +69,14 @@ class GameManager {
     this.lastEndgamePayload = null;
     this.lastGameOverPayload = null;
     this.lastGrabBagTurnPayload = null;
+    // Streaming generation, cross-game dedup, and lobby customizer state
+    this.sessionEpoch = 0;
+    this.roundStream = null;
+    this.usedQuestions = new Set();
+    this.usedQuestionHints = [];
+    this.customTopic = '';
+    this.offlineFallbackActive = false;
+    this.allowOfflineFallback = false;
   }
 
   // ───────────────────────────────────────────────────────────
@@ -306,20 +318,34 @@ class GameManager {
     this.difficulty = settings.difficulty || 'Standard';
     this.totalRounds = settings.totalRounds || 7;
     this.testMode = testMode;
+    this.customTopic = typeof settings.customTopic === 'string' ? settings.customTopic.trim().slice(0, 80) : '';
+    this.allowOfflineFallback = Boolean(settings.allowOfflineFallback);
+    this.offlineFallbackActive = false;
     this.state = GAME_STATES.LOADING;
+    const epoch = ++this.sessionEpoch;
+    if (this.roundStream) {
+      this.roundStream.cancel();
+      this.roundStream = null;
+    }
 
     // Pick endgame type
     this.endgameType = ENDGAME_TYPES[Math.floor(Math.random() * ENDGAME_TYPES.length)];
 
-    // Shuffle round types (pick totalRounds from available types)
-    this.roundOrder = this._shuffleRoundTypes(this.totalRounds);
+    // Shuffle round types (respecting optional enabledRoundTypes filter)
+    const allowedTypes = Array.isArray(settings.enabledRoundTypes) && settings.enabledRoundTypes.length > 0
+      ? settings.enabledRoundTypes.filter((t) => Boolean(roundTypeModules[t]))
+      : null;
+    this.roundOrder = this._shuffleRoundTypes(this.totalRounds, allowedTypes);
     this.categoryOrder = this._shuffleCategoryOrder();
 
+    const loadingMsg = testMode
+      ? 'Loading test questions...'
+      : (this.customTopic ? `Generating "${this.customTopic}" Round 1...` : 'Generating Round 1...');
     this.io.emit(EVENTS.GAME_LOADING, {
-      message: testMode ? 'Loading test questions...' : 'Generating questions...',
-      progress: 15,
+      message: loadingMsg,
+      progress: 25,
     });
-    this._emitToPlayers(EVENTS.GAME_STARTING, { message: testMode ? 'Loading test questions...' : 'Generating questions...' });
+    this._emitToPlayers(EVENTS.GAME_STARTING, { message: loadingMsg });
 
     try {
       // Build round definitions
@@ -328,17 +354,7 @@ class GameManager {
         category: this.categoryOrder[i % this.categoryOrder.length],
       }));
 
-      this.questions = await generateAllQuestions(roundDefs, this.difficulty, testMode, (done, total) => {
-        const pct = Math.min(95, 15 + Math.round((done / Math.max(1, total)) * 80));
-        this.io.emit(EVENTS.GAME_LOADING, {
-          message: `Generating questions (${done}/${total} batches)...`,
-          progress: pct,
-        });
-      });
-      this.currentRound = 0;
-      this.currentQuestionIndex = 0;
-
-      // Reset player scores
+      // Reset player scores before launching Round 1
       for (const [, player] of this.players) {
         player.score = 0;
         player.stats = scoring.createPlayerStats();
@@ -347,10 +363,49 @@ class GameManager {
         player.pendingWedges = 0;
       }
 
-      console.log(`Game started: ${this.totalRounds} rounds, ${this.difficulty} difficulty`);
+      this.currentRound = 0;
+      this.currentQuestionIndex = 0;
+
+      if (testMode) {
+        this.questions = await generateAllQuestions(roundDefs, this.difficulty, true);
+      } else {
+        // Fast Start: stream Round 1 immediately while Rounds 2..N generate in background
+        this.questions = { rounds: new Array(roundDefs.length).fill(null) };
+        this.roundStream = createRoundStream(roundDefs, this.difficulty, {
+          customTopic: this.customTopic,
+          usedQuestions: this.usedQuestions,
+          usedQuestionHints: this.usedQuestionHints,
+          allowOfflineFallback: this.allowOfflineFallback,
+          onRoundReady: (idx, roundResult) => {
+            if (epoch !== this.sessionEpoch || !this.questions) return;
+            this.questions.rounds[idx] = roundResult;
+            this._recordUsedQuestions(roundResult);
+            if (roundResult.fallbackUsed) this.offlineFallbackActive = true;
+          },
+        });
+
+        const firstRound = await this.roundStream.getRound(0);
+        if (epoch !== this.sessionEpoch || this.state !== GAME_STATES.LOADING) {
+          return;
+        }
+        this.questions.rounds[0] = firstRound;
+        this._recordUsedQuestions(firstRound);
+        if (firstRound.fallbackUsed) this.offlineFallbackActive = true;
+      }
+
+      if (epoch !== this.sessionEpoch || this.state !== GAME_STATES.LOADING) {
+        return;
+      }
+
+      console.log(`Game started: ${this.totalRounds} rounds, ${this.difficulty} difficulty${this.offlineFallbackActive ? ' (offline bank fallback)' : ''}`);
       this.startRound();
     } catch (err) {
+      if (epoch !== this.sessionEpoch) return;
       console.error('Failed to generate questions:', err);
+      if (this.roundStream) {
+        this.roundStream.cancel();
+        this.roundStream = null;
+      }
       this.state = GAME_STATES.LOBBY;
       this._emitError(`Failed to generate questions: ${err.message}`);
       const lobbyPlayers = Array.from(this.players.values())
@@ -366,6 +421,34 @@ class GameManager {
   startRound() {
     if (this.currentRound >= this.totalRounds) {
       this.startEndgame();
+      return;
+    }
+
+    // Stay 100% synchronous if round data is already populated; only wait async if background stream is still loading
+    const readyRound = this.questions && this.questions.rounds ? this.questions.rounds[this.currentRound] : null;
+    if (!readyRound && this.roundStream) {
+      const epoch = this.sessionEpoch;
+      const targetIdx = this.currentRound;
+      this.state = GAME_STATES.LOADING;
+      this._emitToHost(EVENTS.GAME_LOADING, {
+        message: `Preparing Round ${targetIdx + 1}...`,
+        progress: 75,
+      });
+      this._emitToPlayers(EVENTS.GAME_WAITING, {
+        message: `Preparing Round ${targetIdx + 1}...`,
+      });
+      this.roundStream.getRound(targetIdx).then((loadedRound) => {
+        if (epoch !== this.sessionEpoch || this.state !== GAME_STATES.LOADING) return;
+        this.questions.rounds[targetIdx] = loadedRound;
+        this._recordUsedQuestions(loadedRound);
+        if (loadedRound.fallbackUsed) this.offlineFallbackActive = true;
+        this.startRound();
+      }).catch((err) => {
+        if (epoch !== this.sessionEpoch) return;
+        console.error(`Failed to load Round ${targetIdx + 1}:`, err.message);
+        this.returnToLobby();
+        this._emitError(`Failed to load Round ${targetIdx + 1}: ${err.message}`);
+      });
       return;
     }
 
@@ -390,6 +473,8 @@ class GameManager {
       categoryName: categoryDef ? categoryDef.name : roundData.category,
       categoryColor: categoryDef ? categoryDef.color : '#ffffff',
       categoryEmoji: categoryDef ? categoryDef.emoji : '❓',
+      fallbackUsed: Boolean(roundData.fallbackUsed || this.offlineFallbackActive),
+      customTopicUnavailableOffline: Boolean((roundData.fallbackUsed || this.offlineFallbackActive) && this.customTopic),
     };
 
     this.lastRoundIntroPayload = introPayload;
@@ -615,7 +700,7 @@ class GameManager {
           };
         }
 
-        // Short-circuit exact or listed acceptable answers locally without calling Gemini
+        // Short-circuit exact or listed acceptable answers locally without calling LLM
         const normalized = rawAnswer.toLowerCase();
         if (normalized === canonical || acceptable.some(a => typeof a === 'string' && a.toLowerCase().trim() === normalized)) {
           return {
@@ -623,6 +708,21 @@ class GameManager {
             player,
             answerData,
             judgment: { correct: true, confidence: 1, explanation: 'Exact match' },
+          };
+        }
+
+        // Offline / fallback Free Text: use local fuzzy matcher (avoid slow LLM retries)
+        if (roundData.fallbackUsed) {
+          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable);
+          return {
+            playerId,
+            player,
+            answerData,
+            judgment: {
+              correct: fuzzyOk,
+              confidence: fuzzyOk ? 0.9 : 0.85,
+              explanation: fuzzyOk ? 'Close match (offline check)' : 'Did not match answer (offline check)',
+            },
           };
         }
 
@@ -635,11 +735,16 @@ class GameManager {
           return { playerId, player, answerData, judgment };
         } catch (err) {
           console.error(`Failed to judge answer for ${player.name}:`, err.message);
+          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable);
           return {
             playerId,
             player,
             answerData,
-            judgment: { correct: false, confidence: 0.5, explanation: 'Fallback: exact match check' },
+            judgment: {
+              correct: fuzzyOk,
+              confidence: 0.75,
+              explanation: fuzzyOk ? 'Fallback: fuzzy match' : 'Fallback: exact/fuzzy check',
+            },
           };
         }
       }));
@@ -1135,6 +1240,12 @@ class GameManager {
     this._clearTimer();
     this._clearStealWindow();
     this.questionEpoch++;
+    this.sessionEpoch++;
+    if (this.roundStream) {
+      this.roundStream.cancel();
+      this.roundStream = null;
+    }
+    this.offlineFallbackActive = false;
     this.state = GAME_STATES.LOBBY;
     this.lastRevealVerdicts = new Map();
     this.currentRound = 0;
@@ -1460,8 +1571,31 @@ class GameManager {
   // Private Helpers
   // ───────────────────────────────────────────────────────────
 
-  _shuffleRoundTypes(count) {
-    const types = ROUND_TYPES.map(rt => rt.id);
+  _recordUsedQuestions(roundResult) {
+    if (!roundResult || !Array.isArray(roundResult.questions)) return;
+    for (const q of roundResult.questions) {
+      const qKey = String((q && q.question) || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim();
+      if (qKey) {
+        if (this.usedQuestions.has(qKey)) this.usedQuestions.delete(qKey);
+        this.usedQuestions.add(qKey);
+        while (this.usedQuestions.size > 500) {
+          const oldest = this.usedQuestions.values().next().value;
+          this.usedQuestions.delete(oldest);
+        }
+      }
+      const hint = (q && (q.answer || (Array.isArray(q.options) && q.options[q.correctIndex]) || (Array.isArray(q.rankedAnswers) && q.rankedAnswers[0]))) || '';
+      const cleanHint = String(hint).trim().slice(0, 40);
+      if (cleanHint && !this.usedQuestionHints.includes(cleanHint)) {
+        this.usedQuestionHints.push(cleanHint);
+        if (this.usedQuestionHints.length > 40) this.usedQuestionHints.shift();
+      }
+    }
+  }
+
+  _shuffleRoundTypes(count, allowedTypes = null) {
+    const types = (Array.isArray(allowedTypes) && allowedTypes.length > 0)
+      ? allowedTypes.slice()
+      : ROUND_TYPES.map(rt => rt.id);
     // Shuffle using Fisher-Yates
     for (let i = types.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));

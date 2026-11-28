@@ -478,6 +478,10 @@
     if (screenId !== 'gameOver') {
       Confetti.clear();
     }
+    const offlinePill = $('#offlineBankPill');
+    if (offlinePill && screenId === 'lobby') {
+      offlinePill.classList.add('hidden');
+    }
 
     const exitBtn = $('#exitGameBtn');
     if (exitBtn) {
@@ -660,6 +664,18 @@
     // data: { roundNum, roundType, category }
     showScreen('roundIntro');
     AudioManager.playRoundStart();
+
+    const offlinePill = $('#offlineBankPill');
+    if (offlinePill) {
+      if (data.fallbackUsed) {
+        offlinePill.textContent = data.customTopicUnavailableOffline
+          ? '📚 Offline Bank Active — custom theme unavailable'
+          : '📚 Offline Trivia Bank Active';
+        offlinePill.classList.remove('hidden');
+      } else {
+        offlinePill.classList.add('hidden');
+      }
+    }
 
     const roundNumber = data.roundNumber || data.roundNum || 1;
     state.currentRound = roundNumber;
@@ -2577,6 +2593,7 @@
         difficulty: state.settings.difficulty,
         testMode: state.settings.testMode,
         totalRounds: state.settings.rounds,
+        allowOfflineFallback: true,
       });
     }
   }

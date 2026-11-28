@@ -2606,6 +2606,23 @@ body.theme-imposter .start-btn:not(:disabled) {
   border-color: rgba(239, 68, 68, 0.45);
 }
 
+.offline-bank-pill {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 75;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fef08a;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
 /* Give top bars room so Exit & Sound buttons never overlap top pills/timer */
 .imp-top-bar,
 .question-top-bar {

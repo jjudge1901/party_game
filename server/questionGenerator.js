@@ -3,8 +3,209 @@
    ============================================================ */
 
 const path = require('path');
+const fs = require('fs');
 const geminiClient = require('./geminiClient');
 const { CATEGORIES, ROUND_TYPES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
+
+let cachedTriviaBank = null;
+function loadTriviaBank() {
+  if (!cachedTriviaBank) {
+    const bankPath = path.join(__dirname, '..', 'data', 'triviaBank.json');
+    cachedTriviaBank = JSON.parse(fs.readFileSync(bankPath, 'utf8'));
+  }
+  return cachedTriviaBank;
+}
+
+function getBankTier(difficulty) {
+  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
+  return (key === 'kids' || key === 'family') ? 'family' : 'standard';
+}
+
+function shuffleCopy(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function normalizeQuestionKey(q) {
+  return String((q && q.question) || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim();
+}
+
+function pickFromPool(pool, count, usedQuestions, preferredCategoryName = null) {
+  const used = usedQuestions instanceof Set ? usedQuestions : new Set();
+  const matchesCat = (item) => preferredCategoryName && item.category && item.category.toLowerCase() === preferredCategoryName.toLowerCase();
+
+  // Priority: 1) unused + matching category, 2) unused any category, 3) used matching, 4) used any
+  const tier1 = shuffleCopy(pool.filter((q) => !used.has(normalizeQuestionKey(q)) && matchesCat(q)));
+  const tier2 = shuffleCopy(pool.filter((q) => !used.has(normalizeQuestionKey(q)) && !matchesCat(q)));
+  const tier3 = shuffleCopy(pool.filter((q) => used.has(normalizeQuestionKey(q)) && matchesCat(q)));
+  const tier4 = shuffleCopy(pool.filter((q) => used.has(normalizeQuestionKey(q)) && !matchesCat(q)));
+
+  const ordered = [...tier1, ...tier2, ...tier3, ...tier4];
+  const picked = [];
+  for (let i = 0; i < count && ordered.length > 0; i++) {
+    const item = ordered[i % ordered.length];
+    picked.push(JSON.parse(JSON.stringify(item)));
+  }
+  return picked;
+}
+
+/**
+ * Pick verified offline questions from data/triviaBank.json for a given round type.
+ */
+function pickOfflineRoundQuestions(roundType, categoryId, difficulty, count, usedQuestions = new Set()) {
+  const bank = loadTriviaBank();
+  const tier = getBankTier(difficulty);
+  const categoryName = getCategoryName(categoryId);
+  const needed = count || ROUND_QUESTION_COUNTS[roundType] || 5;
+
+  if (roundType === 'switchagories') {
+    const pool = (bank.switchagories && bank.switchagories[tier]) || [];
+    const perCat = [];
+    for (const cat of CATEGORIES) {
+      const catPool = pool.filter((q) => q.category && q.category.toLowerCase() === cat.name.toLowerCase());
+      const one = pickFromPool(catPool.length > 0 ? catPool : pool, 1, usedQuestions, cat.name);
+      if (one[0]) perCat.push(one[0]);
+    }
+    return validateQuestions(perCat.slice(0, needed), 'switchagories');
+  }
+
+  let poolKey = roundType;
+  if (roundType === 'standard' || roundType === 'steal') poolKey = 'mc';
+  const primaryPool = (bank[poolKey] && bank[poolKey][tier]) || [];
+  const secondaryPool = (bank[poolKey] && bank[poolKey][tier === 'family' ? 'standard' : 'family']) || [];
+  const combinedPool = primaryPool.length >= needed ? primaryPool : [...primaryPool, ...secondaryPool];
+
+  let picked = pickFromPool(combinedPool, needed, usedQuestions, categoryName);
+  if (roundType === 'grabBag') {
+    picked = picked.map((q) => geminiClient.assembleGrabBagQuestion(q));
+  }
+  return validateQuestions(picked, roundType);
+}
+
+/**
+ * Pick an offline Final Wager question (has both Free-Text canonical answer & MC options).
+ */
+function pickOfflineFinalWagerQuestion(difficulty, usedQuestions = new Set()) {
+  const bank = loadTriviaBank();
+  const tier = getBankTier(difficulty);
+  const pool = (bank.finalWager && bank.finalWager[tier]) || [];
+  const picked = pickFromPool(pool, 1, usedQuestions);
+  return picked[0] || {
+    question: 'What is the largest ocean on Earth?',
+    answer: 'Pacific Ocean',
+    acceptableAnswers: ['Pacific', 'the Pacific'],
+    options: ['Atlantic Ocean', 'Indian Ocean', 'Pacific Ocean', 'Arctic Ocean'],
+    correctIndex: 2,
+    category: 'Geography',
+  };
+}
+
+/**
+ * Generate a single round's questions with optional offline fallback and dedup filtering.
+ */
+async function generateSingleRound(roundDef, difficulty, options = {}) {
+  const count = ROUND_QUESTION_COUNTS[roundDef.roundType] || 5;
+  const categoryName = roundDef.roundType === 'switchagories'
+    ? 'all categories'
+    : getCategoryName(roundDef.category);
+
+  try {
+    const raw = await geminiClient.generateQuestions(categoryName, roundDef.roundType, difficulty, count, {
+      customTopic: options.customTopic || '',
+      usedQuestionHints: options.usedQuestionHints || [],
+      signal: options.signal || null,
+    });
+    const validated = validateQuestions(raw, roundDef.roundType);
+    return {
+      roundType: roundDef.roundType,
+      category: roundDef.category,
+      questions: validated,
+      fallbackUsed: false,
+    };
+  } catch (err) {
+    if (!options.allowOfflineFallback || (options.signal && options.signal.aborted)) {
+      throw err;
+    }
+    console.warn(`[QuestionGen] Falling back to offline trivia bank for ${roundDef.roundType}: ${err.message}`);
+    const offlineQs = pickOfflineRoundQuestions(
+      roundDef.roundType,
+      roundDef.category,
+      difficulty,
+      count,
+      options.usedQuestions
+    );
+    return {
+      roundType: roundDef.roundType,
+      category: roundDef.category,
+      questions: offlineQs,
+      fallbackUsed: true,
+      fallbackReason: err.message,
+    };
+  }
+}
+
+/**
+ * Stream rounds lazily: Round 0 starts immediately so gameplay begins in ~2-3s,
+ * while Rounds 1..N-1 generate in the background (concurrency capped at 3) and
+ * can be cancelled cleanly on returnToLobby().
+ */
+function createRoundStream(roundDefs, difficulty, options = {}) {
+  const controller = new AbortController();
+  const streamOpts = { ...options, signal: controller.signal };
+  const promises = new Array(roundDefs.length).fill(null);
+  const resolved = new Array(roundDefs.length).fill(null);
+  let cancelled = false;
+
+  const fetchIndex = (idx) => {
+    if (promises[idx]) return promises[idx];
+    const p = generateSingleRound(roundDefs[idx], difficulty, streamOpts).then((roundResult) => {
+      if (!cancelled) {
+        resolved[idx] = roundResult;
+        if (typeof options.onRoundReady === 'function') {
+          options.onRoundReady(idx, roundResult);
+        }
+      }
+      return roundResult;
+    });
+    promises[idx] = p;
+    return p;
+  };
+
+  // Start Round 0 right away; once Round 0 settles, stream remaining rounds in batches of 3
+  const firstPromise = fetchIndex(0);
+  firstPromise.then(() => {
+    if (cancelled || roundDefs.length <= 1) return;
+    (async () => {
+      const BATCH_SIZE = 3;
+      for (let i = 1; i < roundDefs.length; i += BATCH_SIZE) {
+        if (cancelled) return;
+        const batchIndices = [];
+        for (let j = i; j < Math.min(i + BATCH_SIZE, roundDefs.length); j++) {
+          batchIndices.push(j);
+        }
+        await Promise.allSettled(batchIndices.map((idx) => fetchIndex(idx)));
+      }
+    })();
+  }).catch(() => {});
+
+  return {
+    getRound(idx) {
+      if (resolved[idx]) return Promise.resolve(resolved[idx]);
+      return fetchIndex(idx);
+    },
+    getSync(idx) {
+      return resolved[idx];
+    },
+    cancel() {
+      cancelled = true;
+      controller.abort();
+    },
+  };
+}
 
 const standardRound = require('./roundTypes/standardRound');
 const freeTextRound = require('./roundTypes/freeTextRound');
@@ -219,4 +420,15 @@ function validateField(obj, field, expectedType, roundType, questionIndex) {
   }
 }
 
-module.exports = { generateAllQuestions, getCategoryName, validateQuestions };
+module.exports = {
+  generateAllQuestions,
+  generateTestQuestions,
+  generateSingleRound,
+  createRoundStream,
+  pickOfflineRoundQuestions,
+  pickOfflineFinalWagerQuestion,
+  loadTriviaBank,
+  getCategoryName,
+  validateQuestions,
+  ROUND_QUESTION_COUNTS,
+};
