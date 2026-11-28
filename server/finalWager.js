@@ -26,6 +26,14 @@ class FinalWagerController {
    */
   reset() {
     this.epoch += 1;
+    if (this.liveGenTimeout) {
+      clearTimeout(this.liveGenTimeout);
+      this.liveGenTimeout = null;
+    }
+    if (this.liveGenController) {
+      try { this.liveGenController.abort(); } catch (_) {}
+      this.liveGenController = null;
+    }
     this.active = false;
     this.question = null;
     this.inputMode = 'mc';
@@ -51,7 +59,6 @@ class FinalWagerController {
     this.reset();
     const stakeEpoch = this.epoch;
     this.active = true;
-    this.gm.state = GAME_STATES.FINAL_WAGER_STAKE;
     if (typeof this.gm._clearTimer === 'function') {
       this.gm._clearTimer();
     }
@@ -67,9 +74,23 @@ class FinalWagerController {
     let resolvedInputMode = 'mc';
 
     if (liveLlmAvailable && typeof geminiClient.generateQuestions === 'function') {
+      this.gm.state = GAME_STATES.LOADING;
+      this._emitToHost(EVENTS.GAME_LOADING, {
+        message: 'Preparing Final Wager...',
+        progress: 85,
+      });
+      for (const [, player] of this.gm.players) {
+        if (!player.disconnected) {
+          this._emitToPlayer(player, EVENTS.GAME_WAITING, {
+            message: 'Preparing Final Wager...',
+          });
+        }
+      }
+
       const randomCat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), LIVE_QUESTION_TIMEOUT_MS);
+      this.liveGenController = controller;
+      this.liveGenTimeout = setTimeout(() => controller.abort(), LIVE_QUESTION_TIMEOUT_MS);
       try {
         const generated = await geminiClient.generateQuestions(
           randomCat.name,
@@ -82,9 +103,13 @@ class FinalWagerController {
             signal: controller.signal,
           }
         );
-        clearTimeout(timeoutId);
+        if (this.liveGenTimeout) {
+          clearTimeout(this.liveGenTimeout);
+          this.liveGenTimeout = null;
+        }
+        this.liveGenController = null;
 
-        if (stakeEpoch !== this.epoch || this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE) {
+        if (stakeEpoch !== this.epoch || !this.active) {
           return;
         }
 
@@ -96,8 +121,12 @@ class FinalWagerController {
           resolvedInputMode = 'freeText';
         }
       } catch (err) {
-        clearTimeout(timeoutId);
-        if (stakeEpoch !== this.epoch || this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE) {
+        if (this.liveGenTimeout) {
+          clearTimeout(this.liveGenTimeout);
+          this.liveGenTimeout = null;
+        }
+        this.liveGenController = null;
+        if (stakeEpoch !== this.epoch || !this.active) {
           return;
         }
         console.warn(`[FinalWager] Live LLM question generation failed, using offline bank (MC): ${err.message}`);
@@ -107,20 +136,33 @@ class FinalWagerController {
     }
 
     if (!selectedQuestion) {
-      const offlineRaw = questionGenerator.pickOfflineFinalWagerQuestion(
-        this.gm.difficulty || 'Standard',
-        this.gm.usedQuestions
-      );
-      selectedQuestion = this._normalizeQuestion(offlineRaw);
+      try {
+        const offlineRaw = questionGenerator.pickOfflineFinalWagerQuestion(
+          this.gm.difficulty || 'Standard',
+          this.gm.usedQuestions
+        );
+        selectedQuestion = this._normalizeQuestion(offlineRaw);
+      } catch (err) {
+        console.warn(`[FinalWager] Offline bank lookup failed, using built-in fallback: ${err.message}`);
+        selectedQuestion = this._normalizeQuestion({
+          category: 'geo',
+          question: 'What is the largest ocean on Earth?',
+          answer: 'Pacific Ocean',
+          acceptableAnswers: ['Pacific'],
+          options: ['Atlantic Ocean', 'Indian Ocean', 'Pacific Ocean', 'Arctic Ocean'],
+          correctIndex: 2,
+        });
+      }
       resolvedInputMode = 'mc';
     }
 
-    if (stakeEpoch !== this.epoch || this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE) {
+    if (stakeEpoch !== this.epoch || !this.active) {
       return;
     }
 
     this.question = selectedQuestion;
     this.inputMode = resolvedInputMode;
+    this.gm.state = GAME_STATES.FINAL_WAGER_STAKE;
 
     if (typeof this.gm._recordUsedQuestions === 'function') {
       this.gm._recordUsedQuestions({ questions: [this.question] });
@@ -167,7 +209,7 @@ class FinalWagerController {
   }
 
   submitWager(playerId, rawAmount) {
-    if (this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE) return;
+    if (this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE || !this.question) return;
     const player = this.gm.players.get(playerId);
     if (!player) return;
     if (this.wagers.has(playerId)) return; // idempotent ignore once locked in
@@ -216,7 +258,7 @@ class FinalWagerController {
   // ───────────────────────────────────────────────────────────
 
   startQuestion() {
-    if (this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE) return;
+    if (this.gm.state !== GAME_STATES.FINAL_WAGER_STAKE || !this.question) return;
 
     // Default unsubmitted wagers to 0 and snapshot pre-wager scores & wedges for EVERY player
     for (const [playerId, player] of this.gm.players) {
@@ -323,7 +365,7 @@ class FinalWagerController {
   // ───────────────────────────────────────────────────────────
 
   async reveal() {
-    if (this.gm.state !== GAME_STATES.FINAL_WAGER_QUESTION) return;
+    if (this.gm.state !== GAME_STATES.FINAL_WAGER_QUESTION || !this.question) return;
     if (typeof this.gm._clearTimer === 'function') {
       this.gm._clearTimer();
     }

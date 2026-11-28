@@ -432,7 +432,12 @@ class GameManager {
   startRound() {
     if (this.currentRound >= this.totalRounds) {
       if (this.finalWagerEnabled && !this.finalWagerCompleted) {
-        this.finalWager.startStake();
+        Promise.resolve(this.finalWager.startStake()).catch((err) => {
+          console.error('[FinalWager] Failed to start:', err && err.message ? err.message : err);
+          if (this.state !== GAME_STATES.LOBBY) {
+            this.startEndgame();
+          }
+        });
         return;
       }
       this.startEndgame();
