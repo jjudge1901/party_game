@@ -143,6 +143,7 @@ class ImposterManager {
     this.timerCallback = null;
     this.isPaused = false;
     this.sessionEpoch = 0;
+    this.guessEpoch = 0;
     this.guessJudgingInFlight = false;
     this.disconnectTimers = new Map();
   }
@@ -166,6 +167,17 @@ class ImposterManager {
   async startGame(rawSettings = {}) {
     if (this.state !== IMPOSTER_STATES.IDLE && this.state !== IMPOSTER_STATES.GAME_OVER) {
       return false;
+    }
+
+    // Clear stale disconnect grace timers & prune disconnected players before starting a new match (Play Again)
+    for (const t of this.disconnectTimers.values()) {
+      clearTimeout(t);
+    }
+    this.disconnectTimers.clear();
+    for (const [id, p] of Array.from(this.players.entries())) {
+      if (p && p.disconnected) {
+        this.players.delete(id);
+      }
     }
 
     const minPlayers = 3;
@@ -216,6 +228,7 @@ class ImposterManager {
 
     this.state = IMPOSTER_STATES.LOADING;
     const epoch = ++this.sessionEpoch;
+    this.guessEpoch++;
     this.guessJudgingInFlight = false;
     this.currentRound = 0;
     this.lastImposterIds = new Set();
@@ -956,6 +969,7 @@ class ImposterManager {
 
     this.guessJudgingInFlight = true;
     const epoch = this.sessionEpoch;
+    const gEpoch = ++this.guessEpoch;
     this._clearTimer();
 
     try {
@@ -983,7 +997,7 @@ class ImposterManager {
         }
       }
 
-      if (epoch !== this.sessionEpoch || this.state !== IMPOSTER_STATES.IMPOSTER_GUESS) {
+      if (epoch !== this.sessionEpoch || gEpoch !== this.guessEpoch || this.state !== IMPOSTER_STATES.IMPOSTER_GUESS) {
         return;
       }
 
@@ -1239,7 +1253,7 @@ class ImposterManager {
         }
         break;
       case IMPOSTER_STATES.IMPOSTER_GUESS:
-        this.sessionEpoch++;
+        this.guessEpoch++;
         this.guessJudgingInFlight = false;
         this._clearTimer();
         this.lastGuessData = {
@@ -1293,6 +1307,7 @@ class ImposterManager {
 
   returnToLobby() {
     this.sessionEpoch++;
+    this.guessEpoch++;
     this.guessJudgingInFlight = false;
     this._clearTimer();
     for (const t of this.disconnectTimers.values()) {
