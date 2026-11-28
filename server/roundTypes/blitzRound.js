@@ -2,15 +2,11 @@
    Double J's Arcade Wedge Wars — Blitz Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 10,
-  timerSeconds: 60,
-  inputType: 'multipleChoice',
-  isRapidFire: true,
-  perQuestionSeconds: 6,
-};
+const config = ROUND_CONFIGS.blitz;
 
 /**
  * Format question data for the host/TV display.

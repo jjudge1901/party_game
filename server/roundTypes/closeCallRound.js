@@ -2,13 +2,11 @@
    Double J's Arcade Wedge Wars — Close Call Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 3,
-  timerSeconds: 20,
-  inputType: 'closeCall',
-};
+const config = ROUND_CONFIGS.closeCall;
 
 /**
  * Format question data for the host/TV display.

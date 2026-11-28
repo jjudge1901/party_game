@@ -22,7 +22,8 @@ const { EVENTS, IMPOSTER_EVENTS, GAME_STATES, IMPOSTER_STATES } = require(path.j
 const GameManager = require('./gameManager');
 const ImposterManager = require('./imposterManager');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? Number(process.env.PORT) : 3000;
+let activePort = Number.isFinite(PORT) ? PORT : 3000;
 
 // ─── Express Setup ──────────────────────────────────────────
 
@@ -76,8 +77,8 @@ const localIP = getLocalIP();
 let qrDataUrl = null;
 
 // Generate QR code at startup (high-res for TV scanning)
-async function generateQR() {
-  const url = `http://${localIP}:${PORT}/wedge-wars/play/`;
+async function generateQR(port = activePort) {
+  const url = `http://${localIP}:${port}/wedge-wars/play/`;
   try {
     qrDataUrl = await QRCode.toDataURL(url, {
       width: 600,
@@ -95,9 +96,9 @@ async function generateQR() {
 app.get('/api/server-info', (req, res) => {
   res.json({
     localIP,
-    port: PORT,
-    playerUrl: `http://${localIP}:${PORT}/wedge-wars/play/`,
-    hostUrl: `http://${localIP}:${PORT}/wedge-wars/tv`,
+    port: activePort,
+    playerUrl: `http://${localIP}:${activePort}/wedge-wars/play/`,
+    hostUrl: `http://${localIP}:${activePort}/wedge-wars/tv`,
     qrDataUrl,
   });
 });
@@ -105,11 +106,15 @@ app.get('/api/server-info', (req, res) => {
 // ─── Socket.io Setup ───────────────────────────────────────
 
 const HOST_TOKEN = process.env.HOST_TOKEN || crypto.randomBytes(16).toString('hex');
-const allowedOrigins = new Set([
-  `http://localhost:${PORT}`,
-  `http://127.0.0.1:${PORT}`,
-  `http://${localIP}:${PORT}`,
-]);
+const allowedOrigins = new Set();
+
+function syncAllowedOrigins(port) {
+  allowedOrigins.clear();
+  allowedOrigins.add(`http://localhost:${port}`);
+  allowedOrigins.add(`http://127.0.0.1:${port}`);
+  allowedOrigins.add(`http://${localIP}:${port}`);
+}
+syncAllowedOrigins(activePort);
 
 function isLoopbackAddress(addr) {
   return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -394,19 +399,36 @@ io.on('connection', (socket) => {
 // ─── Start Server ──────────────────────────────────────────
 
 async function start() {
-  await generateQR();
+  server.listen(activePort, '0.0.0.0', async () => {
+    const addr = typeof server.address === 'function' ? server.address() : null;
+    if (addr && typeof addr.port === 'number') {
+      activePort = addr.port;
+    }
+    syncAllowedOrigins(activePort);
+    await generateQR(activePort);
 
-  server.listen(PORT, '0.0.0.0', () => {
     console.log('');
     console.log('╔════════════════════════════════════════════════╗');
     console.log('║       Double J\'s Arcade Wedge Wars Server            ║');
     console.log('╠════════════════════════════════════════════════╣');
-    console.log(`║  TV Display:  http://${localIP}:${PORT}/wedge-wars/tv`);
-    console.log(`║  Player URL:  http://${localIP}:${PORT}/wedge-wars/play/`);
-    console.log(`║  Local:       http://localhost:${PORT}/wedge-wars/tv`);
+    console.log(`║  TV Display:  http://${localIP}:${activePort}/wedge-wars/tv`);
+    console.log(`║  Player URL:  http://${localIP}:${activePort}/wedge-wars/play/`);
+    console.log(`║  Local:       http://localhost:${activePort}/wedge-wars/tv`);
     console.log('╚════════════════════════════════════════════════╝');
     console.log('');
   });
 }
+
+function gracefulShutdown() {
+  if (typeof server.close === 'function') {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1500).unref();
+  } else {
+    process.exit(0);
+  }
+}
+
+process.once('SIGTERM', gracefulShutdown);
+process.once('SIGINT', gracefulShutdown);
 
 start();

@@ -2,14 +2,21 @@
    Double J's Arcade Wedge Wars — Gemini API Client
    ============================================================ */
 
+const path = require('path');
 const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require('@google/generative-ai');
+const { DIFFICULTY_LEVELS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
 
+function getDifficultyEntry(difficulty) {
+  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
+  return DIFFICULTY_LEVELS.find((d) => d.id === key) || DIFFICULTY_LEVELS.find((d) => d.id === 'standard');
+}
+
 function isStrictFamilyDifficulty(difficulty) {
-  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : '';
-  return key === 'family' || key === 'kids';
+  const entry = getDifficultyEntry(difficulty);
+  return Boolean(entry && entry.strictFamilySafety);
 }
 
 function getSafetySettings(difficulty) {
@@ -26,20 +33,8 @@ function getSafetySettings(difficulty) {
 }
 
 function getDifficultyDescription(difficulty) {
-  const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
-  switch (key) {
-    case 'kids':
-      return 'kids-level (ages 6–11): simple, fun, approachable questions about animals, cartoons, Disney, basic science, space, geography, and everyday facts. Use clear language and strictly kid-safe topics.';
-    case 'family':
-      return 'family-friendly, suitable for kids and adults. Crowd-pleasing pop culture, general knowledge, and classics everyone knows. Avoid overly obscure or adult-only topics.';
-    case 'hard':
-      return 'challenging trivia-night difficulty for experienced adults: deeper history, science, world geography, literature, and sports with plausible distractors that require solid knowledge.';
-    case 'expert':
-      return 'expert / Jeopardy! Tournament of Champions difficulty: obscure historical facts, nuanced science, classical literature, fine arts, advanced geography, and very close distractors designed to stump trivia buffs.';
-    case 'standard':
-    default:
-      return 'adult-level trivia, challenging but fair. Can include pop culture, current events, and niche knowledge.';
-  }
+  const entry = getDifficultyEntry(difficulty);
+  return entry ? entry.promptDescription : 'adult-level trivia, challenging but fair.';
 }
 
 let genAI = null;

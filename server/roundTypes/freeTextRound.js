@@ -2,13 +2,11 @@
    Double J's Arcade Wedge Wars — Free Text Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 3,
-  timerSeconds: 30,
-  inputType: 'freeText',
-};
+const config = ROUND_CONFIGS.freeText;
 
 /**
  * Format question data for the host/TV display.

@@ -2,15 +2,11 @@
    Double J's Arcade Wedge Wars — Steal Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 5,
-  timerSeconds: 20,
-  stealWindowSeconds: 5,
-  inputType: 'multipleChoice',
-  hasStealPhase: true,
-};
+const config = ROUND_CONFIGS.steal;
 
 /**
  * Format question data for the host/TV display.

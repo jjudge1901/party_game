@@ -3,17 +3,9 @@
    ============================================================ */
 
 const path = require('path');
-const { CATEGORIES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
+const { CATEGORIES, WEDGE_WARS_POINTS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
-const POINTS = {
-  standard: { correct: 100, speedBonus1st: 50, speedBonus2nd: 25 },
-  freeText: { correct: 150 },
-  blitz: { perCorrect: 50 },
-  closeCall: { rank1: 200, rank2: 150, rank3: 100, rank4: 50, rank5: 25 },
-  grabBag: { perCorrect: 50 },
-  switchagories: { ownCategory: 200, otherCategory: 100 },
-  steal: { successful: 150 },
-};
+const POINTS = WEDGE_WARS_POINTS;
 
 const BASE_WEDGE_THRESHOLD = 500; // for 7 rounds
 const MAX_WEDGES = 6;

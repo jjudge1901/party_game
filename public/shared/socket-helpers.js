@@ -178,6 +178,108 @@ const ENDGAME_TYPES = [
   'classicTP',
 ];
 
+// Single source of truth for Wedge Wars scoring payouts (consumed by server/scoring.js, host TV, and tests)
+const WEDGE_WARS_POINTS = {
+  standard: { correct: 100, speedBonus1st: 50, speedBonus2nd: 25 },
+  freeText: { correct: 150 },
+  blitz: { perCorrect: 50 },
+  closeCall: { rank1: 200, rank2: 150, rank3: 100, rank4: 50, rank5: 25 },
+  grabBag: { perCorrect: 50 },
+  switchagories: { ownCategory: 200, otherCategory: 100 },
+  steal: { successful: 150 },
+};
+
+// Single source of truth for Wedge Wars 5 difficulty levels (consumed by host UI & LLM prompts/safety)
+const DIFFICULTY_LEVELS = [
+  {
+    id: 'kids',
+    label: 'Kids',
+    emoji: '🧒',
+    hint: 'Elementary & kid-friendly facts (ages 6–11)',
+    strictFamilySafety: true,
+    promptDescription: 'kids-level (ages 6–11): simple, fun, approachable questions about animals, cartoons, Disney, basic science, space, geography, and everyday facts. Use clear language and strictly kid-safe topics.',
+  },
+  {
+    id: 'family',
+    label: 'Family',
+    emoji: '👨‍👩‍👧',
+    hint: 'Fun all-ages trivia everyone can enjoy',
+    strictFamilySafety: true,
+    promptDescription: 'family-friendly, suitable for kids and adults. Crowd-pleasing pop culture, general knowledge, and classics everyone knows. Avoid overly obscure or adult-only topics.',
+  },
+  {
+    id: 'standard',
+    label: 'Standard',
+    emoji: '🎯',
+    hint: 'Classic pub-trivia mix for teens & adults',
+    strictFamilySafety: false,
+    promptDescription: 'adult-level trivia, challenging but fair. Can include pop culture, current events, and niche knowledge.',
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    emoji: '🔥',
+    hint: 'Challenging trivia-night depth & trickier choices',
+    strictFamilySafety: false,
+    promptDescription: 'challenging trivia-night difficulty for experienced adults: deeper history, science, world geography, literature, and sports with plausible distractors that require solid knowledge.',
+  },
+  {
+    id: 'expert',
+    label: 'Expert',
+    emoji: '🧠',
+    hint: 'Jeopardy! Champions level — deep & obscure facts',
+    strictFamilySafety: false,
+    promptDescription: 'expert / Jeopardy! Tournament of Champions difficulty: obscure historical facts, nuanced science, classical literature, fine arts, advanced geography, and very close distractors designed to stump trivia buffs.',
+  },
+];
+
+// Single source of truth for per-round timers, question counts, and input types
+const ROUND_CONFIGS = {
+  standard: {
+    questionsCount: 5,
+    timerSeconds: 20,
+    inputType: 'multipleChoice',
+  },
+  freeText: {
+    questionsCount: 3,
+    timerSeconds: 30,
+    inputType: 'freeText',
+  },
+  blitz: {
+    questionsCount: 10,
+    timerSeconds: 60,
+    inputType: 'multipleChoice',
+    isRapidFire: true,
+    perQuestionSeconds: 6,
+  },
+  closeCall: {
+    questionsCount: 3,
+    timerSeconds: 20,
+    inputType: 'closeCall',
+  },
+  grabBag: {
+    questionsCount: 3,
+    timerSeconds: 15,
+    inputType: 'grabBag',
+    isTurnBased: true,
+    perPickSeconds: 10,
+  },
+  switchagories: {
+    questionsCount: 6,
+    timerSeconds: 20,
+    categoryPickSeconds: 10,
+    inputType: 'multipleChoice',
+    hasCategoryPick: true,
+  },
+  steal: {
+    questionsCount: 5,
+    timerSeconds: 20,
+    stealWindowSeconds: 5,
+    inputType: 'multipleChoice',
+    hasStealPhase: true,
+  },
+};
+
 // Export for Node.js (server) or expose globally (browser)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -190,6 +292,9 @@ if (typeof module !== 'undefined' && module.exports) {
     AVATAR_EMOJIS,
     GAME_STATES,
     ENDGAME_TYPES,
+    WEDGE_WARS_POINTS,
+    DIFFICULTY_LEVELS,
+    ROUND_CONFIGS,
   };
 } else {
   window.EVENTS = EVENTS;
@@ -201,4 +306,7 @@ if (typeof module !== 'undefined' && module.exports) {
   window.AVATAR_EMOJIS = AVATAR_EMOJIS;
   window.GAME_STATES = GAME_STATES;
   window.ENDGAME_TYPES = ENDGAME_TYPES;
+  window.WEDGE_WARS_POINTS = WEDGE_WARS_POINTS;
+  window.DIFFICULTY_LEVELS = DIFFICULTY_LEVELS;
+  window.ROUND_CONFIGS = ROUND_CONFIGS;
 }

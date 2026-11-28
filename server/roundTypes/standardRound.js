@@ -2,13 +2,11 @@
    Double J's Arcade Wedge Wars — Standard Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 5,
-  timerSeconds: 20,
-  inputType: 'multipleChoice',
-};
+const config = ROUND_CONFIGS.standard;
 
 /**
  * Format question data for the host/TV display.

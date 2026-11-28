@@ -984,7 +984,10 @@
     const ladderEl = $('#closeCallRankLadder');
     if (ladderEl) {
       if (data.roundType === 'closeCall' && data.correctAnswer && Array.isArray(data.correctAnswer.rankedAnswers)) {
-        const rankPts = [200, 150, 100, 50, 25];
+        const cc = (typeof WEDGE_WARS_POINTS !== 'undefined' && WEDGE_WARS_POINTS.closeCall) || null;
+        const rankPts = cc
+          ? [cc.rank1, cc.rank2, cc.rank3, cc.rank4, cc.rank5]
+          : [200, 150, 100, 50, 25];
         ladderEl.innerHTML = data.correctAnswer.rankedAnswers.map((ans, idx) =>
           '<span class="close-call-ladder-item' + (idx === 0 ? ' rank-1' : '') + '">' +
           '#' + (idx + 1) + ' ' + escapeHTML(ans) + ' (' + (rankPts[idx] || 25) + ' pts)</span>'
@@ -2098,14 +2101,11 @@
       soundBtn.addEventListener('click', () => AudioManager.toggleMute());
     }
 
-    // Difficulty buttons (5 levels: kids, family, standard, hard, expert)
-    const DIFFICULTY_HINTS = {
-      kids: 'Elementary & kid-friendly facts (ages 6–11)',
-      family: 'Fun all-ages trivia everyone can enjoy',
-      standard: 'Classic pub-trivia mix for teens & adults',
-      hard: 'Challenging trivia-night depth & trickier choices',
-      expert: 'Jeopardy! Champions level — deep & obscure facts',
-    };
+    // Difficulty buttons (sourced from shared DIFFICULTY_LEVELS)
+    const DIFFICULTY_HINTS = {};
+    if (typeof DIFFICULTY_LEVELS !== 'undefined' && Array.isArray(DIFFICULTY_LEVELS)) {
+      DIFFICULTY_LEVELS.forEach((d) => { DIFFICULTY_HINTS[d.id] = d.hint; });
+    }
     const diffBtns = $$('#difficultyButtons .setting-btn');
     const diffHintEl = $('#difficultyHint');
     diffBtns.forEach((btn) => {

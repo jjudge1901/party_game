@@ -2,15 +2,11 @@
    Double J's Arcade Wedge Wars — Switchagories Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 6,
-  timerSeconds: 20,
-  categoryPickSeconds: 10,
-  inputType: 'multipleChoice',
-  hasCategoryPick: true,
-};
+const config = ROUND_CONFIGS.switchagories;
 
 /**
  * Format question data for the host/TV display.

@@ -2,15 +2,11 @@
    Double J's Arcade Wedge Wars — Grab Bag Round Type
    ============================================================ */
 
+const path = require('path');
+const { ROUND_CONFIGS } = require(path.join(__dirname, '..', '..', 'public', 'shared', 'socket-helpers.js'));
 const { calculatePoints } = require('../scoring');
 
-const config = {
-  questionsCount: 3,
-  timerSeconds: 15,
-  inputType: 'grabBag',
-  isTurnBased: true,
-  perPickSeconds: 10,
-};
+const config = ROUND_CONFIGS.grabBag;
 
 /**
  * Format question data for the host/TV display.
