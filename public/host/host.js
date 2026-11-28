@@ -344,6 +344,17 @@
         this.animId = null;
       }
     },
+
+    clear() {
+      if (this.animId) {
+        cancelAnimationFrame(this.animId);
+        this.animId = null;
+      }
+      this.particles = [];
+      if (this.ctx && this.canvas) {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      }
+    },
   };
 
   // ════════════════════════════════════════════════════════════
@@ -464,6 +475,9 @@
       screens[screenId].classList.add('active');
     }
     currentScreen = screenId;
+    if (screenId !== 'gameOver') {
+      Confetti.clear();
+    }
 
     const exitBtn = $('#exitGameBtn');
     if (exitBtn) {
@@ -741,7 +755,10 @@
 
     // Category badge
     const catBadge = $('#questionCategory');
-    if (categoryId) {
+    if (data.phase === 'categoryPick') {
+      catBadge.className = 'category-badge';
+      catBadge.textContent = '🔀 Switchagories';
+    } else if (categoryId) {
       const cat = getCategoryById(categoryId);
       catBadge.className = 'category-badge ' + cat.id;
       catBadge.innerHTML = cat.emoji + ' ' + cat.name;
@@ -752,7 +769,7 @@
 
     // Question text
     $('#questionText').textContent = data.phase === 'categoryPick'
-      ? (data.message || 'Players are choosing categories...')
+      ? 'Pick Your Category!'
       : (data.question || 'Loading question...');
 
     // Blitz header
@@ -967,10 +984,10 @@
     const ladderEl = $('#closeCallRankLadder');
     if (ladderEl) {
       if (data.roundType === 'closeCall' && data.correctAnswer && Array.isArray(data.correctAnswer.rankedAnswers)) {
-        const rankPts = [100, 80, 60, 40, 20];
+        const rankPts = [200, 150, 100, 50, 25];
         ladderEl.innerHTML = data.correctAnswer.rankedAnswers.map((ans, idx) =>
           '<span class="close-call-ladder-item' + (idx === 0 ? ' rank-1' : '') + '">' +
-          '#' + (idx + 1) + ' ' + escapeHTML(ans) + ' (' + (rankPts[idx] || 20) + ' pts)</span>'
+          '#' + (idx + 1) + ' ' + escapeHTML(ans) + ' (' + (rankPts[idx] || 25) + ' pts)</span>'
         ).join('');
         ladderEl.classList.remove('hidden');
       } else {
@@ -1285,8 +1302,10 @@
       awardsGrid.appendChild(card);
     });
 
-    // Second burst of confetti
-    setTimeout(() => Confetti.fire(80), 2000);
+    // Second burst of confetti (only if still on Game Over)
+    setTimeout(() => {
+      if (currentScreen === 'gameOver') Confetti.fire(80);
+    }, 2000);
   }
 
   // ════════════════════════════════════════════════════════════

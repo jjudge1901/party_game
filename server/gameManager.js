@@ -449,8 +449,10 @@ class GameManager {
 
     // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
+    const resolvedCategory = this._normalizeCategoryId(hostQuestion.category || questionData.category) || roundData.category;
     const hostQuestionPayload = {
       ...hostQuestion,
+      category: resolvedCategory,
       questionNumber: this.currentQuestionIndex + 1,
       totalQuestions: questions.length,
       roundType: roundData.roundType,
@@ -480,6 +482,7 @@ class GameManager {
 
       player.socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
         ...playerQuestion,
+        category: this._normalizeCategoryId(playerQuestion.category || questionData.category) || roundData.category,
         questionNumber: this.currentQuestionIndex + 1,
         totalQuestions: questions.length,
         roundType: roundData.roundType,
@@ -777,7 +780,7 @@ class GameManager {
     const revealMs = roundData.roundType === 'freeText' ? 10000 : 5000;
     const revealPayload = {
       roundType: roundData.roundType,
-      category: roundData.category,
+      category: this._normalizeCategoryId(questionData.category) || roundData.category,
       questionNumber: this.currentQuestionIndex + 1,
       results,
       correctAnswer: this._getCorrectAnswerDisplay(questionData, roundData.roundType),
@@ -917,13 +920,17 @@ class GameManager {
 
       if (newWedgesEarned > 0) {
         player.pendingWedges = (player.pendingWedges || 0) + newWedgesEarned;
-        if (!player.disconnected) {
-          // Send pick UI to player's phone
-          const availableCategories = CATEGORIES.filter(c => !player.wedges[c.id]);
+      }
+      if ((player.pendingWedges || 0) > 0 && !player.disconnected) {
+        // Send (or re-deliver) pick UI to player's phone whenever wedges are pending
+        const availableCategories = CATEGORIES.filter(c => !player.wedges[c.id]);
+        if (availableCategories.length > 0) {
           player.socket.emit(EVENTS.GAME_WEDGE_PICK, {
             pendingWedges: player.pendingWedges,
             availableCategories: availableCategories.map(c => ({ id: c.id, name: c.name, color: c.color, emoji: c.emoji })),
           });
+        } else {
+          player.pendingWedges = 0;
         }
       }
 
@@ -1826,9 +1833,22 @@ class GameManager {
     this.lastGrabBagTurnPayload = turnPayload;
     this.io.emit(EVENTS.GAME_GRAB_BAG_TURN, turnPayload);
 
-    // Start per-pick timer
+    // Start per-pick timer — timing out eliminates the active player so a solo survivor cannot loop forever
     this._scheduleTimer(roundModule.config.perPickSeconds * 1000, () => {
-      // Player didn't pick in time — skip their turn
+      if (!this.grabBagState) return;
+      this.grabBagState.eliminatedPlayers.add(currentPlayerId);
+      this.io.emit(EVENTS.GAME_GRAB_BAG_PICK, {
+        grabBagPick: true,
+        playerId: currentPlayerId,
+        playerName: currentPlayer ? currentPlayer.name : 'Unknown',
+        optionIndex: null,
+        correct: false,
+        points: 0,
+        eliminated: true,
+        timedOut: true,
+        pickedIndices: Array.from(this.grabBagState.pickedIndices),
+        scores: this._getScoreboard(),
+      });
       this._advanceGrabBagTurn();
     });
   }

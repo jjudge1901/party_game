@@ -219,6 +219,9 @@
     var screens = document.querySelectorAll('.screen');
     for (var i = 0; i < screens.length; i++) {
       screens[i].classList.remove('screen--active');
+      if (screens[i].id !== id) {
+        screens[i].classList.add('hidden');
+      }
     }
     var target = document.getElementById(id);
     if (target) {
@@ -1111,7 +1114,12 @@
       } else if (data.eliminated) {
         state.grabBagEliminated = true;
         triggerVibration(false);
-        setQuestionPhoneBanner("❌ Wrong pick — you're eliminated this board!", 'eliminated');
+        setQuestionPhoneBanner(
+          data.timedOut
+            ? "⏰ Time's up — you're eliminated this board!"
+            : "❌ Wrong pick — you're eliminated this board!",
+          'eliminated'
+        );
         var btns = dom.answerArea.querySelectorAll('.grab-bag-btn');
         for (var i = 0; i < btns.length; i++) {
           btns[i].classList.add('grab-bag-btn--disabled');

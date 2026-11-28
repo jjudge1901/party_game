@@ -235,3 +235,54 @@ test('Wedge Wars difficulty levels & 2x2 MC layout: 5 distinct levels with kid/f
   const pickedCorrect = assembled.correctIndices.map((idx) => assembled.allOptions[idx]).sort();
   assert.deepEqual(pickedCorrect, correctList.slice().sort(), 'Server-computed correctIndices must match exact correctOptions 100%');
 });
+
+test('Wedge Wars 2-player playtest fixes: Answer Reveal uses question category, pendingWedges re-delivers on next endRound, and Close Call ladder matches scoring.js', async (t) => {
+  const { broadcasts, gm, sockets } = makeHarness(['Alice', 'Bob']);
+  t.after(() => gm.returnToLobby());
+
+  await gm.startGame({ totalRounds: 2, testMode: true });
+  gm.questions = {
+    rounds: [
+      {
+        roundType: 'standard',
+        category: 'ent', // deliberately different from questionData.category
+        questions: [{ question: 'Red planet?', options: ['Venus', 'Mars', 'Jupiter', 'Saturn'], correctIndex: 1, category: 'Science & Nature' }],
+      },
+      {
+        roundType: 'standard',
+        category: 'hist',
+        questions: [{ question: '2+2?', options: ['3', '4', '5', '6'], correctIndex: 1, category: 'Science & Nature' }],
+      },
+    ],
+  };
+  gm.currentRound = 0;
+  gm.currentQuestionIndex = 0;
+  broadcasts.length = 0;
+  gm.startQuestion();
+  await gm.submitAnswer('p-Alice', 1, Date.now());
+  await gm.submitAnswer('p-Bob', 0, Date.now());
+  const reveal = broadcasts.find((b) => b.event === EVENTS.GAME_ANSWER_REVEAL);
+  assert.equal(reveal.data.category, 'sci', 'Answer Reveal must use normalized questionData.category over mismatched roundData.category');
+
+  // Pending wedge re-delivery across rounds if player did not pick earlier
+  gm.players.get('p-Alice').score = 1000;
+  sockets.get('p-Alice').emitted.length = 0;
+  gm.endRound();
+  assert.equal(
+    sockets.get('p-Alice').emitted.filter((e) => e.event === EVENTS.GAME_WEDGE_PICK).length,
+    1,
+    'Round 1 endRound emits GAME_WEDGE_PICK'
+  );
+  // Simulate skipping to Round 2 without Alice picking, then ending Round 2
+  sockets.get('p-Alice').emitted.length = 0;
+  gm.endRound();
+  assert.equal(
+    sockets.get('p-Alice').emitted.filter((e) => e.event === EVENTS.GAME_WEDGE_PICK).length,
+    1,
+    'Subsequent endRound must re-emit GAME_WEDGE_PICK while pendingWedges > 0'
+  );
+
+  const hostJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'host', 'host.js'), 'utf8');
+  assert.ok(hostJs.includes('[200, 150, 100, 50, 25]'), 'Close Call TV ladder must match scoring.js point tiers');
+  assert.ok(hostJs.includes('Confetti.clear()'), 'Host must clear leftover confetti when leaving Game Over');
+});
