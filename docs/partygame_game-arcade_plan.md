@@ -3,24 +3,70 @@ project: partygame
 topic:   game-arcade
 type:    plan
 status:  active
-version: "01"
+version: "02"
 created: 2026-11-29
 updated: 2026-11-29
 tool:    antigravity
-r_id:    R24
+r_id:    R25
 ---
 
-# GameArcade Platform & Three-Wave Rollout — Engineering Review & Implementation Plan
+# GameArcade Platform, Website Setup & Wave 1–3 Implementation Plan
 
 ## Goal Description
 
 Transform `party_game` from a single-room LAN prototype into a web-hosted, login-enabled, eyes-up **`GameArcade`** for mixed-age families (`Grades K–5`, `Grades 5–12`, `Adults`) and adult game nights across four play environments (`Living Room TV + Phones`, `Airport Phones-Only`, `Car Road-Trip Audio + Offline PWA`, and `Single-Phone Pass-Around`) and seven games across three waves — while keeping existing `Imposter` untouched and all `144` existing tests green.
 
+---
+
+## User Review Required — How Getting a Website Works (Starting From Zero)
+
+> [!TIP]
+> **You do NOT need a website, domain name, or cloud account right now.** We build and test 100% of Slices 1–4 locally on your laptop first (`http://localhost:3000/arcade`, \$0). When you are ready to put it on the internet, connecting your existing GitHub repo (`jjudge1901/party_game`) to a Node host automatically gives you a live `https://...` website address with free SSL — no domain purchase required.
+
+### 1. Three Ways to Put `GameArcade` Online (Pick Anytime Later)
+
+| Option | Monthly Cost | Free Built-In Website URL | How Setup Works | Best When |
+|---|---|---|---|---|
+| **Option 1: Render Starter** *(Easiest — Zero Terminal)* | **\$7.25/mo flat** (\$7 server + \$0.25 1 GB SQLite disk) | `https://your-arcade.onrender.com` | Log in with GitHub in your browser → click **New Blueprint** → select `party_game`. Render reads `render.yaml` from the repo automatically. | You want pure browser point-and-click setup and 24/7 instant availability. |
+| **Option 2: Fly.io Auto-Sleep** *(Cheapest Cloud)* | **~\$0.50–\$2.50/mo** (\$0.15/mo 1 GB disk + pennies of compute only while playing) | `https://your-arcade.fly.dev` | Run 3 `flyctl` commands once; `fly.toml` sleeps the server when idle and wakes it in ~2s when anyone opens the link, keeping WebSockets alive until the game ends. | You want a permanent cloud URL that costs almost nothing between game nights. |
+| **Option 3: Cloudflare Quick Tunnel** *(Free From Laptop)* | **\$0.00** | Temporary `https://....trycloudflare.com` | Run `cloudflared tunnel --url http://localhost:3000` while your laptop is open. | You play mostly on home Wi-Fi / offline Car Mode and only occasionally need a public link. |
+
+*(Optional later: If you ever want a custom domain like `judgefamilyarcade.com`, buy it on Cloudflare Registrar for ~\$10/yr and paste one CNAME record into Render or Fly.io — zero code changes required.)*
+
+```mermaid
+flowchart LR
+  Laptop["1. Build & Test on Laptop (localhost:3000/arcade — $0)"] --> GitHub["2. git push to Private GitHub (jjudge1901/party_game)"]
+  GitHub --> Host["3. Render or Fly.io Reads Dockerfile + Config"]
+  Host --> URL["4. Live Public HTTPS Website + /data/arcade.sqlite"]
+  URL --> Play["5. Host Logs In · Guests Tap 4-Letter Room Code · Car Mode Caches Offline"]
+```
+
+### 2. Clear Division of Work: What I Build vs. What You Do
+
+- **What I (Antigravity) build inside the repo (Slice 1–4):**
+  - The entire `GameArcade` web app, Host login screen, Family Profile picker, 4-letter Room Code join page (`/join/ABCD`), Offline Car Mode PWA, and SQLite database (`server/db.js`).
+  - Ready-to-deploy `Dockerfile` (pinned to Node 24 so `node:sqlite` always works), `render.yaml` (1-click Render Blueprint), `fly.toml` (auto-sleep Fly.io config), `GET /api/health` check, and `.env.example`.
+- **Your entire 10-minute checklist when ready to go live (e.g., on Render):**
+  1. Go to `render.com` and sign in with your **GitHub** account.
+  2. Click **New → Blueprint** and select your private `jjudge1901/party_game` repository (it automatically configures the Node 24 Docker server and `/data` SQLite disk from `render.yaml`).
+  3. Paste **3 secret values** into Render's Environment Variables box:
+     - `GEMINI_API_KEY` (or `OPENAI_API_KEY`) — the exact same key already in your local `.env`.
+     - `HOST_INVITE_CODE` — any family secret word you choose (e.g., `wedge2026`) so only you/family can create Host accounts on your public website.
+     - `PUBLIC_ORIGIN` — the `https://....onrender.com` URL Render assigns you (locks CORS and enables cloud proxy security). *(Render auto-generates `SESSION_SECRET` for you.)*
+  4. Open your new `https://....onrender.com/arcade` URL, create your Host login using your `HOST_INVITE_CODE`, and add your family profiles (`Dad`, kids' names + default `K–5` / `5–12` tiers).
+  5. Bookmark that URL on the living-room laptop/TV and your phone (tap **"Add to Home Screen"** on iPhone/Android once so Offline Car Mode works in highway dead zones!).
+
 > [!IMPORTANT]
-> **Three Architectural Revisions Applied After Independent `Steel & Straw Men` Stress Test (Pass 5):**
-> 1. **Zero 6,100-Line UI Rewrite & Zero Dual-Engine Drift:** Existing Wedge Wars (`public/host/host.js` + `public/player/player.js`, 6,107 lines) stays on its battle-tested UI upgraded via room-scoped Socket.IO adapters, Pod/Team seats, Lifelines, and a compact Airport header module, while all new Arcade games (`Would You Rather`, `Jeopardy`, `221B Baker Street`, `Fill-in-the-Blank`, `Team Taboo`, `One-Night Werewolf`) are built as **shared isomorphic state reducers** (`public/shared/games/*.js`) executed identically by the Node server and the offline Car Mode browser runner.
-> 2. **Cloud Namespace & Reverse-Proxy Hardening:** Arcade traffic runs on an isolated `io.of('/arcade')` Socket.IO namespace; loopback auto-host elevation in `server/index.js` is disabled whenever `PUBLIC_ORIGIN` or `TRUST_PROXY=1` is set; Guest joins to `spicy_18` rooms require an explicit join-time `18+` gate modal and reject Youth profiles.
-> 3. **Pull-Forward Pack Seeding & Low-Latency Judging:** `scripts/generate_packs.js` moves into Wave 1 (Slice 2) so all Tier × Modifier cells ship pre-populated (`>= 100` vetted prompts per game pack), `package.json` pins `"engines": { "node": ">=24.0.0" }`, and Stage-3 `gemini-2.5-flash` judging sets `thinkingBudget: 0` to keep reveal latency under `1.5s`.
+> **Three Architectural Safeguards From Independent `Steel & Straw Men` Review (Pass 5):**
+> 1. **Zero 6,100-Line UI Rewrite & Zero Dual-Engine Drift:** Existing Wedge Wars (`public/host/host.js` + `public/player/player.js`, 6,107 lines) stays on its battle-tested UI upgraded via room-scoped Socket.IO adapters, Pod/Team seats, Lifelines, and a compact Airport header strip, while all new Arcade games (`Would You Rather`, `Jeopardy`, `221B Baker Street`, `Fill-in-the-Blank`, `Team Taboo`, `One-Night Werewolf`) are built as **shared isomorphic state reducers** (`public/shared/games/*.js`) executed identically by the Node server and the offline Car Mode browser runner.
+> 2. **Cloud Namespace & Reverse-Proxy Hardening:** Arcade runs on an isolated `io.of('/arcade')` Socket.IO namespace; loopback auto-host elevation in `server/index.js` is disabled whenever `PUBLIC_ORIGIN` or `TRUST_PROXY=1` is set; Guest joins to `spicy_18` rooms require an explicit join-time `18+` gate modal and reject Youth profiles.
+> 3. **Pull-Forward Pack Seeding & Low-Latency Judging:** `scripts/generate_packs.js` ships in Slice 2 (`>= 100` vetted prompts per game pack), `package.json` pins `"engines": { "node": ">=24.0.0" }`, and Stage-3 `gemini-2.5-flash` judging sets `thinkingBudget: 0` (`< 1.5s` reveal latency).
+
+---
+
+## Open Questions
+
+- **No cloud account is needed to start Slice 1.** I will commit **both** `render.yaml` and `fly.toml` alongside `Dockerfile` in Slice 1 so all three hosting paths remain open. Confirm below whether you are ready to approve this plan and start building **Slice 1** locally now, or if you want any adjustments first.
 
 ---
 
@@ -144,18 +190,108 @@ flowchart TB
 > [!WARNING]
 > **Execution Discipline:** Zero application files are modified until you approve this plan. Upon approval, slices execute **one slice at a time**, each verified by `npm test` and atomic commits before starting the next slice.
 
-### Slice 1 (First Slice) — Multi-Room Core, SQLite Auth, Age Gate & *Would You Rather*
-Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `ABCD` Guest join, `spicy_18` two-way age gate, `"LOOK UP!"` idle screen blackout, and `living_room` + `airport` + `pass_around` topologies end-to-end with **Would You Rather**, while restoring `144/144` green baseline tests.
-- #### [MODIFY] [package.json](package.json) & [.gitignore](.gitignore)
-  Pin `"engines": { "node": ">=24.0.0" }` and ignore `*.sqlite*`.
+### Slice 1 (First Slice) — Multi-Room Core, SQLite Auth, Website Deploy Blueprints & *Would You Rather*
+Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `ABCD` Guest join, `spicy_18` two-way age gate, `"LOOK UP!"` idle screen blackout, and `living_room` + `airport` + `pass_around` topologies end-to-end with **Would You Rather** — plus ready-to-deploy cloud website files (`Dockerfile`, `render.yaml`, `fly.toml`) — while restoring `144/144` green baseline tests.
+
+- #### [MODIFY] [package.json](package.json), [.gitignore](.gitignore) & [.env.example](.env.example)
+  Pin `"engines": { "node": ">=24.0.0" }`, ignore `*.sqlite*`, and document cloud/local env vars:
+  ```ini
+  GEMINI_API_KEY=your_gemini_api_key_here
+  # Optional alternative LLM provider:
+  # OPENAI_API_KEY=your_openai_api_key_here
+  SESSION_SECRET=change_me_in_production_32_chars
+  HOST_INVITE_CODE=family2026
+  # Leave blank on local Wi-Fi; set to https://your-arcade.onrender.com or https://your-arcade.fly.dev in cloud:
+  PUBLIC_ORIGIN=
+  DATA_DIR=
+  ```
+
+- #### [NEW] `Dockerfile`, `render.yaml` & `fly.toml` (Zero-Effort Cloud Website Blueprints)
+  Pins Node 24 (`node:24-slim`), mounts persistent `/data` for `arcade.sqlite`, and configures automatic health checks (`GET /api/health`):
+  ```dockerfile
+  FROM node:24-slim
+  WORKDIR /app
+  COPY package*.json ./
+  RUN npm ci --omit=dev
+  COPY . .
+  ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
+  EXPOSE 3000
+  CMD ["node", "server/index.js"]
+  ```
+  ```yaml
+  # render.yaml — 1-click Render Blueprint ($7/mo Starter + $0.25/mo 1GB disk)
+  services:
+    - type: web
+      name: game-arcade
+      runtime: docker
+      plan: starter
+      healthCheckPath: /api/health
+      disk:
+        name: arcade-sqlite
+        mountPath: /data
+        sizeGB: 1
+      envVars:
+        - key: TRUST_PROXY
+          value: "1"
+        - key: SESSION_SECRET
+          generateValue: true
+        - key: HOST_INVITE_CODE
+          sync: false
+        - key: GEMINI_API_KEY
+          sync: false
+        - key: PUBLIC_ORIGIN
+          sync: false
+  ```
+  ```toml
+  # fly.toml — auto-sleep micro-VM (~$0.50-$2.50/mo; wakes in ~2s on visit, stays up while sockets are open)
+  app = "wedge-wars-arcade"
+  [env]
+    PORT = "3000"
+    DATA_DIR = "/data"
+    TRUST_PROXY = "1"
+  [[mounts]]
+    source = "arcade_data"
+    destination = "/data"
+  [http_service]
+    internal_port = 3000
+    force_https = true
+    auto_stop_machines = "stop"
+    auto_start_machines = true
+    min_machines_running = 0
+  ```
+
 - #### [MODIFY] [audit_c5_audio_null_ctx.test.js](tests/audit_c5_audio_null_ctx.test.js) & [playtest_3p_ux_fixes.test.js](tests/playtest_3p_ux_fixes.test.js)
   Normalize `\r?\n` line-ending checks so all `144` existing tests pass on both Windows and macOS.
+
 - #### [NEW] `public/shared/arcade-config.js` & `public/shared/games/wouldYouRather.js`
-  Single-source 4-Tier × 4-Modifier matrix, lifeline config, and pure isomorphic Would You Rather reducer.
+  Single-source 4-Tier × 4-Modifier matrix, lifeline config, and pure isomorphic Would You Rather reducer (`{ createInitialState, applyAction, projectPublic, projectPrivate, projectMc, getAudioCue }`).
+
 - #### [NEW] `server/db.js`, `server/auth.js`, `server/engine/roomManager.js`
-  `node:sqlite` WAL store, HMAC cookie auth + `HOST_INVITE_CODE` + rate limiters, and 3-channel `/arcade` room router.
+  `node:sqlite` WAL store (`hosts`, `profiles`, `synced_games`, `used_prompts`), HMAC `HttpOnly` cookie auth + `HOST_INVITE_CODE` + rate limiters, and 3-channel `/arcade` room router (`publicBoardState`, `privatePlayerState` with `"LOOK UP!"` idle lock, `mcControlState`).
+  ```sql
+  CREATE TABLE IF NOT EXISTS hosts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    daily_tokens INTEGER NOT NULL DEFAULT 0,
+    token_day TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id INTEGER NOT NULL REFERENCES hosts(id),
+    display_name TEXT NOT NULL,
+    emoji TEXT NOT NULL DEFAULT '🎮',
+    default_tier TEXT NOT NULL DEFAULT 'family_5_12',
+    games_played INTEGER NOT NULL DEFAULT 0,
+    wins INTEGER NOT NULL DEFAULT 0,
+    total_points INTEGER NOT NULL DEFAULT 0
+  );
+  ```
+
 - #### [MODIFY] [index.js](server/index.js)
-  Mount `/api/auth/*`, `/api/profiles`, `/api/rooms`, `/arcade`, `/join/:code`, `io.of('/arcade')`, and cloud reverse-proxy loopback guards (`PUBLIC_ORIGIN` / `TRUST_PROXY`).
+  Mount `GET /api/health`, `/api/auth/*`, `/api/profiles`, `/api/rooms`, `/arcade`, `/join/:code`, `io.of('/arcade')`, and cloud reverse-proxy loopback guards (`PUBLIC_ORIGIN` / `TRUST_PROXY`).
+
 - #### [NEW] `public/arcade/index.html`, `public/arcade/arcade.css`, `public/arcade/arcade.js`, `data/wouldYouRatherPack.json`, `scripts/verify_packs.js`, `tests/arcade_slice1_rooms_auth_agegate.test.js`
 
 ---
@@ -219,3 +355,4 @@ Reviewed independently by subagent `088be047-d39a-459e-aaa4-f0c2bf77b564`. **Ver
 | Version | Date | Tool | R## | Change |
 |---|---|---|---|---|
 | 01 | 2026-11-29 | antigravity | R24 | Created `/kickoff_eng_review` + `/plan` architecture & Wave 1 slice plan after independent `Steel & Straw Men` stress test |
+| 02 | 2026-11-29 | antigravity | R25 | Added zero-website cloud deployment guide (Render vs Fly.io vs Cloudflare Tunnel), operator checklist, SQL schema, and `Dockerfile`/`render.yaml`/`fly.toml` specs |
