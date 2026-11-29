@@ -3,11 +3,11 @@ project: partygame
 topic:   artifacts
 type:    index
 status:  active
-version: "08"
+version: "09"
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-11-29
 tool:    antigravity
-r_id:    R13
+r_id:    R24
 ---
 
 # Artifact Index — party_game
@@ -25,6 +25,7 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | `scripts/partygame_scripts_index.md` | index | active | 01 | R3 | Script inventory (`40_workspace.md` §4) |
 | `docs/partygame_general-audit_review.md` | review | active | 06 | R12 | General read-only code audit (11 High, 9 Medium, 4 Low; all 24 Fixed G1–G24) |
 | `docs/partygame_wedge-wars-upgrade_plan.md` | plan | active | 01 | R13 | Mid-Project `/eng_review` architecture plan for 4-pillar Wedge Wars upgrade (stress-tested) |
+| `docs/partygame_game-arcade_plan.md` | plan | active | 01 | R24 | `/kickoff_eng_review` + `/plan` architecture & Wave 1–3 roadmap for multi-room web `GameArcade` (stress-tested) |
 
 ---
 
@@ -40,3 +41,4 @@ The register of what exists in this project (`rules/30_artifacts.md` §4). Updat
 | 06 | 2026-11-27 | antigravity | R11 | Updated `docs/partygame_general-audit_review.md` to v05 (`G7`–`G16` marked Fixed) |
 | 07 | 2026-11-27 | antigravity | R12 | Updated `docs/partygame_general-audit_review.md` to v06 (`G17`–`G24` marked Fixed; 24/24 complete) |
 | 08 | 2026-11-27 | antigravity | R13 | Registered `docs/partygame_wedge-wars-upgrade_plan.md` v01 (Mid-Project `/eng_review` plan) |
+| 09 | 2026-11-29 | antigravity | R24 | Registered `docs/partygame_game-arcade_plan.md` v01 (`GameArcade` `/kickoff_eng_review` + `/plan`) |
