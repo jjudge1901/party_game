@@ -3,70 +3,98 @@ project: partygame
 topic:   game-arcade
 type:    plan
 status:  active
-version: "02"
+version: "03"
 created: 2026-11-29
 updated: 2026-11-29
 tool:    antigravity
-r_id:    R25
+r_id:    R26
 ---
 
-# GameArcade Platform, Website Setup & Wave 1–3 Implementation Plan
+# GameArcade Platform, Token Strategy, Web & Security Plan
 
 ## Goal Description
 
-Transform `party_game` from a single-room LAN prototype into a web-hosted, login-enabled, eyes-up **`GameArcade`** for mixed-age families (`Grades K–5`, `Grades 5–12`, `Adults`) and adult game nights across four play environments (`Living Room TV + Phones`, `Airport Phones-Only`, `Car Road-Trip Audio + Offline PWA`, and `Single-Phone Pass-Around`) and seven games across three waves — while keeping existing `Imposter` untouched and all `144` existing tests green.
+Transform `party_game` from a single-room LAN prototype that relies on live per-game LLM calls into a **pre-generated, web-hosted, login-enabled, eyes-up `GameArcade`** for mixed-age families (`Grades K–5`, `Grades 5–12`, `Adults`) and adult game nights across four play environments (`Living Room TV + Phones`, `Airport Phones-Only`, `Car Road-Trip Audio + Offline PWA`, and `Single-Phone Pass-Around`) and seven games across three waves — while keeping existing `Imposter` untouched and all `144` existing tests green.
 
 ---
 
-## User Review Required — How Getting a Website Works (Starting From Zero)
+## User Review Required — Token Strategy, Website Services & Security Protocols
+
+### 1. Improved Token Usage: "Generate Ahead & Store" (`0` Real-Time LLM Calls by Default)
+
+Instead of calling Gemini/OpenAI live every time your family starts a game (~`15,000–35,000` tokens and `3–15s` of wait per game today), we **use the LLM ahead of time during build/pack generation** (`scripts/generate_packs.js`) to populate validated static libraries in `data/*.json`:
+
+| Game / Feature | What We Pre-Generate & Store in `data/*.json` Now | Real-Time LLM Calls During Play |
+|---|---|---|
+| **Wedge Wars (All 7 Rounds)** | Questions across all 6 categories × 4 Tiers (`K–5`, `5–12`, `Adult Standard`, `Adult Hard`) × Modifiers, **including pre-written `hint1`/`hint2` and rich `acceptableAnswers` + spelling aliases** | **`0` calls** (`0` tokens, `< 5 ms` load) |
+| **Jeopardy Buzz-In Board** | Complete 5×5 category boards (`100`–`500`), Daily Doubles, 2 graduated Hints per clue, and canonical + phonetic answer aliases | **`0` calls** (`0` tokens) |
+| **Would You Rather / CAH / Taboo / Werewolf** | Curated prompt & card decks for `family_k5`, `family_5_12`, `weird_wild`, and `spicy_18` (avoids live API refusals on 18+ cards) | **`0` calls** (`0` tokens) |
+| **221B Baker Street (Wave 2)** | Code-verified Suspect × Location × Motive logic tables + pre-written London clues & jigsaw split-clue halves | **`0` calls** (`0` tokens, `100%` solvable) |
+| **Free-Text Answer Judging** | Stage 1 (article/number/alias normalization) + Stage 2 (Double-Metaphone phonetic + Levenshtein kid-typo matching) run locally in Node/browser | **`0` calls** for `70–90%+` of answers; optional **1 batched call** only on unmappable edge cases (or `0` calls + 1-tap Host Override if live AI is off) |
+| **Custom On-the-Spot Theme** *(Opt-In Only)* | Only if the Host explicitly types a custom party topic (e.g., *"Grandpa's 70th Birthday"*): generates once and **auto-saves to `arcade.sqlite`** so you never pay for it twice | **Opt-in only** (cloud server works `100%` even with **no API key** configured!) |
+
+- **How repeats are prevented without live AI:** `arcade.sqlite` records `used_prompts` per Host account (`question_id` + timestamp) so your family cycles through every unseen question/board/mystery before anything repeats.
+
+---
+
+### 2. Web Requirements: Every Service Involved & What You Do
 
 > [!TIP]
-> **You do NOT need a website, domain name, or cloud account right now.** We build and test 100% of Slices 1–4 locally on your laptop first (`http://localhost:3000/arcade`, \$0). When you are ready to put it on the internet, connecting your existing GitHub repo (`jjudge1901/party_game`) to a Node host automatically gives you a live `https://...` website address with free SSL — no domain purchase required.
+> **Only TWO external services are involved total — and you already have one of them (GitHub).** Because Express serves the HTML/CSS/JS pages, Socket.IO runs the live buzzers, and Node 24's built-in `node:sqlite` runs the database inside one container, you need **zero** separate database services (no Supabase/Postgres), **zero** separate auth services (no Auth0/Firebase), and **zero** domain purchases.
 
-### 1. Three Ways to Put `GameArcade` Online (Pick Anytime Later)
-
-| Option | Monthly Cost | Free Built-In Website URL | How Setup Works | Best When |
-|---|---|---|---|---|
-| **Option 1: Render Starter** *(Easiest — Zero Terminal)* | **\$7.25/mo flat** (\$7 server + \$0.25 1 GB SQLite disk) | `https://your-arcade.onrender.com` | Log in with GitHub in your browser → click **New Blueprint** → select `party_game`. Render reads `render.yaml` from the repo automatically. | You want pure browser point-and-click setup and 24/7 instant availability. |
-| **Option 2: Fly.io Auto-Sleep** *(Cheapest Cloud)* | **~\$0.50–\$2.50/mo** (\$0.15/mo 1 GB disk + pennies of compute only while playing) | `https://your-arcade.fly.dev` | Run 3 `flyctl` commands once; `fly.toml` sleeps the server when idle and wakes it in ~2s when anyone opens the link, keeping WebSockets alive until the game ends. | You want a permanent cloud URL that costs almost nothing between game nights. |
-| **Option 3: Cloudflare Quick Tunnel** *(Free From Laptop)* | **\$0.00** | Temporary `https://....trycloudflare.com` | Run `cloudflared tunnel --url http://localhost:3000` while your laptop is open. | You play mostly on home Wi-Fi / offline Car Mode and only occasionally need a public link. |
-
-*(Optional later: If you ever want a custom domain like `judgefamilyarcade.com`, buy it on Cloudflare Registrar for ~\$10/yr and paste one CNAME record into Render or Fly.io — zero code changes required.)*
+#### Services Inventory
+1. **GitHub (`github.com` — \$0, already set up):** Stores your private code and pre-generated `data/*.json` game packs (`jjudge1901/party_game`).
+2. **One Node App Host — Render OR Fly.io (the ONLY new account needed when going online):**
+   - **Render Starter (\$7.25/mo flat — easiest, 100% browser clicks):** Runs `Dockerfile` 24/7 with WebSockets + 1 GB persistent SQLite disk (`/data`) and gives you a free `https://your-arcade.onrender.com` URL + automatic SSL certificate.
+   - **Fly.io Auto-Sleep (~\$0.50–\$2.50/mo — cheapest cloud):** Gives you `https://your-arcade.fly.dev` + 1 GB SQLite disk (\$0.15/mo); automatically sleeps when nobody is playing (\$0 idle compute) and wakes in ~2s when opened.
+   - **Local / Cloudflare Quick Tunnel (\$0.00):** Play on home Wi-Fi (`http://localhost:3000/arcade`), offline in the car (PWA), or run `cloudflared tunnel --url http://localhost:3000` for a free temporary `https://....trycloudflare.com` link while your laptop is open.
+3. **Google Gemini / OpenAI API (already set up — now optional in production!):** Used locally when we run `scripts/generate_packs.js` to expand game packs; **optional** on the cloud server (only needed if you want live custom-topic generation or Stage-3 AI tie-breakers).
 
 ```mermaid
 flowchart LR
-  Laptop["1. Build & Test on Laptop (localhost:3000/arcade — $0)"] --> GitHub["2. git push to Private GitHub (jjudge1901/party_game)"]
-  GitHub --> Host["3. Render or Fly.io Reads Dockerfile + Config"]
-  Host --> URL["4. Live Public HTTPS Website + /data/arcade.sqlite"]
-  URL --> Play["5. Host Logs In · Guests Tap 4-Letter Room Code · Car Mode Caches Offline"]
+  Laptop["1. Laptop Build & Pack Generation (scripts/generate_packs.js -> data/*.json)"] --> GitHub["2. git push to Private GitHub (jjudge1901/party_game)"]
+  GitHub --> Host["3. Render or Fly.io Deploys Dockerfile + 1GB /data Disk"]
+  Host --> URL["4. Automatic Public HTTPS URL (No Domain Purchase Needed)"]
+  URL --> Play["5. Zero-Token Gameplay From Stored Packs + Offline Car PWA"]
 ```
 
-### 2. Clear Division of Work: What I Build vs. What You Do
+#### Your Exact Step-by-Step Checklist
+- **Right Now (During Slices 1–4): Do nothing outside this chat.** Everything builds, generates packs, and tests locally on your machine first.
+- **When Ready to Put It Online (~10 Minutes on Render):**
+  1. Sign in to `render.com` using your **GitHub** login.
+  2. Click **New → Blueprint** and select `jjudge1901/party_game` (Render reads `render.yaml` + `Dockerfile` automatically).
+  3. Set `HOST_INVITE_CODE` (a family secret passphrase so strangers cannot register Host accounts) and `PUBLIC_ORIGIN` (the `https://....onrender.com` URL Render gives you) — plus `GEMINI_API_KEY` *only* if you want live custom themes.
+  4. Visit your `https://....onrender.com/arcade` link, register your Host login (`Username + Password/PIN`) using your `HOST_INVITE_CODE`, and create your family member profiles (`K–5`, `5–12`, `Adult`).
+  5. Tap **"Add to Home Screen"** once on your phone so Offline Car Mode caches all game packs for zero-signal road trips.
 
-- **What I (Antigravity) build inside the repo (Slice 1–4):**
-  - The entire `GameArcade` web app, Host login screen, Family Profile picker, 4-letter Room Code join page (`/join/ABCD`), Offline Car Mode PWA, and SQLite database (`server/db.js`).
-  - Ready-to-deploy `Dockerfile` (pinned to Node 24 so `node:sqlite` always works), `render.yaml` (1-click Render Blueprint), `fly.toml` (auto-sleep Fly.io config), `GET /api/health` check, and `.env.example`.
-- **Your entire 10-minute checklist when ready to go live (e.g., on Render):**
-  1. Go to `render.com` and sign in with your **GitHub** account.
-  2. Click **New → Blueprint** and select your private `jjudge1901/party_game` repository (it automatically configures the Node 24 Docker server and `/data` SQLite disk from `render.yaml`).
-  3. Paste **3 secret values** into Render's Environment Variables box:
-     - `GEMINI_API_KEY` (or `OPENAI_API_KEY`) — the exact same key already in your local `.env`.
-     - `HOST_INVITE_CODE` — any family secret word you choose (e.g., `wedge2026`) so only you/family can create Host accounts on your public website.
-     - `PUBLIC_ORIGIN` — the `https://....onrender.com` URL Render assigns you (locks CORS and enables cloud proxy security). *(Render auto-generates `SESSION_SECRET` for you.)*
-  4. Open your new `https://....onrender.com/arcade` URL, create your Host login using your `HOST_INVITE_CODE`, and add your family profiles (`Dad`, kids' names + default `K–5` / `5–12` tiers).
-  5. Bookmark that URL on the living-room laptop/TV and your phone (tap **"Add to Home Screen"** on iPhone/Android once so Offline Car Mode works in highway dead zones!).
+---
+
+### 3. Security Protocols Built Into the Web Platform (8 Layers)
+
+Exposing a home LAN app to the public internet requires hardening every entry point. Slice 1 implements these **8 concrete security protocols**:
+
+| Layer | Threat Prevented | Exact Protocol Implemented |
+|---|---|---|
+| **1. HTTPS / TLS + WSS** | Wi-Fi / internet snooping & credential theft | Automatic TLS 1.2/1.3 + `wss://` encrypted WebSockets via Render/Fly edge (`force_https`), `Strict-Transport-Security` (HSTS), and `TRUST_PROXY=1`. |
+| **2. Invite-Gated `scrypt` Host Auth** | Strangers creating rooms on your URL or cracking passwords | Registration requires `HOST_INVITE_CODE` checked via constant-time `crypto.timingSafeEqual`; passwords/PINs hashed with `16-byte` random salt + `crypto.scryptSync`. |
+| **3. Signed `HttpOnly` Cookies & Strict Origin Check** | XSS cookie theft, CSRF, & Cross-Site WebSocket Hijacking | `HMAC-SHA256` session token stored in `HttpOnly; SameSite=Lax; Secure` cookie; Express `POST` routes and Socket.IO handshakes enforce `Origin === PUBLIC_ORIGIN`. |
+| **4. Cloud Loopback Kill-Switch** | Reverse-proxy IP spoofing (`127.0.0.1` auto-host takeover) | Disables LAN `isLoopbackAddress()` auto-host elevation whenever `PUBLIC_ORIGIN` or `TRUST_PROXY=1` is set; Host controls require a valid signed Host session. |
+| **5. Anti-Brute-Force Rate Limiting & Seat Tokens** | Room-code enumeration, password guessing, & seat hijacking | `/api/auth/*` capped at `5` failed attempts / `15 min` per IP; `arcade:joinRoom` capped at `8` invalid codes / `min` per IP; Guests get a `128-bit` `reconnectToken` (`maxHttpBufferSize: 64KB`). |
+| **6. API Key Isolation & Cost Circuit Breaker** | Leaked LLM keys or runaway API bills | Pre-baked packs require `0` live calls; `.env` stays server-only; if an API key is set, `server/db.js` enforces a hard daily token cap per Host + `<topic>` prompt-injection delimiters. |
+| **7. CSP Headers & Strict Output Escaping** | Stored/Reflected XSS from player names or custom text | `Content-Security-Policy` (`default-src 'self'`), `X-Content-Type-Options: nosniff`, `frame-ancestors 'none'`, and `textContent` / `escapeHTML` on all user strings. |
+| **8. Two-Way Server `18+ Spicy` Gate** | Adult cards leaking to `K–5` / `5–12` kids | Server strips `spicy_18` packs whenever room tier is Youth or a Youth profile is seated; joining a `spicy_18` room via `ABCD` code requires explicit `18+` confirmation and blocks Youth profiles. |
 
 > [!IMPORTANT]
 > **Three Architectural Safeguards From Independent `Steel & Straw Men` Review (Pass 5):**
 > 1. **Zero 6,100-Line UI Rewrite & Zero Dual-Engine Drift:** Existing Wedge Wars (`public/host/host.js` + `public/player/player.js`, 6,107 lines) stays on its battle-tested UI upgraded via room-scoped Socket.IO adapters, Pod/Team seats, Lifelines, and a compact Airport header strip, while all new Arcade games (`Would You Rather`, `Jeopardy`, `221B Baker Street`, `Fill-in-the-Blank`, `Team Taboo`, `One-Night Werewolf`) are built as **shared isomorphic state reducers** (`public/shared/games/*.js`) executed identically by the Node server and the offline Car Mode browser runner.
-> 2. **Cloud Namespace & Reverse-Proxy Hardening:** Arcade runs on an isolated `io.of('/arcade')` Socket.IO namespace; loopback auto-host elevation in `server/index.js` is disabled whenever `PUBLIC_ORIGIN` or `TRUST_PROXY=1` is set; Guest joins to `spicy_18` rooms require an explicit join-time `18+` gate modal and reject Youth profiles.
-> 3. **Pull-Forward Pack Seeding & Low-Latency Judging:** `scripts/generate_packs.js` ships in Slice 2 (`>= 100` vetted prompts per game pack), `package.json` pins `"engines": { "node": ">=24.0.0" }`, and Stage-3 `gemini-2.5-flash` judging sets `thinkingBudget: 0` (`< 1.5s` reveal latency).
+> 2. **Cloud Namespace & Reverse-Proxy Hardening:** Arcade runs on an isolated `io.of('/arcade')` Socket.IO namespace with the 8-layer security stack above.
+> 3. **Pre-Generated Pack Seeding & Low-Latency Judging:** `scripts/generate_packs.js` pre-generates `data/*Pack.json` offline so default gameplay uses `0` real-time LLM calls, `package.json` pins `"engines": { "node": ">=24.0.0" }`, and optional Stage-3 `gemini-2.5-flash` judging sets `thinkingBudget: 0` (`< 1.5s` latency).
 
 ---
 
 ## Open Questions
 
-- **No cloud account is needed to start Slice 1.** I will commit **both** `render.yaml` and `fly.toml` alongside `Dockerfile` in Slice 1 so all three hosting paths remain open. Confirm below whether you are ready to approve this plan and start building **Slice 1** locally now, or if you want any adjustments first.
+- **Default Runtime LLM Mode:** The plan now defaults every game to **100% pre-generated stored packs (`0` real-time LLM calls)**, using live AI *only* when a logged-in Host explicitly requests a custom party theme (auto-saved to SQLite for reuse) or optional Stage-3 free-text tie-breaking. Confirm below if you are ready to approve `v03` and start building **Slice 1** (including pre-generating the initial packs!).
 
 ---
 
@@ -356,3 +384,4 @@ Reviewed independently by subagent `088be047-d39a-459e-aaa4-f0c2bf77b564`. **Ver
 |---|---|---|---|---|
 | 01 | 2026-11-29 | antigravity | R24 | Created `/kickoff_eng_review` + `/plan` architecture & Wave 1 slice plan after independent `Steel & Straw Men` stress test |
 | 02 | 2026-11-29 | antigravity | R25 | Added zero-website cloud deployment guide (Render vs Fly.io vs Cloudflare Tunnel), operator checklist, SQL schema, and `Dockerfile`/`render.yaml`/`fly.toml` specs |
+| 03 | 2026-11-29 | antigravity | R26 | Made Pre-Generated Stored Packs (`0` real-time LLM calls by default) primary, added full Services Inventory, and added the 8-Layer Security Protocol specification |
