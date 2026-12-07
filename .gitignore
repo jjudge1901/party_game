@@ -7,12 +7,14 @@ scratch/*
 # Secrets & credentials (10_execution.md §5)
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
 
 # Runtime & OS
 data/.recent-questions.json
+*.sqlite*
 __pycache__/
 *.pyc
 node_modules/

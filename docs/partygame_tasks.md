@@ -5,10 +5,10 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 tool:    antigravity
-r_id:    R29
-spec:    docs/partygame_game-arcade_plan.md
+r_id:    R36
+spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
 
