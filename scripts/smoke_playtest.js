@@ -3,7 +3,7 @@
 
 /* ============================================================
    Double J's Arcade Party Game — Reusable Headless Smoke Playtest
-   Expects: Node.js >=18 (or >=24) and local repository files; no API key or external test deps required.
+   Expects: Node.js >=24.0.0 and local repository files; no API key or external test deps required.
    Writes: stdout only (ephemeral PORT=0 HTTP + in-process Socket.IO smoke run; zero disk writes).
    Zero external test dependencies:
    1. Boots real Express/Socket.IO server on PORT=0 and checks
