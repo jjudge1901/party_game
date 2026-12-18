@@ -580,7 +580,8 @@ class GameManager {
   }
 
   startQuestion() {
-    const roundData = this.questions.rounds[this.currentRound];
+    const roundData = this.questions && Array.isArray(this.questions.rounds) ? this.questions.rounds[this.currentRound] : null;
+    if (!roundData) return;
     const roundModule = roundTypeModules[roundData.roundType];
     const questions = roundData.questions;
 
@@ -846,7 +847,7 @@ class GameManager {
       }));
 
       // Abort if host advanced or returned to lobby while awaiting LLM judgments
-      if (this.questionEpoch !== revealEpoch) return;
+      if (this.questionEpoch !== revealEpoch || this.state !== GAME_STATES.ANSWER_REVEAL) return;
 
       const judgments = judgedEntries.filter(Boolean);
 
@@ -1112,6 +1113,7 @@ class GameManager {
   handlePhoneAFriend(callerId, helperId) { return this.lifelines.handleGameManagerPhoneFriend(this, callerId, helperId); }
 
   endRound() {
+    this.questionEpoch++;
     this.state = GAME_STATES.ROUND_RESULTS;
     this._clearTimer();
 
