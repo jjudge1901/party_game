@@ -480,8 +480,8 @@ test('X6: rejoinRoom uses constant-time token compare & rate limits enumeration,
   // Verify roomManager.js uses constantTimeEquals for reconnectToken & server/index.js rate-limits /api/rooms/:code/qr
   const rmSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'engine', 'roomManager.js'), 'utf8');
   assert.equal(rmSrc.includes('constantTimeEquals'), true, 'rejoinRoom must use constantTimeEquals');
-  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
-  const qrBlock = idxSrc.slice(idxSrc.indexOf("app.get('/api/rooms/:code/qr'"), idxSrc.indexOf("app.get('/api/rooms/:code/qr'") + 900);
+  const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
+  const qrBlock = routesSrc.slice(routesSrc.indexOf("app.get('/api/rooms/:code/qr'"), routesSrc.indexOf("app.get('/api/rooms/:code/qr'") + 900);
   assert.equal(qrBlock.includes('joinRateLimiter'), true, '/api/rooms/:code/qr must enforce joinRateLimiter');
 });
 
@@ -517,8 +517,8 @@ test('X7: blocks post-join spicy_18 lobby upgrade without 18+ confirmation, stri
   assert.ok(strippedWyr.prompts.length > 0 && strippedWyr.prompts.length < rawWyr.prompts.length);
   assert.equal(strippedWyr.prompts.some((p) => p.modifiers.includes('spicy_18')), false);
 
-  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
-  const packBlock = idxSrc.slice(idxSrc.indexOf("app.get('/api/packs/:file'"), idxSrc.indexOf("app.get('/api/packs/:file'") + 1200);
+  const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
+  const packBlock = routesSrc.slice(routesSrc.indexOf("app.get('/api/packs/:file'"), routesSrc.indexOf("app.get('/api/packs/:file'") + 1200);
   assert.equal(packBlock.includes('stripSpicyFromPack'), true, '/api/packs/:file must filter spicy_18 items by default');
 
   const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
@@ -538,7 +538,7 @@ test('P2: auth provides async scrypt hashing/verification and Express auth route
   // Cross-compatible with sync verifyPassword
   assert.equal(auth.verifyPassword('secret-pin-42', hash), true);
 
-  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
-  assert.equal(idxSrc.includes('hashPasswordAsync'), true, '/api/auth/register must use hashPasswordAsync');
-  assert.equal(idxSrc.includes('verifyPasswordAsync'), true, '/api/auth/login must use verifyPasswordAsync');
+  const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
+  assert.equal(routesSrc.includes('hashPasswordAsync'), true, '/api/auth/register must use hashPasswordAsync');
+  assert.equal(routesSrc.includes('verifyPasswordAsync'), true, '/api/auth/login must use verifyPasswordAsync');
 });

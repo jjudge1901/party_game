@@ -69,7 +69,15 @@ function parseSafeNumber(value, fallback) {
 function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPackPath = null, onChannelEmit = null }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
+  const channelListeners = new Set();
+  if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
   const wyrPrompts = loadWouldYouRatherPack(wyrPackPath);
+
+  function addChannelListener(listener) {
+    if (typeof listener !== 'function') return () => {};
+    channelListeners.add(listener);
+    return () => { channelListeners.delete(listener); };
+  }
 
   function generateRoomCode() {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -266,7 +274,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
 
     // 2. Private player state goes ONLY to each individual player socket
-    const hasObserver = typeof onChannelEmit === 'function';
+    const hasObserver = channelListeners.size > 0;
     const privateSnapshots = hasObserver ? {} : null;
     for (const seat of room.seats.values()) {
       const pSock = getSocketById(seat.socketId);
@@ -283,13 +291,16 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
 
     if (hasObserver) {
-      onChannelEmit({
+      const snapshot = {
         roomCode: room.code,
         timestamp: Date.now(),
         publicBoardState: publicPayload,
         privatePlayerStates: privateSnapshots,
         mcControlState: mcPayload,
-      });
+      };
+      for (const listener of channelListeners) {
+        listener(snapshot);
+      }
     }
   }
 
@@ -670,6 +681,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
   return {
     MAX_ROOMS,
     DEMO_ROOM_TTL_MS,
+    addChannelListener,
     createRoom,
     deleteRoom,
     pruneExpiredRooms,

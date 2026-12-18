@@ -11,7 +11,6 @@ process.on('unhandledRejection', (err) => {
 });
 
 const express = require('express');
-const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const os = require('os');
@@ -20,11 +19,12 @@ const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
 const { EVENTS, IMPOSTER_EVENTS, GAME_STATES, IMPOSTER_STATES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
-const { ARCADE_EVENTS, KNOWLEDGE_TIERS, AVATAR_CHOICES, sanitizeTier, stripSpicyFromPack } = require(path.join(__dirname, '..', 'public', 'shared', 'arcade-config.js'));
 const { createArcadeDb } = require('./db');
 const auth = require('./auth');
 const { createRoomManager } = require('./engine/roomManager');
-const { createDemoSandbox, START_DEMO_EVENT } = require('./engine/demoSandbox');
+const { createDemoSandbox } = require('./engine/demoSandbox');
+const { registerArcadeRoutes } = require('./routes/arcadeRoutes');
+const { registerArcadeSocket } = require('./sockets/arcadeSocket');
 const GameManager = require('./gameManager');
 const ImposterManager = require('./imposterManager');
 
@@ -74,26 +74,6 @@ app.get('/imposter/tv', (req, res) => res.sendFile(path.join(__dirname, '..', 'p
 app.get('/imposter/play', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html')));
 app.get('/player', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html'));
-});
-
-// GameArcade routes (/arcade Host/Lobby + /join/:code 1-tap Guest join)
-app.get('/arcade', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
-});
-app.get('/arcade/', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
-});
-app.get('/arcade/car', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'car.html'));
-});
-app.get('/demo', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'demo.html'));
-});
-app.get('/demo/', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'demo.html'));
-});
-app.get('/join/:code', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
 });
 
 // ─── Local IP Detection ────────────────────────────────────
@@ -180,406 +160,41 @@ const io = new Server(server, {
 
 app.use(auth.verifyPostOriginMiddleware(allowedOrigins));
 
-// ─── GameArcade REST API (/api/health, /api/auth/*, /api/profiles, /api/rooms) ──
-
-function getAuthenticatedHost(req) {
-  const cookies = auth.parseCookies(req.headers && req.headers.cookie);
-  const token = cookies[auth.SESSION_COOKIE_NAME];
-  const session = auth.verifySessionToken(token, SESSION_SECRET);
-  if (!session) return null;
-  return arcadeDb.getHostById(session.hostId);
-}
-
-function requireHostApi(req, res, next) {
-  const host = getAuthenticatedHost(req);
-  if (!host) {
-    return res.status(401).json({ error: 'Host sign-in required.' });
-  }
-  req.arcadeHost = host;
-  return next();
-}
+// ─── GameArcade REST API & Isolated /arcade Namespace ────────
 
 const arcadeNamespace = typeof io.of === 'function' ? io.of('/arcade') : null;
 const demoRateLimiter = auth.createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });
-let demoSandbox = null;
 const roomManager = createRoomManager({
   namespace: arcadeNamespace,
   db: arcadeDb,
   joinRateLimiter,
-  onChannelEmit: (snapshot) => {
-    if (demoSandbox) demoSandbox.onChannelEmit(snapshot);
-  },
 });
-demoSandbox = createDemoSandbox({
+const demoSandbox = createDemoSandbox({
   roomManager,
   namespace: arcadeNamespace,
   rateLimiter: demoRateLimiter,
 });
+roomManager.addChannelListener(demoSandbox.onChannelEmit);
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    ok: true,
-    mode: auth.isCloudMode() ? 'cloud' : 'lan',
-    rooms: roomManager.roomCount(),
-    uptimeSec: Math.round(process.uptime()),
-  });
+registerArcadeRoutes(app, {
+  auth,
+  arcadeDb,
+  roomManager,
+  sessionSecret: SESSION_SECRET,
+  authRateLimiter,
+  joinRateLimiter,
+  getLocalOrigin: () => `http://${localIP}:${activePort}`,
 });
 
-app.get('/api/auth/me', (req, res) => {
-  const host = getAuthenticatedHost(req);
-  res.json({
-    authenticated: Boolean(host),
-    cloudMode: auth.isCloudMode(),
-    inviteRequired: auth.isCloudMode() || Boolean(process.env.HOST_INVITE_CODE && String(process.env.HOST_INVITE_CODE).trim()),
-    host: host ? { id: host.id, username: host.username, dailyTokens: host.daily_tokens } : null,
-    profiles: host ? arcadeDb.listProfiles(host.id) : [],
-  });
+registerArcadeSocket(arcadeNamespace, {
+  auth,
+  arcadeDb,
+  roomManager,
+  demoSandbox,
+  sessionSecret: SESSION_SECRET,
+  joinRateLimiter,
+  isLoopbackAddress,
 });
-
-app.post('/api/auth/register', async (req, res) => {
-  const ip = auth.getClientIp(req);
-  if (authRateLimiter.isBlocked(ip)) {
-    return res.status(429).json({ error: 'Too many failed auth attempts. Wait 15 minutes and try again.' });
-  }
-  const { username, password, inviteCode } = (req.body && typeof req.body === 'object') ? req.body : {};
-  const cloudMode = auth.isCloudMode();
-  const expectedInvite = typeof process.env.HOST_INVITE_CODE === 'string' ? process.env.HOST_INVITE_CODE.trim() : '';
-  if (cloudMode && !expectedInvite) {
-    return res.status(503).json({ error: 'Host registration is disabled until HOST_INVITE_CODE is configured.' });
-  }
-  if (!auth.verifyInviteCode(inviteCode, expectedInvite, { cloudMode })) {
-    authRateLimiter.recordFailure(ip);
-    return res.status(403).json({ error: 'Invalid Host invite code.' });
-  }
-
-  const cleanUser = String(username || '').trim();
-  if (cleanUser.length < 2 || cleanUser.length > 32) {
-    return res.status(400).json({ error: 'Username must be 2–32 characters.' });
-  }
-  if (arcadeDb.getHostByUsername(cleanUser)) {
-    return res.status(409).json({ error: 'Username is already registered.' });
-  }
-
-  try {
-    const hash = await auth.hashPasswordAsync(password);
-    const host = arcadeDb.createHost(cleanUser, hash);
-    authRateLimiter.reset(ip);
-    const token = auth.signSessionToken({ hostId: host.id, username: host.username }, SESSION_SECRET);
-    res.setHeader('Set-Cookie', auth.buildSessionCookieHeader(token, { secure: auth.isCloudMode() }));
-    return res.status(201).json({
-      authenticated: true,
-      host: { id: host.id, username: host.username },
-      profiles: [],
-    });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-});
-
-app.post('/api/auth/login', async (req, res) => {
-  const ip = auth.getClientIp(req);
-  if (authRateLimiter.isBlocked(ip)) {
-    return res.status(429).json({ error: 'Too many failed login attempts. Wait 15 minutes and try again.' });
-  }
-  const { username, password } = (req.body && typeof req.body === 'object') ? req.body : {};
-  try {
-    const host = arcadeDb.getHostByUsername(username);
-    if (!host || !(await auth.verifyPasswordAsync(password, host.password_hash))) {
-      authRateLimiter.recordFailure(ip);
-      return res.status(401).json({ error: 'Invalid username or password/PIN.' });
-    }
-    authRateLimiter.reset(ip);
-    const token = auth.signSessionToken({ hostId: host.id, username: host.username }, SESSION_SECRET);
-    res.setHeader('Set-Cookie', auth.buildSessionCookieHeader(token, { secure: auth.isCloudMode() }));
-    return res.json({
-      authenticated: true,
-      host: { id: host.id, username: host.username },
-      profiles: arcadeDb.listProfiles(host.id),
-    });
-  } catch {
-    return res.status(500).json({ error: 'Login failed.' });
-  }
-});
-
-app.post('/api/auth/logout', (_req, res) => {
-  res.setHeader('Set-Cookie', auth.buildSessionCookieHeader('', { secure: auth.isCloudMode(), clear: true }));
-  return res.json({ ok: true });
-});
-
-app.get('/api/profiles', requireHostApi, (req, res) => {
-  res.json({ profiles: arcadeDb.listProfiles(req.arcadeHost.id) });
-});
-
-app.post('/api/profiles', requireHostApi, (req, res) => {
-  const { displayName, emoji, defaultTier } = (req.body && typeof req.body === 'object') ? req.body : {};
-  const safeTier = Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, defaultTier)
-    ? defaultTier
-    : sanitizeTier(defaultTier);
-  const safeEmoji = AVATAR_CHOICES.includes(emoji) ? emoji : '🎮';
-  try {
-    const profile = arcadeDb.createProfile(req.arcadeHost.id, {
-      displayName,
-      emoji: safeEmoji,
-      defaultTier: safeTier,
-    });
-    return res.status(201).json({ profile });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-});
-
-app.delete('/api/profiles/:id', requireHostApi, (req, res) => {
-  const deleted = arcadeDb.deleteProfile(req.arcadeHost.id, req.params.id);
-  if (!deleted) return res.status(404).json({ error: 'Profile not found.' });
-  return res.json({ ok: true });
-});
-
-app.get('/api/rooms', requireHostApi, (req, res) => {
-  res.json({ rooms: roomManager.listActiveRoomsForHost(req.arcadeHost.id) });
-});
-
-// Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
-app.get('/api/packs/:file', (req, res) => {
-  const fileName = String(req.params.file || '');
-  if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
-    return res.status(400).json({ error: 'Invalid pack filename.' });
-  }
-  const fullPath = path.join(__dirname, '..', 'data', fileName);
-  if (!fs.existsSync(fullPath)) {
-    return res.status(404).json({ error: 'Pack not found.' });
-  }
-  const wantSpicy = req.query && req.query.includeSpicy === '1';
-  const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
-  if (allowSpicy) {
-    res.setHeader('Cache-Control', 'private, no-store');
-    return res.sendFile(fullPath);
-  }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    return res.json(stripSpicyFromPack(parsed));
-  } catch {
-    return res.status(500).json({ error: 'Failed to load content pack.' });
-  }
-});
-
-// Idempotent offline Car Mode stats sync (keyed by clientGameUuid UNIQUE)
-app.post('/api/arcade/sync-stats', requireHostApi, (req, res) => {
-  const { clientGameUuid, gameId, summary } = (req.body && typeof req.body === 'object') ? req.body : {};
-  try {
-    const result = arcadeDb.recordSyncedGame(req.arcadeHost.id, {
-      clientGameUuid,
-      gameId,
-      summary,
-    });
-    return res.status(result.duplicate ? 200 : 201).json({
-      ok: true,
-      duplicate: result.duplicate,
-      clientGameUuid: result.record.client_game_uuid,
-    });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-});
-
-app.get('/api/rooms/:code/qr', async (req, res) => {
-  const ip = auth.getClientIp(req);
-  if (joinRateLimiter.isBlocked(ip)) {
-    return res.status(429).json({ error: 'Too many invalid room code lookups. Wait 1 minute and try again.' });
-  }
-  const code = String(req.params.code || '').trim().toUpperCase();
-  const room = roomManager.getRoom(code);
-  if (!room) {
-    joinRateLimiter.recordFailure(ip);
-    return res.status(404).json({ error: 'Room not found.' });
-  }
-  const baseOrigin = auth.getPublicOrigin() || `http://${localIP}:${activePort}`;
-  const joinUrl = `${baseOrigin}/join/${code}`;
-  try {
-    const dataUrl = await QRCode.toDataURL(joinUrl, {
-      width: 360,
-      margin: 2,
-      color: { dark: '#0a0e1a', light: '#ffffff' },
-    });
-    return res.json({ roomCode: code, joinUrl, qrDataUrl: dataUrl });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to generate room QR code.' });
-  }
-});
-
-// ─── Isolated /arcade Socket.IO Namespace ────────────────────
-
-function safeArcadeOn(socket, event, handler) {
-  socket.on(event, (...args) => {
-    try {
-      return handler(...args);
-    } catch (err) {
-      const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
-      console.error(`[Arcade] Handler error on ${event}:`, msg);
-      const replyErr = { ok: false, code: 'INVALID_PAYLOAD', error: 'Invalid request payload.' };
-      if (event !== 'disconnect') {
-        socket.emit(ARCADE_EVENTS.ERROR, replyErr);
-      }
-      const maybeAck = args.length > 0 && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
-      if (maybeAck) maybeAck(replyErr);
-      return undefined;
-    }
-  });
-}
-
-if (arcadeNamespace) {
-  arcadeNamespace.on('connection', (socket) => {
-    const cookies = auth.parseCookies(socket.handshake && socket.handshake.headers && socket.handshake.headers.cookie);
-    const session = auth.verifySessionToken(cookies[auth.SESSION_COOKIE_NAME], SESSION_SECRET);
-    const hostUser = session ? arcadeDb.getHostById(session.hostId) : null;
-    const isLocalLanHost = !auth.isCloudMode() && isLoopbackAddress(socket.handshake && socket.handshake.address);
-
-    safeArcadeOn(socket, ARCADE_EVENTS.CREATE_ROOM, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      if (!hostUser && !isLocalLanHost) {
-        const err = { ok: false, code: 'HOST_AUTH_REQUIRED', error: 'Sign in as a Host to create a room.' };
-        socket.emit(ARCADE_EVENTS.ERROR, err);
-        return reply(err);
-      }
-      const cfg = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.createRoom({
-        hostSocket: socket,
-        hostUser: hostUser || { id: null, username: 'Local Host' },
-        topology: cfg.topology,
-        tier: cfg.tier,
-        modifier: cfg.modifier,
-        gameId: cfg.gameId,
-        mode: cfg.mode,
-        totalRounds: cfg.totalRounds,
-      });
-      if (!result.ok) {
-        socket.emit(ARCADE_EVENTS.ERROR, result);
-        return reply(result);
-      }
-      return reply({ ok: true, roomCode: result.room.code });
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const cfg = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.updateRoomConfig({
-        socketId: socket.id,
-        roomCode: cfg.roomCode,
-        topology: cfg.topology,
-        tier: cfg.tier,
-        modifier: cfg.modifier,
-        mode: cfg.mode,
-        totalRounds: cfg.totalRounds,
-      });
-      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
-      return reply(result.ok ? { ok: true } : result);
-    });
-
-    safeArcadeOn(socket, START_DEMO_EVENT, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const cfg = (payload && typeof payload === 'object') ? payload : {};
-      const result = demoSandbox.createDemoSession({
-        hostSocket: socket,
-        topology: cfg.topology,
-        mode: cfg.mode,
-        tier: cfg.tier,
-        totalRounds: cfg.totalRounds,
-        clientIp: auth.getClientIp(socket),
-      });
-      if (!result.ok) {
-        socket.emit(ARCADE_EVENTS.ERROR, result);
-        return reply(result);
-      }
-      return reply({ ok: true, roomCode: result.roomCode, botCount: result.botSeatIds.length });
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.JOIN_ROOM, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const ip = auth.getClientIp(socket);
-      if (joinRateLimiter.isBlocked(ip)) {
-        const err = { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid room codes. Wait 1 minute and try again.' };
-        socket.emit(ARCADE_EVENTS.ERROR, err);
-        return reply(err);
-      }
-      const data = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.joinRoom({
-        socket,
-        roomCode: data.roomCode,
-        name: data.name,
-        emoji: data.emoji,
-        tier: data.tier,
-        confirmed18Plus: Boolean(data.confirmed18Plus),
-        clientIp: ip,
-      });
-      if (!result.ok) {
-        socket.emit(ARCADE_EVENTS.ERROR, result);
-        return reply(result);
-      }
-      if (demoSandbox.isDemoRoom(result.room.code)) {
-        demoSandbox.bindHumanSeat(result.room.code, result.seat.seatId);
-      }
-      return reply({ ok: true, roomCode: result.room.code, seatId: result.seat.seatId, reconnectToken: result.seat.reconnectToken });
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.REJOIN_ROOM, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const ip = auth.getClientIp(socket);
-      if (joinRateLimiter.isBlocked(ip)) {
-        const err = { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
-        socket.emit(ARCADE_EVENTS.ERROR, err);
-        return reply(err);
-      }
-      const data = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.rejoinRoom({
-        socket,
-        roomCode: data.roomCode,
-        seatId: data.seatId,
-        reconnectToken: data.reconnectToken,
-        clientIp: ip,
-      });
-      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
-      return reply(result.ok ? { ok: true, roomCode: result.room.code, seatId: result.seat.seatId } : result);
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.START_GAME, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const data = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.startGame({ socketId: socket.id, roomCode: data.roomCode });
-      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
-      return reply(result.ok ? { ok: true } : result);
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.PLAYER_ACTION, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const data = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.applyPlayerAction({
-        socketId: socket.id,
-        roomCode: data.roomCode,
-        seatIdOverride: data.seatId,
-        action: data.action,
-      });
-      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
-      return reply(result.ok ? { ok: true } : result);
-    });
-
-    safeArcadeOn(socket, ARCADE_EVENTS.HOST_ACTION, (payload, ack) => {
-      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
-      const data = (payload && typeof payload === 'object') ? payload : {};
-      const result = roomManager.applyHostAction({
-        socketId: socket.id,
-        roomCode: data.roomCode,
-        action: data.action,
-      });
-      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
-      return reply(result.ok ? { ok: true } : result);
-    });
-
-    safeArcadeOn(socket, 'disconnect', () => {
-      demoSandbox.handleHostDisconnect(socket.id);
-      roomManager.handleDisconnect(socket.id);
-    });
-  });
-}
 
 const gameManager = new GameManager(io);
 gameManager.enablePersistentHistory();
