@@ -178,18 +178,19 @@
   ]);
 
   function isYouthTier(tierId) {
-    const tier = KNOWLEDGE_TIERS[tierId];
+    if (typeof tierId !== 'string') return false;
+    const tier = Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, tierId) ? KNOWLEDGE_TIERS[tierId] : null;
     return Boolean(tier && tier.isYouth);
   }
 
   function sanitizeTier(tierId) {
-    return Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, tierId)
+    return typeof tierId === 'string' && Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, tierId)
       ? tierId
       : 'adult_standard';
   }
 
   function sanitizeTopology(topologyId) {
-    return Object.prototype.hasOwnProperty.call(TOPOLOGIES, topologyId)
+    return typeof topologyId === 'string' && Object.prototype.hasOwnProperty.call(TOPOLOGIES, topologyId)
       ? topologyId
       : 'living_room';
   }
@@ -206,7 +207,7 @@
   }
 
   function sanitizeModifier(modifierId, tierId, seats) {
-    const valid = Object.prototype.hasOwnProperty.call(CONTENT_MODIFIERS, modifierId)
+    const valid = typeof modifierId === 'string' && Object.prototype.hasOwnProperty.call(CONTENT_MODIFIERS, modifierId)
       ? modifierId
       : 'classic';
     if (valid === 'spicy_18' && !canEnableSpicy(tierId, seats)) {

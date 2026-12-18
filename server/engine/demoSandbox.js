@@ -16,6 +16,19 @@ const DEMO_BOTS = Object.freeze([
 const INSPECTOR_EVENT = 'arcade:inspectorEvent';
 const START_DEMO_EVENT = 'arcade:startDemo';
 
+function normalizeCode(value) {
+  return typeof value === 'string' ? value.trim().toUpperCase() : '';
+}
+
+function parseDemoRounds(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(3, Math.min(8, value || 5));
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return Math.max(3, Math.min(8, parsed || 5));
+  }
+  return 5;
+}
+
 function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1 }) {
   const demoRooms = new Map(); // roomCode -> { hostSocketId, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
 
@@ -117,7 +130,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       modifier: 'weird_wild',
       gameId: 'would_you_rather',
       mode: mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote',
-      totalRounds: Math.max(3, Math.min(8, Number(totalRounds) || 5)),
+      totalRounds: parseDemoRounds(totalRounds),
     });
     if (!created.ok) return created;
 
@@ -148,7 +161,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
   }
 
   function bindHumanSeat(roomCode, seatId) {
-    const meta = demoRooms.get(String(roomCode || '').toUpperCase());
+    const meta = demoRooms.get(normalizeCode(roomCode));
     if (!meta) return false;
     meta.humanSeatId = seatId;
     return true;
@@ -172,7 +185,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
     onChannelEmit,
     cleanupDemoRoom,
     handleHostDisconnect,
-    isDemoRoom: (code) => demoRooms.has(String(code || '').toUpperCase()),
+    isDemoRoom: (code) => demoRooms.has(normalizeCode(code)),
   };
 }
 

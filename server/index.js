@@ -383,6 +383,24 @@ app.get('/api/rooms/:code/qr', async (req, res) => {
 
 // ─── Isolated /arcade Socket.IO Namespace ────────────────────
 
+function safeArcadeOn(socket, event, handler) {
+  socket.on(event, (...args) => {
+    try {
+      return handler(...args);
+    } catch (err) {
+      const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
+      console.error(`[Arcade] Handler error on ${event}:`, msg);
+      const replyErr = { ok: false, code: 'INVALID_PAYLOAD', error: 'Invalid request payload.' };
+      if (event !== 'disconnect') {
+        socket.emit(ARCADE_EVENTS.ERROR, replyErr);
+      }
+      const maybeAck = args.length > 0 && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
+      if (maybeAck) maybeAck(replyErr);
+      return undefined;
+    }
+  });
+}
+
 if (arcadeNamespace) {
   arcadeNamespace.on('connection', (socket) => {
     const cookies = auth.parseCookies(socket.handshake && socket.handshake.headers && socket.handshake.headers.cookie);
@@ -390,7 +408,7 @@ if (arcadeNamespace) {
     const hostUser = session ? arcadeDb.getHostById(session.hostId) : null;
     const isLocalLanHost = !auth.isCloudMode() && isLoopbackAddress(socket.handshake && socket.handshake.address);
 
-    socket.on(ARCADE_EVENTS.CREATE_ROOM, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.CREATE_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       if (!hostUser && !isLocalLanHost) {
         const err = { ok: false, code: 'HOST_AUTH_REQUIRED', error: 'Sign in as a Host to create a room.' };
@@ -415,7 +433,7 @@ if (arcadeNamespace) {
       return reply({ ok: true, roomCode: result.room.code });
     });
 
-    socket.on(ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const cfg = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.updateRoomConfig({
@@ -431,7 +449,7 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true } : result);
     });
 
-    socket.on(START_DEMO_EVENT, (payload, ack) => {
+    safeArcadeOn(socket, START_DEMO_EVENT, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const cfg = (payload && typeof payload === 'object') ? payload : {};
       const result = demoSandbox.createDemoSession({
@@ -449,7 +467,7 @@ if (arcadeNamespace) {
       return reply({ ok: true, roomCode: result.roomCode, botCount: result.botSeatIds.length });
     });
 
-    socket.on(ARCADE_EVENTS.JOIN_ROOM, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.JOIN_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const ip = auth.getClientIp(socket);
       if (joinRateLimiter.isBlocked(ip)) {
@@ -477,7 +495,7 @@ if (arcadeNamespace) {
       return reply({ ok: true, roomCode: result.room.code, seatId: result.seat.seatId, reconnectToken: result.seat.reconnectToken });
     });
 
-    socket.on(ARCADE_EVENTS.REJOIN_ROOM, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.REJOIN_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.rejoinRoom({
@@ -490,7 +508,7 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true, roomCode: result.room.code, seatId: result.seat.seatId } : result);
     });
 
-    socket.on(ARCADE_EVENTS.START_GAME, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.START_GAME, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.startGame({ socketId: socket.id, roomCode: data.roomCode });
@@ -498,7 +516,7 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true } : result);
     });
 
-    socket.on(ARCADE_EVENTS.PLAYER_ACTION, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.PLAYER_ACTION, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.applyPlayerAction({
@@ -511,7 +529,7 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true } : result);
     });
 
-    socket.on(ARCADE_EVENTS.HOST_ACTION, (payload, ack) => {
+    safeArcadeOn(socket, ARCADE_EVENTS.HOST_ACTION, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.applyHostAction({
@@ -523,7 +541,7 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true } : result);
     });
 
-    socket.on('disconnect', () => {
+    safeArcadeOn(socket, 'disconnect', () => {
       demoSandbox.handleHostDisconnect(socket.id);
       roomManager.handleDisconnect(socket.id);
     });

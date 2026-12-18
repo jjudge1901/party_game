@@ -50,6 +50,19 @@ function shuffleArray(items) {
   return copy;
 }
 
+function normalizeRoomCode(value) {
+  return typeof value === 'string' ? value.trim().toUpperCase() : '';
+}
+
+function parseSafeNumber(value, fallback) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
 function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPackPath = null, onChannelEmit = null }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
@@ -255,8 +268,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     const cleanTier = sanitizeTier(tier);
     const cleanTopology = sanitizeTopology(topology);
     const cleanModifier = sanitizeModifier(modifier, cleanTier, []);
-    const cleanGame = Object.prototype.hasOwnProperty.call(GAME_REDUCERS, gameId) ? gameId : 'would_you_rather';
-    const cleanRounds = Math.max(1, Math.min(12, Number(totalRounds) || 5));
+    const cleanGame = typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(GAME_REDUCERS, gameId)
+      ? gameId
+      : 'would_you_rather';
+    const cleanRounds = Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5));
 
     const code = generateRoomCode();
     const room = {
@@ -286,7 +301,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
   }
 
   function updateRoomConfig({ socketId, roomCode, topology, tier, modifier, mode, totalRounds }) {
-    const room = rooms.get(String(roomCode || '').toUpperCase());
+    const room = rooms.get(normalizeRoomCode(roomCode));
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
     if (room.hostSocketId !== socketId) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can update room settings.' };
@@ -298,7 +313,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     if (topology !== undefined) room.topology = sanitizeTopology(topology);
     if (tier !== undefined) room.tier = sanitizeTier(tier);
     if (mode !== undefined) room.mode = mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote';
-    if (totalRounds !== undefined) room.totalRounds = Math.max(1, Math.min(12, Number(totalRounds) || 5));
+    if (totalRounds !== undefined) room.totalRounds = Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5));
 
     const seatsArr = Array.from(room.seats.values());
     if (modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
@@ -320,7 +335,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
   function joinRoom({ socket, roomCode, name, emoji, tier = 'adult_standard', confirmed18Plus = false, isBot = false, clientIp = 'unknown' }) {
     pruneExpiredRooms();
-    const code = String(roomCode || '').trim().toUpperCase();
+    const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
 
     if (!room) {
@@ -333,7 +348,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'ROOM_NOT_FOUND', error: `Room "${code}" not found.` };
     }
 
-    const cleanName = String(name || '').trim().slice(0, 20);
+    const cleanName = typeof name === 'string' ? name.trim().slice(0, 20) : '';
     if (!cleanName) {
       return { ok: false, code: 'INVALID_NAME', error: 'Please enter a player name.' };
     }
@@ -405,7 +420,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
   }
 
   function rejoinRoom({ socket, roomCode, seatId, reconnectToken }) {
-    const code = String(roomCode || '').trim().toUpperCase();
+    const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
 
@@ -431,7 +446,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
   }
 
   function startGame({ socketId, roomCode }) {
-    const room = rooms.get(String(roomCode || '').toUpperCase());
+    const room = rooms.get(normalizeRoomCode(roomCode));
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
     if (room.hostSocketId !== socketId) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can start the game.' };
@@ -462,7 +477,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
   function applyPlayerAction({ socketId, seatIdOverride, roomCode, action }) {
     const mapping = socketId ? socketToRoom.get(socketId) : null;
-    const code = String(roomCode || (mapping && mapping.roomCode) || '').toUpperCase();
+    const code = normalizeRoomCode(roomCode) || (mapping && mapping.roomCode) || '';
     const room = rooms.get(code);
     if (!room || !room.gameState) {
       return { ok: false, code: 'NO_ACTIVE_GAME', error: 'No active game in this room.' };
@@ -490,7 +505,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
   function applyHostAction({ socketId, roomCode, action }) {
     const mapping = socketToRoom.get(socketId);
-    const code = String(roomCode || (mapping && mapping.roomCode) || '').toUpperCase();
+    const code = normalizeRoomCode(roomCode) || (mapping && mapping.roomCode) || '';
     const room = rooms.get(code);
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
     if (room.hostSocketId !== socketId) {
@@ -551,7 +566,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
   }
 
   function getRoom(roomCode) {
-    return rooms.get(String(roomCode || '').toUpperCase()) || null;
+    return rooms.get(normalizeRoomCode(roomCode)) || null;
   }
 
   return {
