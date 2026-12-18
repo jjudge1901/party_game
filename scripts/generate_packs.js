@@ -171,8 +171,11 @@ function mergeArrayUnique(existing, incoming, dedupeKeyFn) {
 }
 
 function mergeItemsIntoPack(game, existingPack, incomingPayload) {
-  const spec = PACK_CATALOG[game];
+  const spec = typeof game === 'string' && Object.prototype.hasOwnProperty.call(PACK_CATALOG, game) ? PACK_CATALOG[game] : null;
   if (!spec) throw new Error(`Unsupported game "${game}"`);
+  if (!incomingPayload || typeof incomingPayload !== 'object' || Array.isArray(incomingPayload)) {
+    throw new Error('Incoming payload must be a JSON object.');
+  }
 
   const base = existingPack && typeof existingPack === 'object'
     ? Object.assign({}, existingPack, { gameId: game, version: existingPack.version || '1.0.0' })
@@ -271,7 +274,20 @@ function getPackStatus(dataDir = DEFAULT_DATA_DIR) {
       rows.push({ gameId, fileName: spec.fileName, exists: false, count: 0, valid: false, errors: ['File not created yet'] });
       continue;
     }
-    const pack = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    let pack;
+    try {
+      pack = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch (err) {
+      rows.push({
+        gameId,
+        fileName: spec.fileName,
+        exists: true,
+        count: 0,
+        valid: false,
+        errors: [`Invalid JSON: ${err && err.message ? err.message : 'parse error'}`],
+      });
+      continue;
+    }
     const errors = validatePackObject(pack, spec.fileName);
     const primaryLen = Array.isArray(pack[spec.collectionKey]) ? pack[spec.collectionKey].length : 0;
     const secondaryLen = spec.secondaryKey && Array.isArray(pack[spec.secondaryKey]) ? pack[spec.secondaryKey].length : 0;
@@ -313,9 +329,22 @@ function parseJsonFromLlmText(rawText) {
   return JSON.parse(stripped);
 }
 
-async function callProviderJson({ prompt, provider = 'auto', env = process.env, fetchFn = globalThis.fetch }) {
-  const useGemini = provider === 'gemini' || (provider === 'auto' && env.GEMINI_API_KEY);
-  const useOpenAi = !useGemini && (provider === 'openai' || (provider === 'auto' && env.OPENAI_API_KEY));
+async function callProviderJson({ prompt, provider = 'auto', env = process.env, fetchFn = globalThis.fetch, timeoutMs = 30000 }) {
+  const hasGeminiKey = typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim().length > 0;
+  const hasOpenAiKey = typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim().length > 0;
+
+  if (provider === 'gemini' && !hasGeminiKey) {
+    throw new Error('GEMINI_API_KEY is required when using --provider gemini.');
+  }
+  if (provider === 'openai' && !hasOpenAiKey) {
+    throw new Error('OPENAI_API_KEY is required when using --provider openai.');
+  }
+  if (provider !== 'auto' && provider !== 'gemini' && provider !== 'openai') {
+    throw new Error(`Unknown provider "${provider}". Use auto, gemini, or openai.`);
+  }
+
+  const useGemini = provider === 'gemini' || (provider === 'auto' && hasGeminiKey);
+  const useOpenAi = !useGemini && (provider === 'openai' || (provider === 'auto' && hasOpenAiKey));
 
   if (!useGemini && !useOpenAi) {
     throw new Error('No LLM API key configured. Set GEMINI_API_KEY or OPENAI_API_KEY in .env (or pass --dry-run).');
@@ -324,11 +353,16 @@ async function callProviderJson({ prompt, provider = 'auto', env = process.env, 
     throw new Error('Global fetch is unavailable; Node.js >=24.0.0 required.');
   }
 
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined;
+
   if (useGemini) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
     const res = await fetchFn(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal,
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
@@ -349,6 +383,7 @@ async function callProviderJson({ prompt, provider = 'auto', env = process.env, 
       'Content-Type': 'application/json',
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
     },
+    signal,
     body: JSON.stringify({
       model: 'gpt-4o-mini',
       response_format: { type: 'json_object' },

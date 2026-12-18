@@ -284,7 +284,11 @@ function validateFillInBlankPack(pack, fileName) {
   const seenIds = new Set();
   for (const [idx, item] of pack.prompts.entries()) {
     const label = `${fileName}#prompt${idx} (${item && item.id ? item.id : 'missing-id'})`;
-    if (!item || typeof item.id !== 'string' || !item.id.trim()) {
+    if (!item || typeof item !== 'object') {
+      errors.push(`${label}: prompt must be an object.`);
+      continue;
+    }
+    if (typeof item.id !== 'string' || !item.id.trim()) {
       errors.push(`${label}: missing prompt id.`);
     } else if (seenIds.has(item.id)) {
       errors.push(`${label}: duplicate id "${item.id}".`);
@@ -302,7 +306,11 @@ function validateFillInBlankPack(pack, fileName) {
 
   for (const [idx, item] of pack.responses.entries()) {
     const label = `${fileName}#resp${idx} (${item && item.id ? item.id : 'missing-id'})`;
-    if (!item || typeof item.id !== 'string' || !item.id.trim()) {
+    if (!item || typeof item !== 'object') {
+      errors.push(`${label}: response must be an object.`);
+      continue;
+    }
+    if (typeof item.id !== 'string' || !item.id.trim()) {
       errors.push(`${label}: missing response id.`);
     } else if (seenIds.has(item.id)) {
       errors.push(`${label}: duplicate id "${item.id}".`);
@@ -330,7 +338,11 @@ function validateTabooPack(pack, fileName) {
 
   for (const [idx, card] of pack.cards.entries()) {
     const label = `${fileName}#card${idx} (${card && card.id ? card.id : 'missing-id'})`;
-    if (!card || typeof card.id !== 'string' || !card.id.trim()) {
+    if (!card || typeof card !== 'object') {
+      errors.push(`${label}: card must be an object.`);
+      continue;
+    }
+    if (typeof card.id !== 'string' || !card.id.trim()) {
       errors.push(`${label}: missing card id.`);
     } else if (seenIds.has(card.id)) {
       errors.push(`${label}: duplicate id "${card.id}".`);
@@ -380,7 +392,11 @@ function validateWerewolfPack(pack, fileName) {
   const roleIds = new Set();
   for (const [idx, role] of pack.roles.entries()) {
     const label = `${fileName}#role${idx} (${role && role.id ? role.id : 'missing-id'})`;
-    if (!role || typeof role.id !== 'string' || !role.id.trim()) {
+    if (!role || typeof role !== 'object') {
+      errors.push(`${label}: role must be an object.`);
+      continue;
+    }
+    if (typeof role.id !== 'string' || !role.id.trim()) {
       errors.push(`${label}: missing role id.`);
     } else if (roleIds.has(role.id)) {
       errors.push(`${label}: duplicate role id "${role.id}".`);
@@ -478,7 +494,11 @@ function validateMystery221bPack(pack, fileName) {
   const seenIds = new Set();
   for (const [idx, c] of pack.cases.entries()) {
     const label = `${fileName}#case${idx} (${c && c.id ? c.id : 'missing-id'})`;
-    if (!c || typeof c.id !== 'string' || !c.id.trim()) {
+    if (!c || typeof c !== 'object') {
+      errors.push(`${label}: case must be an object.`);
+      continue;
+    }
+    if (typeof c.id !== 'string' || !c.id.trim()) {
       errors.push(`${label}: missing case id.`);
     } else if (seenIds.has(c.id)) {
       errors.push(`${label}: duplicate case id "${c.id}".`);
@@ -529,10 +549,16 @@ const VALIDATORS = {
   mystery_221b: { fn: validateMystery221bPack, count: (p) => (Array.isArray(p.cases) ? p.cases.length : 0) },
 };
 
+function getValidatorSpec(gameId) {
+  return typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(VALIDATORS, gameId)
+    ? VALIDATORS[gameId]
+    : null;
+}
+
 function validatePackObject(pack, fileName = 'memoryPack.json') {
-  const spec = pack && VALIDATORS[pack.gameId];
+  const spec = pack && typeof pack === 'object' ? getValidatorSpec(pack.gameId) : null;
   if (!spec) {
-    return [`${fileName}: unsupported gameId "${pack ? pack.gameId : 'missing'}".`];
+    return [`${fileName}: unsupported gameId "${pack && typeof pack === 'object' ? pack.gameId : 'missing'}".`];
   }
   return spec.fn(pack, fileName);
 }
@@ -548,16 +574,24 @@ function runVerification(dataDir = DATA_DIR) {
 
   for (const fileName of files) {
     const fullPath = path.join(dataDir, fileName);
-    const raw = fs.readFileSync(fullPath, 'utf8');
-    const pack = JSON.parse(raw);
+    let pack;
+    try {
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      pack = JSON.parse(raw);
+    } catch (err) {
+      const msg = `${fileName}: Invalid JSON (${err && err.message ? err.message : 'parse error'}).`;
+      summary.push({ fileName, gameId: 'invalid', count: 0, errors: 1 });
+      allErrors.push(msg);
+      continue;
+    }
 
-    const spec = VALIDATORS[pack.gameId];
+    const spec = pack && typeof pack === 'object' ? getValidatorSpec(pack.gameId) : null;
     const errors = spec
       ? spec.fn(pack, fileName)
-      : [`${fileName}: unsupported gameId "${pack.gameId}".`];
+      : [`${fileName}: unsupported gameId "${pack && typeof pack === 'object' ? pack.gameId : 'missing'}".`];
     summary.push({
       fileName,
-      gameId: pack.gameId || 'unknown',
+      gameId: (pack && typeof pack === 'object' && pack.gameId) || 'unknown',
       count: spec ? spec.count(pack) : 0,
       errors: errors.length,
     });
