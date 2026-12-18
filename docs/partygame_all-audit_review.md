@@ -1,0 +1,234 @@
+---
+project: partygame
+topic:   all-audit
+type:    review
+status:  active
+version: "01"
+created: 2026-12-18
+updated: 2026-12-18
+tool:    antigravity
+r_id:    R20
+---
+
+# party_game — Full Code Audit (`all` Lenses)
+
+### Summary
+All `166/166` automated tests pass at commit `8b38dac` (`T1`–`T4` + `A1`–`A3`), and core SQLite parameterization, `/api/packs/:file` path allowlisting, WebSocket origin enforcement, and unrevealed vote privacy hold up cleanly.
+Biggest risk: `7` verified **High** issues in the newly shipped cloud/arcade & `/demo` layer allow a single unauthenticated client to crash the Node.js process (`C1`), escalate guest actions to host controls or impersonate bots (`X2`), exhaust all `25` room slots via leaked `/demo` rooms (`C2`) + spoofable `X-Forwarded-For` rate limits (`X4`), register uninvited cloud hosts if `HOST_INVITE_CODE` is unset (`X5`), or bake `.env`/`arcade.sqlite` into local Docker/Fly builds (`X1`).
+Recommended first fix: start with **`C1`** (guard `/arcade` Socket.IO handlers and primitive coercions against synchronous throws — Low risk), then **`X2`** and **`C2`** before deploying publicly.
+
+---
+
+### Coverage
+- **Test command & result:** `npm test` (`node --test tests/*.test.js`) → `tests 166 / pass 166 / fail 0` (`4669 ms`).
+- **Dependency CVE check:** `npm audit --omit=dev` could not reach `registry.npmjs.org` in the offline sandbox (`getaddrinfo ENOTFOUND`); CVE status of installed packages (`express@4.22.2`, `socket.io@4.8.3`, `@google/generative-ai@0.24.1`, `dotenv@16.6.1`, `qrcode@1.5.4`) is **Unverified**.
+- **Read fully (32 files):** `server/index.js`, `server/db.js`, `server/auth.js`, `server/engine/roomManager.js`, `server/engine/demoSandbox.js`, `server/engine/lifelines.js`, `server/gameManager.js`, `server/finalWager.js`, `server/questionGenerator.js`, `server/scoring.js`, `public/shared/arcade-config.js`, `public/shared/socket-helpers.js`, `public/shared/common.css`, `public/shared/visual-polish.css`, `public/shared/games/wouldYouRather.js`, `public/shared/games/triviaCar.js`, `public/arcade/index.html`, `public/arcade/arcade.js`, `public/arcade/arcade.css`, `public/arcade/demo.html`, `public/arcade/demo.js`, `public/arcade/demo.css`, `public/arcade/car.html`, `public/arcade/carAudioEngine.js`, `public/arcade/carOfflineRunner.js`, `public/player/lifeline-bar.js`, `public/player/index.html`, `public/sw.js`, `public/manifest.json`, `scripts/generate_packs.js`, `scripts/verify_packs.js`, `Dockerfile`, `render.yaml`, `fly.toml`, `package.json`, `.gitignore`, `.env.example`, `docs/partygame_tasks.md`, `data/wouldYouRatherPack.json`.
+- **Skimmed (targeted line checks):** `public/host/host.js` (timer classes, `escapeHTML`, `handleForceSkip`), `public/player/player.js` (`__wwPlayerSocket`, `escapeHtml`), `node_modules/socket.io/dist/{client,socket,typed-events}.js`, `node_modules/engine.io/build/server.js`, `package-lock.json`.
+- **Skipped:** `.env` (never read per `10_execution.md` §5), `server/imposterManager.js` & `server/imposterWords.js` (frozen per Locked Decision `R20`), `server/geminiClient.js`, `server/roundTypes/*.js`, `server/testQuestions.js`, `scripts/smoke_playtest.js`, `tests/*.test.js` (grepped for callers only). Earlier legacy audit findings in unread files remain tracked in `docs/partygame_tasks.md`.
+
+---
+
+### Findings
+
+| ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
+|---|---|---|---|---|---|---|
+| **C1** | crash | **High** | Uncaught synchronous throws in `/arcade` Socket.IO handlers crash the Node.js process on object-to-primitive payloads (`{ toString: null, valueOf: null }`) | `server/index.js:8-11, 387-530`; `server/engine/roomManager.js:323, 336`; `server/engine/demoSandbox.js:120` | Low | Open |
+| **C2** | crash / perf / security | **High** | Orphaned `/demo` rooms leak `roomManager.rooms` slots for 2 hours & exhaust `MAX_ROOMS = 25` server-wide; external joiners also overwrite `meta.humanSeatId` | `server/engine/demoSandbox.js:29-32, 150-163`; `server/engine/roomManager.js:28-29, 250-253, 516-533`; `server/index.js:474-476` | Low | Open |
+| **C3** | crash | **High** | Async Free-Text `revealAnswer` race on last question of a round bypasses `questionEpoch` and crashes Node in `setTimeout` when Host force-skips (`KeyN`) | `server/gameManager.js:582-593, 771-849, 1025-1028, 1114-1199, 1229-1234`; `public/host/host.js:2480-2507` | Low | Open |
+| **X1** | security | **High** | Missing `.dockerignore` bakes local `.env` and `data/arcade.sqlite` into Docker/Fly images via `COPY . .`, and container runs as `root` *(Render Git deploys mitigated by `.gitignore`)* | `Dockerfile:1-8` (no `.dockerignore` in repo root; `.env` & `data/arcade.sqlite` present on disk) | Low | Open |
+| **X2** | security | **High** | Host-action privilege escalation & unauthenticated bot impersonation in `roomManager.applyPlayerAction` (forwards `REVEAL_NOW`/`NEXT_ROUND`/`END_GAME`; `isBot` branch allows external sockets) | `server/engine/roomManager.js:463-489`; `server/index.js:501-512`; `public/shared/games/wouldYouRather.js:199-233` | Low | Open |
+| **X4** | security / perf / crash | **High** | `X-Forwarded-For` leftmost-IP trust bypasses Socket.IO rate limiters (`joinRateLimiter`, `demoRateLimiter`) behind `TRUST_PROXY=1` and grows `hits` Maps unboundedly | `server/auth.js:127-175`; `server/index.js:443, 454` | Low | Open |
+| **X5** | security | **High** | `HOST_INVITE_CODE` fails open in cloud mode (`fly.toml` sets `TRUST_PROXY=1` without invite code) and `.env.example` placeholder `SESSION_SECRET` is accepted verbatim | `server/auth.js:28-33, 41-47`; `server/index.js:239-273`; `fly.toml:1-18`; `.env.example:4-5` | Low | Open |
+| **C4** | crash / perf | Medium | `carAudioEngine.speakOneSegment` Promise hangs indefinitely on cancelled/dropped utterances (no timeout/cancel resolve) & `requestWakeLock` leaks sentinels on `GAME_OVER` | `public/arcade/carAudioEngine.js:95-128, 146-152, 191-208`; `public/arcade/carOfflineRunner.js:177-184, 366-376` | Low | Open |
+| **C5** | crash | Medium | `/demo` client `.on('connect')` reconnect/restart race leaks sockets, creates duplicate `"You"` seats, and hangs silently on `{ ok: false }` | `public/arcade/demo.js:194-253` | Low | Open |
+| **C6** | crash / security | Medium | Mid-game `arcade:joinRoom` permits late joiners into active games, trapping them in unresponsive `INPUT` buttons (`!isValidSeat`) | `server/engine/roomManager.js:321-405`; `public/shared/games/wouldYouRather.js:186-187` | Low | Open |
+| **C7** | crash | Medium | Null-element `TypeError` & prototype lookup in `scripts/verify_packs.js`; unguarded `JSON.parse`, null LLM payload, missing key guard on explicit `--provider`, and no fetch timeout in `scripts/generate_packs.js` | `scripts/verify_packs.js:285-316, 331-364, 381-403, 479-517, 533, 551-557`; `scripts/generate_packs.js:146-151, 173-193, 274, 317-362` | Low | Open |
+| **C8** | crash | Medium | Unhandled Promise rejections in `/arcade` logout & profile `fetch` handlers | `public/arcade/arcade.js:482-515` | Low | Open |
+| **C9** | crash | Medium | Wedge Wars `lifeline-bar.js` desyncs on mid-game reconnect/disconnect (wallet not re-emitted; stale helper click locks Phone-a-Friend) & hints allowed post-answer | `public/player/lifeline-bar.js:17, 87-123, 160-170`; `server/gameManager.js:147-186, 264-267`; `server/engine/lifelines.js:167-170, 314-357` | Low | Open |
+| **X6** | security | Medium | Unrate-limited room-code enumeration oracles on `arcade:rejoinRoom` (non-constant-time `reconnectToken` `!==`) and `GET /api/rooms/:code/qr` | `server/index.js:366-382, 480-491`; `server/engine/roomManager.js:407-415` | Low | Open |
+| **X7** | security | Medium | Two-way `spicy_18` age-gate bypasses: post-join lobby upgrade ignores `confirmed18Plus`, unauthenticated `/api/packs/wouldYouRatherPack.json` caches `spicy_18` on youth devices, and latent unfiltered fallback in `carOfflineRunner.js:303` | `server/engine/roomManager.js:303-315`; `public/shared/arcade-config.js:202-206`; `server/index.js:334-345`; `public/sw.js:21`; `public/arcade/carOfflineRunner.js:298-304` | Medium | Open |
+| **P2** | perf | Medium | *(suspected)* Synchronous `crypto.scryptSync` stalls the Node.js event loop on Host register/login | `server/auth.js:49-68`; `server/index.js:260, 282` | Low | Open |
+| **P4** | perf | Medium | *(suspected)* Redundant state projection, per-socket `PUBLIC_STATE` serialization, and unconditional `JSON.stringify` on every channel emit | `server/engine/roomManager.js:141-157, 185-201, 211-247`; `server/engine/demoSandbox.js:71-103`; `public/shared/games/wouldYouRather.js:283-301` | Medium | Open |
+| **P5** | perf | Medium | *(suspected)* Back-to-back channel events cause 2× full DOM re-renders per transition on `/arcade` & `/demo`, plus hidden inspector `JSON.stringify` churn | `public/arcade/arcade.js:206-227, 257-371`; `public/arcade/demo.js:167-192, 211-236` | Low | Open |
+| **S1** | structure | Medium | God entry-point (`server/index.js`, 865 lines, 7 responsibilities) and circular late-binding closure between `roomManager` and `demoSandbox` | `server/index.js:1-865, 204-217` | Medium | Open |
+| **S2** | structure | Medium | Tight coupling, Feature Envy, and direct `helper.score` mutation inside `LifelineManager` | `server/engine/lifelines.js:15, 191-225, 313-371`; `server/gameManager.js:1111-1112` | Medium | Open |
+| **S3** | structure | Medium | Duplicated Would You Rather TV & Phone renderers across `arcade.js` and `demo.js` | `public/arcade/arcade.js:257-442`; `public/arcade/demo.js:36-165` | Low | Open |
+| **S4** | structure | Medium | Hardcoded single-game logic behind speculative multi-game registries in `roomManager.js` and `carOfflineRunner.js` | `server/engine/roomManager.js:32-40, 56, 79-127, 271, 447-458`; `public/arcade/carOfflineRunner.js:195-270, 296-323` | Medium | Open |
+| **S5** | structure | Medium | Dead urgent countdown CSS selectors (`.timer-circle.urgent` / `.warning` never match `.timer-urgent` toggled by `host.js`) | `public/shared/visual-polish.css:59-64, 226-229`; `public/host/host.js:536` | Low | Open |
+| **S6** | structure | Medium | Global `window.__wwPlayerSocket` unbounded polling, inline `style.cssText`, and unwired lifeline payload fields (`eliminatedOptionIndex`, `helperBonuses`) | `public/player/lifeline-bar.js:9-14, 25-54, 146-153`; `server/engine/lifelines.js:326`; `server/gameManager.js:989` | Low | Open |
+| **S7** | structure | Medium | Duplicated pack catalogs, 9× repeated ID-check boilerplate, and duplicated Gemini/OpenAI HTTP transport in `scripts/` | `scripts/generate_packs.js:26-71, 316-362`; `scripts/verify_packs.js:22-29, 79-487, 522-530` | Low | Open |
+| **X2-L** | security / crash | Medium | Unvalidated `optionIndex` in `submitGrabBagPick` broadcast verbatim into client `querySelector` | `server/gameManager.js:1648-1695` | Low | Known — `docs/partygame_tasks.md` (`X2`) |
+| **X4-L** | security | Medium | Free-Text `geminiClient.judgeAnswer` call still omits `this.difficulty` (3 args instead of 4) | `server/gameManager.js:826-830` | Low | Known — `docs/partygame_tasks.md` (`X4`) |
+| **X5-L** | security / crash | Medium | Missing type/range validation on `submitStealAnswer` (`Imposter` half frozen per `R20`) | `server/gameManager.js:1630-1642` | Low | Known — `docs/partygame_tasks.md` (`X5`) |
+| **X6-L** | security | Medium | `HOST_TOKEN` still accepted in URL query string and `registerHostSocket` compares `suppliedToken !== HOST_TOKEN` non-constant-time *(constant-time helper added in `isAuthorizedHostSocket`)* | `server/index.js:161, 545` | Low | Known — `docs/partygame_tasks.md` (`X6`) |
+| **S3-L** | structure | Medium | Transport layer inspects `gameManager.questions.rounds[currentRound]` directly to route `PLAYER_ANSWER` | `server/index.js:610-624` | Low | Known — `docs/partygame_tasks.md` (`S3`) |
+| **S6-L** | structure | Medium | Server-only `DIFFICULTY_LEVELS[].promptDescription` LLM guidance shipped to browsers via `socket-helpers.js` | `public/shared/socket-helpers.js:216-257` | Low | Known — `docs/partygame_tasks.md` (`S6`) |
+| **C11** | crash | Low | `gracefulShutdown` closes SQLite before `server.close()` drains in-flight requests/sockets | `server/index.js:852-863` | Low | Open |
+| **C12** | crash | Low | Pause/Resume drops phase timer permanently when paused at `timerRemaining === 0` | `server/gameManager.js:1482-1492, 1505-1537` | Low | Open |
+| **X8** | security | Low | CSP hardening gaps (`connect-src ws: wss:`, missing `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`) | `server/auth.js:193-196` | Low | Open |
+| **X9** | security | Low | Internal container IP disclosed on `/api/server-info` in cloud mode & raw SQLite `err.message` passthrough | `server/index.js:133-141, 270-272, 318-320, 361-363` | Low | Open |
+| **X10** | security | Low | `GEMINI_API_KEY` transmitted in URL query string instead of `x-goog-api-key` header in pack generator CLI | `scripts/generate_packs.js:328` | Low | Open |
+| **X11** | security | Low | Stateless `arcade_session` cookies cannot be revoked on logout & already-open `/arcade` sockets cache `hostUser` | `server/index.js:296-299, 388-399`; `server/auth.js:70-96` | Low | Open |
+| **P6** | perf | Low | *(suspected)* Unbatched SQLite autocommit loop in `db.markPromptsUsed` | `server/db.js:211-217` | Low | Open |
+| **P7** | perf | Low | *(suspected)* Uncached QR PNG regeneration on `/api/rooms/:code/qr` & blocking `fs.existsSync` on `/api/packs/:file` | `server/index.js:334-345, 366-382` | Low | Open |
+| **P8** | perf | Low | *(suspected)* Sequential `flushSyncQueue` retries all queued offline games even after first `401` or offline error | `public/arcade/carOfflineRunner.js:111-143` | Low | Open |
+| **P9** | perf | Low | *(suspected)* Stacked large GPU blurs (`blur(95px)` under `backdrop-filter: blur(24px)`) & layout-animating `width` transition on `.meter-fill` | `public/arcade/arcade.css:13-44, 690-695`; `public/shared/common.css:100-114` | Low | Open |
+| **P10** | perf | Low | *(suspected)* Service Worker runs Cache Storage lookups on dynamic `/api/*` GETs and caches arbitrary `/arcade?*` query permutations | `public/sw.js:42-60` | Low | Open |
+| **S8** | structure | Low | Dead/unused exports & fields: unused imports (`roomManager.js:15-17`), unused `ARCADE_EVENTS`/`ARCADE_GAMES`, never-set `room.timer`/`seat.isHostController`, zero-caller endpoints & unused `profiles` stat columns *(likely dead)* | `public/shared/arcade-config.js:124-168`; `server/engine/roomManager.js:15-17, 73, 232, 275, 381`; `public/shared/games/wouldYouRather.js:72, 174`; `server/db.js:60-62` | Low | Open |
+| **S9** | structure | Low | Duplicated `getSocketById` & Fisher-Yates shuffle, raw demo event strings, and redundant `sanitizeTier` check | `server/engine/roomManager.js:42-51, 203-209`; `server/engine/demoSandbox.js:16-17, 34-38`; `public/arcade/demo.js:222, 225`; `server/index.js:307-309` | Low | Open |
+| **S10** | structure | Low | Silent exception swallowing (`catch { ... }`) and dropped non-401 sync failures (`rules/70_coding.md` §2) | `public/arcade/carAudioEngine.js:53, 90, 123, 150, 198, 205`; `public/arcade/carOfflineRunner.js:86, 115, 130-136, 141, 159`; `public/arcade/arcade.js:152, 233, 240, 254`; `server/index.js:853` | Low | Open |
+| **S11** | structure | Low | Mixed responsibilities in `server/auth.js` & speculative SW precache of unshipped `jeopardyPack.json` | `server/auth.js:1-235`; `public/sw.js:23` | Low | Open |
+| **X8-L** | security | Low | Legacy `escapeHTML`/`escapeHtml` in Wedge Wars clients still leaves `"` and `'` unescaped *(Express headers & Arcade `escapeHtml` fixed)* | `public/host/host.js:708-712`; `public/player/player.js:2712-2716` | Low | Known — `docs/partygame_tasks.md` (`X8`) |
+| **G18-L** | security | Low | Deprecated `@google/generative-ai@0.24.1` SDK; `npm audit --omit=dev` unverified offline | `package.json:17`; `package-lock.json:19` | Medium | Known — `docs/partygame_tasks.md` (`G18`) |
+| **P6-L** | perf | Low | *(suspected)* Synchronous `fs.readFileSync` + `JSON.parse` of `data/triviaBank.json` on first fallback | `server/questionGenerator.js:10-17` | Low | Known — `docs/partygame_tasks.md` (`P6`) |
+| **P10-L** | perf | Low | *(suspected)* `pickFromPool` scans pool 4× with repeated regex normalization and `JSON.parse(JSON.stringify(...))` cloning | `server/questionGenerator.js:145-162` | Low | Known — `docs/partygame_tasks.md` (`P10`) |
+| **S16-L** | structure | Low | Legacy `register:host` socket fallback remains wired | `server/index.js:583-586` | Low | Known — `docs/partygame_tasks.md` (`S16`) |
+
+---
+
+### Detail — High severity only
+
+#### C1 — Uncaught synchronous throws in `/arcade` Socket.IO handlers crash the Node.js server
+- **Evidence:**
+  ```js
+  // server/engine/roomManager.js:323, 336
+  const code = String(roomCode || '').trim().toUpperCase();
+  const cleanName = String(name || '').trim().slice(0, 20);
+  // server/engine/demoSandbox.js:120
+  totalRounds: Math.max(3, Math.min(8, Number(totalRounds) || 5)),
+  ```
+  - Pass 3 Verifier confirmed `node_modules/socket.io/dist/socket.js:689-704` dispatches `socket.on` listeners via `process.nextTick(() => super.emitUntyped.apply(this, event))` with no `try/catch`, and `server/index.js` has no `uncaughtException` handler (`0` matches).
+  - Verifier repro output: `H1: {"h1JoinErr":"TypeError: Cannot convert object to primitive value","h1DemoErr":"TypeError: Cannot convert object to primitive value"}`
+- **Why it matters:** Any unauthenticated `/arcade` client sending valid JSON `{ "roomCode": { "toString": null, "valueOf": null } }` or `{ "totalRounds": { "toString": null, "valueOf": null } }` terminates the entire Node.js server for every active room.
+- **Fix plan:**
+  - *What changes:* Add a small safe wrapper helper (`safeOn(socket, event, handler)`) around all `/arcade` Socket.IO handlers in `server/index.js` that catches synchronous throws, logs them, and replies `{ ok: false, code: 'INVALID_PAYLOAD', error: 'Invalid request payload.' }`; replace bare `String(x)` / `Number(x)` coercions on untrusted inputs in `roomManager.js` and `demoSandbox.js` with `typeof x === 'string'` / `typeof x === 'number'` checks.
+  - *What must not change:* Existing valid payload formats, ack shapes, and root `/` Wedge Wars / Imposter handlers.
+  - *Verification:* Add a unit test passing `{ toString: null, valueOf: null }` to `joinRoom`, `rejoinRoom`, `createDemoSession`, and `/arcade` socket handlers asserting clean `{ ok: false }` error returns with zero thrown exceptions, then run `npm test`.
+
+#### C2 — Orphaned `/demo` rooms leak `roomManager.rooms` slots for 2 hours & exhaust `MAX_ROOMS = 25`
+- **Evidence:**
+  ```js
+  // server/engine/demoSandbox.js:29-32, 157-163
+  function cleanupDemoRoom(roomCode) {
+    clearRoomTimers(roomCode);
+    demoRooms.delete(roomCode);
+  }
+  function handleHostDisconnect(socketId) {
+    for (const [code, meta] of demoRooms.entries()) {
+      if (meta.hostSocketId === socketId) cleanupDemoRoom(code);
+    }
+  }
+  ```
+  - Pass 3 Verifier confirmed `rooms.delete(code)` exists only inside `pruneExpiredRooms()` (`ROOM_TTL_MS = 2h`) at `server/engine/roomManager.js:74`.
+  - Verifier repro output: `H2: {"roomCode":"KVES","beforeCount":1,"afterCount":1,"stillInRoomManager":true,"stillInDemoSandbox":false}`
+- **Why it matters:** Every `/demo` load, `↻ New Room` click, or Mode/Topology toggle permanently consumes 1 of the server's 25 global room slots for 2 hours. After 25 demo visits/toggles, both `/demo` and authenticated Host `/arcade` room creation fail server-wide with `MAX_ROOMS_REACHED`. Additionally, `server/index.js:474-476` lets any external joiner overwrite `meta.humanSeatId`.
+- **Fix plan:**
+  - *What changes:* Add `deleteRoom(roomCode)` to `server/engine/roomManager.js` (clearing timers, `rooms`, and associated `socketToRoom` entries); call `roomManager.deleteRoom(roomCode)` inside `demoSandbox.cleanupDemoRoom(code)`; enforce a separate demo room cap + short idle TTL (e.g. `10` min); bind `humanSeatId` only once per demo room (reject extra external joiners on `isDemo` rooms).
+  - *What must not change:* Authenticated non-demo room TTL (`2h`) and reconnect semantics.
+  - *Verification:* Extend `tests/arcade_a1_demo_sandbox_inspector.test.js` to assert `rm.roomCount() === 0` after `handleHostDisconnect`, and reject a second external joiner on a demo room; run `npm test`.
+
+#### C3 — Async Free-Text `revealAnswer` race on last question bypasses `questionEpoch` and crashes Node
+- **Evidence:**
+  ```js
+  // server/gameManager.js:582-593
+  startQuestion() {
+    const roundData = this.questions.rounds[this.currentRound];
+    const roundModule = roundTypeModules[roundData.roundType];
+    ...
+    if (this.currentQuestionIndex >= questions.length) {
+      this.endRound();
+      return; // returns BEFORE this.questionEpoch++ on line 593!
+    }
+    this.state = GAME_STATES.QUESTION_ACTIVE;
+    this.questionEpoch++;
+  ```
+  - Pass 3 Verifier confirmed `public/host/host.js:2480-2507` omits `'question'` from `skipStateMap` (so Host pressing `KeyN` during LLM judging emits `HOST_ADVANCE` with `fromState = undefined`), `endRound()` never bumps `questionEpoch`, and `revealAnswer()` schedules a `10s` `setTimeout` that crashes inside `startQuestion()` when `rounds[currentRound]` is `undefined` or `null`.
+  - Verifier repro output: `H3: {"stateWhileAwaiting":"answerReveal","epochBeforeAdvance":1,"stateAfterAdvance":"roundResults","epochAfterAdvance":1,"roundAfterAdvance":1,"timerScheduledAfterEndRound":true,"h3TimerErr":"TypeError: Cannot read properties of undefined (reading 'roundType')"}`
+- **Why it matters:** Pressing `N` (force-skip) while Gemini is judging the final Free-Text question of a round triggers an uncaught `TypeError` 10 seconds later inside `setTimeout`, crashing the Node.js server mid-game.
+- **Fix plan:**
+  - *What changes:* Increment `this.questionEpoch++` at the start of `endRound()` (1 line in `server/gameManager.js`, keeping `< 2,400` lines), guard `startQuestion()` when `!roundData`, and verify `this.state === GAME_STATES.ANSWER_REVEAL` right after `await Promise.all(...)` in `revealAnswer()`.
+  - *What must not change:* Free-Text scoring, override flow, or Final Wager transitions (`server/gameManager.js` stays `< 2,400` lines).
+  - *Verification:* Add a regression test simulating Host `advance()` during async Free-Text `judgeAnswer` on the last question of a 1-round game asserting no stale reveal, no timer crash, and clean `ROUND_RESULTS` state; run `npm test`.
+
+#### X1 — Missing `.dockerignore` bakes `.env` & `data/arcade.sqlite` into Docker/Fly images; container runs as `root`
+- **Evidence:**
+  ```dockerfile
+  # Dockerfile:1-8 (no .dockerignore exists; .env and data/arcade.sqlite exist on disk)
+  FROM node:24-slim
+  WORKDIR /app
+  COPY package*.json ./
+  RUN npm ci --omit=dev
+  COPY . .
+  ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
+  EXPOSE 3000
+  CMD ["node", "server/index.js"]
+  ```
+  - Pass 3 Verifier confirmed `Get-ChildItem -Force .` has no `.dockerignore`, `.env` (`69 B`) and `data/arcade.sqlite` (`40,960 B`) exist in the workspace, and `server/index.js:5` actively loads `/app/.env`. *(Render Git builds do not upload `.gitignore`d files, but `fly deploy` and documented local `docker build` do.)*
+- **Why it matters:** Running `docker build` or `fly deploy` bakes live API keys, `SESSION_SECRET`, `HOST_INVITE_CODE`, and SQLite scrypt password hashes into container image layers running as UID `0` (`root`).
+- **Fix plan:**
+  - *What changes:* Add `.dockerignore` excluding `.env`, `.env.*`, `*.env`, `*.sqlite*`, `data/.recent-questions.json`, `node_modules`, `.git`, `scratch`, `docs`, and `tests`; update `Dockerfile` to create `/data` owned by `node:node` and set `USER node`.
+  - *What must not change:* Container port `3000`, `DATA_DIR=/data`, and `render.yaml` / `fly.toml` mount paths.
+  - *Verification:* Add a contract test in `tests/arcade_slice1_rooms_auth_agegate.test.js` verifying `.dockerignore` excludes `.env` and `*.sqlite*` and `Dockerfile` specifies `USER node`; run `npm test`.
+
+#### X2 — Host-action privilege escalation & unauthenticated bot impersonation in `roomManager.applyPlayerAction`
+- **Evidence:**
+  ```js
+  // server/engine/roomManager.js:472-486
+  if (room.topology === 'pass_around' && room.hostSocketId === socketId && seatIdOverride) {
+    actingSeatId = seatIdOverride;
+  } else if (mapping && mapping.role === 'player' && mapping.roomCode === code) {
+    actingSeatId = mapping.seatId;
+  } else if (seatIdOverride && room.seats.has(seatIdOverride) && room.seats.get(seatIdOverride).isBot) {
+    actingSeatId = seatIdOverride;
+  }
+  ...
+  room.gameState = reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+  ```
+  - Pass 3 Verifier repro output: `H5: {"phaseBefore":"PROMPT_VOTE","unseatedBotOk":true,"botVote":"B","privEscOk":true,"phaseAfter":"GAME_OVER"}`
+- **Why it matters:** Any seated guest can emit `arcade:playerAction` with `REVEAL_NOW`, `NEXT_ROUND`, or `END_GAME` to seize Host controls, and any unauthenticated socket knowing a room code + public bot `seatId` can impersonate bots or end the game.
+- **Fix plan:**
+  - *What changes:* Allowlist player-permitted action types (`PLAYER_ACTIONS = new Set(['VOTE'])`) inside `applyPlayerAction` (rejecting host actions with `FORBIDDEN`), and require `!socketId` (or a dedicated internal `applyBotAction` not wired to Socket.IO) for bot moves.
+  - *What must not change:* Host `arcade:hostAction` controls, `pass_around` host voting, and automated `demoSandbox` bot voting.
+  - *Verification:* Add unit tests in `tests/arcade_slice1_rooms_auth_agegate.test.js` proving (a) a seated player emitting `END_GAME`/`REVEAL_NOW` via `applyPlayerAction` returns `{ ok: false, code: 'FORBIDDEN' }`, and (b) an external socket passing a bot `seatId` returns `{ ok: false, code: 'FORBIDDEN' }`; run `npm test`.
+
+#### X4 — `X-Forwarded-For` leftmost-IP trust bypasses Socket.IO rate limiters & leaks memory unboundedly
+- **Evidence:**
+  ```js
+  // server/auth.js:161-168
+  function getClientIp(reqOrSocket) {
+    if (!reqOrSocket) return 'unknown';
+    if (reqOrSocket.ip) return String(reqOrSocket.ip);
+    const headers = (reqOrSocket.headers || (reqOrSocket.handshake && reqOrSocket.handshake.headers) || {});
+    if (isCloudMode() && headers['x-forwarded-for']) {
+      return String(headers['x-forwarded-for']).split(',')[0].trim();
+    }
+  ```
+  - Pass 3 Verifier confirmed Socket.IO v4 sockets never set `socket.ip` (`0` matches in `socket.io/dist/socket.js`), so `demoRateLimiter` (`server/index.js:443`) and `joinRateLimiter` (`server/index.js:454`) trust the client-spoofable leftmost IP in `X-Forwarded-For`, while `hits` Map never evicts unqueried keys. *(Express HTTP `req.ip` on `/api/auth/*` IS properly resolved via `app.set('trust proxy', 1)`.)*
+  - Verifier repro output: `H6: {"resolvedIp":"spoofed-1","hitsMapSize":3}`
+- **Why it matters:** An attacker sending a random `X-Forwarded-For` header on each WebSocket handshake bypasses both `joinRateLimiter` (enabling 4-letter room brute-force) and `demoRateLimiter` (amplifying `C2` room exhaustion) while growing `hits` Maps unboundedly.
+- **Fix plan:**
+  - *What changes:* In `server/auth.js:getClientIp`, when `isCloudMode()` is true, prefer trusted platform headers (`fly-client-ip`) or take the rightmost hop matching `TRUST_PROXY` count (`parts[parts.length - hops]`) instead of `parts[0]`; add bounded size + periodic expired-key sweep (`maxKeys = 5000`) to `createRateLimiter`.
+  - *What must not change:* Express `req.ip` handling and LAN local-address fallback.
+  - *Verification:* Add unit tests in `tests/arcade_slice1_rooms_auth_agegate.test.js` passing `X-Forwarded-For: "1.1.1.1, 203.0.113.9"` in cloud mode asserting resolved IP is `203.0.113.9` and verifying `createRateLimiter` evicts stale keys; run `npm test`.
+
+#### X5 — `HOST_INVITE_CODE` fails open in cloud mode & `.env.example` placeholder `SESSION_SECRET` is accepted
+- **Evidence:**
+  ```js
+  // server/auth.js:28-33, 41-47
+  function getSessionSecret(env = process.env, fallbackSecret) {
+    if (env.SESSION_SECRET && String(env.SESSION_SECRET).trim().length >= 16) {
+      return String(env.SESSION_SECRET).trim();
+    }
+    return fallbackSecret;
+  }
+  function verifyInviteCode(supplied, expected) {
+    const exp = String(expected || '').trim();
+    if (!exp) return true; // Local LAN convenience when HOST_INVITE_CODE is unset
+  ```
+  - Pass 3 Verifier confirmed `fly.toml:1-18` sets `TRUST_PROXY = "1"` with no `HOST_INVITE_CODE`, allowing anonymous internet users to register Host accounts, and `.env.example:4` (`change_me_in_production_32_chars`) is accepted as a valid `SESSION_SECRET`.
+  - Verifier repro output: `H7: {"cloudMode":true,"inviteOpenWhenUnset":true,"placeholderAccepted":"change_me_in_production_32_chars"}`
+- **Why it matters:** Any cloud deploy missing `HOST_INVITE_CODE` allows anyone on the internet to create Host accounts and write to `arcade.sqlite`, and leaving the `.env.example` `SESSION_SECRET` lets anyone forge valid `HMAC-SHA256` Host session cookies.
+- **Fix plan:**
+  - *What changes:* Pass `{ cloudMode: auth.isCloudMode() }` into `verifyInviteCode` so unset `HOST_INVITE_CODE` fails **closed** (`false` / `503`) in cloud mode while staying optional on LAN; reject known placeholder strings (`change_me_in_production_32_chars`) in `getSessionSecret` (falling back to a random ephemeral secret with a loud startup warning in LAN, or throwing on boot in cloud mode).
+  - *What must not change:* Local LAN registration convenience when `isCloudMode() === false`.
+  - *Verification:* Add unit tests in `tests/arcade_slice1_rooms_auth_agegate.test.js` verifying `verifyInviteCode('', '', { cloudMode: true }) === false` and `getSessionSecret({ SESSION_SECRET: 'change_me_in_production_32_chars' }, 'fallback') === 'fallback'`; run `npm test`.
