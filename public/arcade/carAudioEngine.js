@@ -16,6 +16,7 @@
   const DEFAULT_CONFIG = Object.freeze({
     bluetoothSettleMs: 150,
     defaultPauseAfterMs: 450,
+    utteranceTimeoutMs: 15000,
     rate: 0.96,
     pitch: 1.0,
     volume: 1.0,
@@ -40,6 +41,7 @@
     let wakeLockSentinel = null;
     let muted = false;
     let playEpoch = 0;
+    let cancelActiveUtterance = null;
     let spokenCount = 0;
     let droppedCount = 0;
 
@@ -100,29 +102,56 @@
       }
 
       return new Promise((resolve) => {
+        let settled = false;
+        let timeoutId = null;
+        const cleanup = () => {
+          if (timeoutId !== null) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          if (cancelActiveUtterance === cancelPending) {
+            cancelActiveUtterance = null;
+          }
+        };
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (ok) spokenCount += 1;
+          else droppedCount += 1;
+          resolve({ spoken: ok, skipped: false });
+        };
+        const cancelPending = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({ spoken: false, skipped: true });
+        };
+
         try {
-          const utt = new UtteranceCtor(String(text));
-          utt.rate = cfg.rate;
-          utt.pitch = cfg.pitch;
-          utt.volume = cfg.volume;
-          let settled = false;
-          const finish = (ok) => {
-            if (settled) return;
-            settled = true;
-            if (ok) spokenCount += 1;
-            else droppedCount += 1;
-            resolve({ spoken: ok, skipped: false });
-          };
-          utt.onend = () => finish(true);
-          utt.onerror = () => finish(false);
           if (epoch !== playEpoch) {
             resolve({ spoken: false, skipped: true });
             return;
           }
+          const utt = new UtteranceCtor(String(text));
+          utt.rate = cfg.rate;
+          utt.pitch = cfg.pitch;
+          utt.volume = cfg.volume;
+          utt.onend = () => finish(true);
+          utt.onerror = () => finish(false);
+          cancelActiveUtterance = cancelPending;
+          if (cfg.utteranceTimeoutMs > 0) {
+            timeoutId = setTimeout(() => finish(false), cfg.utteranceTimeoutMs);
+            if (timeoutId && typeof timeoutId.unref === 'function') timeoutId.unref();
+          }
           synth.speak(utt);
         } catch {
-          droppedCount += 1;
-          resolve({ spoken: false, skipped: false });
+          if (!settled) {
+            settled = true;
+            cleanup();
+            droppedCount += 1;
+            resolve({ spoken: false, skipped: false });
+          }
         }
       });
     }
@@ -145,6 +174,11 @@
 
     function cancel() {
       playEpoch += 1;
+      if (typeof cancelActiveUtterance === 'function') {
+        const stopFn = cancelActiveUtterance;
+        cancelActiveUtterance = null;
+        stopFn();
+      }
       const synth = win.speechSynthesis;
       if (synth && typeof synth.cancel === 'function') {
         try { synth.cancel(); } catch { /* ignore */ }
@@ -192,6 +226,7 @@
       if (!nav.wakeLock || typeof nav.wakeLock.request !== 'function') {
         return { active: false, supported: false };
       }
+      await releaseWakeLock();
       try {
         wakeLockSentinel = await nav.wakeLock.request('screen');
         return { active: true, supported: true };

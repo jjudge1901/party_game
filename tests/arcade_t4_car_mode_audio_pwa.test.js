@@ -132,3 +132,66 @@ test('T4 Offline PWA assets: sw.js precaches Car Mode + packs and manifest.json 
   assert.equal(manifest.start_url, '/arcade/car');
   assert.equal(manifest.display, 'standalone');
 });
+
+test('C4: speakOneSegment settles on cancel() and watchdog timeout, and WakeLock releases prior sentinel & on GAME_OVER', async () => {
+  class SilentUtterance {
+    constructor(text) { this.text = text; }
+  }
+  const silentWindow = {
+    SpeechSynthesisUtterance: SilentUtterance,
+    speechSynthesis: {
+      speak() { /* simulates browser never firing onend/onerror */ },
+      cancel() { /* simulates browser not firing onerror on cancel */ },
+    },
+  };
+
+  const releaseCalls = [];
+  let lockSeq = 0;
+  const fakeNav = {
+    wakeLock: {
+      async request() {
+        const id = ++lockSeq;
+        return { async release() { releaseCalls.push(id); } };
+      },
+    },
+  };
+
+  const engine = createCarAudioEngine({
+    windowObj: silentWindow,
+    navigatorObj: fakeNav,
+    sleepFn: async () => {},
+    utteranceTimeoutMs: 40,
+  });
+
+  // 1. Cancelling mid-utterance resolves playRadioCue promptly instead of hanging forever
+  const cancelledCue = engine.playRadioCue({
+    segments: [{ text: 'Long radio question', pauseAfterMs: 0 }],
+  });
+  setTimeout(() => engine.cancel(), 10);
+  const cancelRes = await Promise.race([
+    cancelledCue,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('playRadioCue hung after cancel()')), 150)),
+  ]);
+  assert.equal(cancelRes.cancelled, true);
+
+  // 2. Dropped utterance with no onend/onerror settles via watchdog timeout and increments droppedCount
+  const dropRes = await Promise.race([
+    engine.playRadioCue({ segments: [{ text: 'Dropped Bluetooth utterance', pauseAfterMs: 0 }] }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('playRadioCue hung on silent drop')), 200)),
+  ]);
+  assert.equal(dropRes.played, true);
+  assert.equal(dropRes.segmentsSpoken, 0);
+  assert.equal(engine.getDiagnostics().droppedCount, 1);
+
+  // 3. Re-requesting WakeLock releases previous sentinel first (no leaked sentinel)
+  await engine.requestWakeLock();
+  await engine.requestWakeLock();
+  assert.deepEqual(releaseCalls, [1], 'First WakeLock sentinel must be released before acquiring a second');
+  await engine.releaseWakeLock();
+  assert.deepEqual(releaseCalls, [1, 2]);
+
+  // 4. carOfflineRunner releases WakeLock on natural GAME_OVER transition
+  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
+  const gameOverBlock = runnerSrc.slice(runnerSrc.indexOf("if (pub.phase === 'GAME_OVER')"), runnerSrc.indexOf("showScreen('play');"));
+  assert.equal(gameOverBlock.includes('audio.releaseWakeLock()'), true, 'GAME_OVER branch must release WakeLock sentinel');
+});

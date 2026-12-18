@@ -175,6 +175,7 @@
     const mc = appState.reducer.projectMc(appState.gameState);
 
     if (pub.phase === 'GAME_OVER') {
+      audio.releaseWakeLock();
       showScreen('done');
       $('carFinalBoard').innerHTML = (pub.leaderboard || []).map((row, idx) => (
         `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${cfg.escapeHtml(row.emoji)} ${cfg.escapeHtml(row.name)}</span><strong>${row.score} pts</strong></div>`
@@ -372,6 +373,7 @@
 
     $('carPlayAgainBtn').addEventListener('click', () => {
       audio.cancel();
+      audio.releaseWakeLock();
       showScreen('setup');
     });
 
