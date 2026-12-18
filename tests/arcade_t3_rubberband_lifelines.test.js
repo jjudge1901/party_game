@@ -227,3 +227,18 @@ test('C9: reconnect re-emits lifeline wallet, post-answer lifelines are blocked,
     gm._clearTimer();
   }
 });
+
+test('S6: lifeline-bar avoids inline style.cssText & unbounded polling, and wires eliminatedOptionIndex + helperBonuses', () => {
+  const root = path.join(__dirname, '..');
+  const barSrc = fs.readFileSync(path.join(root, 'public', 'player', 'lifeline-bar.js'), 'utf8');
+  const playerSrc = fs.readFileSync(path.join(root, 'public', 'player', 'player.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(root, 'public', 'shared', 'visual-polish.css'), 'utf8');
+
+  assert.equal(barSrc.includes('style.cssText'), false, 'lifeline-bar.js must use CSS classes instead of inline style.cssText');
+  assert.equal(barSrc.includes('ww:player-socket-ready'), true, 'lifeline-bar.js must subscribe to ww:player-socket-ready event');
+  assert.equal(playerSrc.includes('ww:player-socket-ready'), true, 'player.js must dispatch ww:player-socket-ready');
+  assert.equal(barSrc.includes('eliminatedOptionIndex'), true, 'lifeline-bar.js must wire eliminatedOptionIndex to disable eliminated option');
+  assert.equal(barSrc.includes('helperBonuses'), true, 'lifeline-bar.js must wire helperBonuses on GAME_ANSWER_REVEAL');
+  assert.equal(cssSrc.includes('.lifeline-bar'), true, 'visual-polish.css must define .lifeline-bar styles');
+  assert.equal(cssSrc.includes('.lifeline-eliminated'), true, 'visual-polish.css must define .lifeline-eliminated styles');
+});

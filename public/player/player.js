@@ -533,6 +533,9 @@
   function connectSocket() {
     socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 1000 });
     window.__wwPlayerSocket = socket;
+    if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('ww:player-socket-ready', { detail: { socket: socket } }));
+    }
 
     socket.on('connect', function () {
       state.connected = true;

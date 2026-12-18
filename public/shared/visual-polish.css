@@ -234,3 +234,119 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ─── 5. Player Rubber-Band Lifeline Bar (S6 — CSS classes replacing inline cssText) ─── */
+.lifeline-bar {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(94vw, 420px);
+  pointer-events: none;
+}
+
+.lifeline-hint-banner {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  color: #e0f2fe;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.lifeline-helper-picker {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef9c3;
+  font-size: 0.84rem;
+  pointer-events: auto;
+}
+
+.lifeline-helper-title {
+  margin-bottom: 6px;
+}
+
+.lifeline-helper-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.lifeline-helper-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lifeline-btn-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+  pointer-events: auto;
+}
+
+.lifeline-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.lifeline-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lifeline-btn-hint {
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(2, 132, 199, 0.28);
+  color: #e0f2fe;
+}
+
+.lifeline-btn-phone {
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(202, 138, 4, 0.28);
+  color: #fef08a;
+}
+
+.lifeline-toast {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.94);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+
+.lifeline-eliminated {
+  opacity: 0.35 !important;
+  text-decoration: line-through;
+  pointer-events: none;
+}

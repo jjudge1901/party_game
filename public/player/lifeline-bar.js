@@ -6,12 +6,11 @@
 (function () {
   'use strict';
 
-  function attachLifelineBar() {
-    const socket = window.__wwPlayerSocket;
-    if (!socket || typeof EVENTS === 'undefined') {
-      setTimeout(attachLifelineBar, 150);
-      return;
-    }
+  let attached = false;
+
+  function mountLifelineBar(socket) {
+    if (attached || !socket || typeof EVENTS === 'undefined') return;
+    attached = true;
 
     const state = {
       wallet: { hints: 0, phoneAFriend: 0 },
@@ -21,36 +20,34 @@
       phoneUsedThisQuestion: false,
     };
 
-    // Build compact floating bar without inline styles in HTML
     const bar = document.createElement('div');
     bar.id = 'lifelineBar';
-    bar.className = 'hidden';
-    bar.style.cssText = 'position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:900;display:flex;flex-direction:column;align-items:center;gap:6px;width:min(94vw,420px);pointer-events:none;';
+    bar.className = 'lifeline-bar hidden';
 
     const hintBanner = document.createElement('div');
     hintBanner.id = 'lifelineHintBanner';
-    hintBanner.style.cssText = 'display:none;width:100%;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.95);border:1px solid rgba(56,189,248,0.6);color:#e0f2fe;font-size:0.86rem;font-weight:600;text-align:center;pointer-events:auto;';
+    hintBanner.className = 'lifeline-hint-banner hidden';
 
     const helperPicker = document.createElement('div');
     helperPicker.id = 'lifelineHelperPicker';
-    helperPicker.style.cssText = 'display:none;width:100%;padding:8px 10px;border-radius:12px;background:rgba(15,23,42,0.96);border:1px solid rgba(250,204,21,0.55);color:#fef9c3;font-size:0.84rem;pointer-events:auto;';
+    helperPicker.className = 'lifeline-helper-picker hidden';
 
     const btnRow = document.createElement('div');
-    btnRow.style.cssText = 'display:flex;gap:8px;justify-content:center;width:100%;pointer-events:auto;';
+    btnRow.className = 'lifeline-btn-row';
 
     const hintBtn = document.createElement('button');
     hintBtn.type = 'button';
     hintBtn.id = 'lifelineHintBtn';
-    hintBtn.style.cssText = 'flex:1;padding:8px 10px;border-radius:999px;border:1px solid rgba(56,189,248,0.55);background:rgba(2,132,199,0.28);color:#e0f2fe;font-weight:700;font-size:0.85rem;cursor:pointer;';
+    hintBtn.className = 'lifeline-btn lifeline-btn-hint';
 
     const phoneBtn = document.createElement('button');
     phoneBtn.type = 'button';
     phoneBtn.id = 'lifelinePhoneBtn';
-    phoneBtn.style.cssText = 'flex:1;padding:8px 10px;border-radius:999px;border:1px solid rgba(250,204,21,0.55);background:rgba(202,138,4,0.28);color:#fef08a;font-weight:700;font-size:0.85rem;cursor:pointer;';
+    phoneBtn.className = 'lifeline-btn lifeline-btn-phone';
 
     const toast = document.createElement('div');
     toast.id = 'lifelineToast';
-    toast.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:950;display:none;padding:9px 16px;border-radius:999px;background:rgba(22,163,74,0.94);color:#ffffff;font-weight:700;font-size:0.88rem;box-shadow:0 8px 24px rgba(0,0,0,0.4);text-align:center;';
+    toast.className = 'lifeline-toast hidden';
 
     btnRow.appendChild(hintBtn);
     btnRow.appendChild(phoneBtn);
@@ -62,21 +59,20 @@
 
     function showToast(text) {
       toast.textContent = text;
-      toast.style.display = 'block';
+      toast.classList.remove('hidden');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(function () { toast.style.display = 'none'; }, 4200);
+      showToast._t = setTimeout(function () { toast.classList.add('hidden'); }, 4200);
     }
 
     function renderBar() {
-      const hasAny = (state.wallet.hints || 0) > 0 || (state.wallet.phoneAFriend || 0) > 0 || hintBanner.style.display === 'block';
+      const hintVisible = !hintBanner.classList.contains('hidden');
+      const hasAny = (state.wallet.hints || 0) > 0 || (state.wallet.phoneAFriend || 0) > 0 || hintVisible;
       bar.classList.toggle('hidden', !state.questionActive || !hasAny);
       hintBtn.textContent = '💡 Hint (' + (state.wallet.hints || 0) + ')';
       hintBtn.disabled = (state.wallet.hints || 0) <= 0 || state.hintUsedSteps >= 2;
-      hintBtn.style.opacity = hintBtn.disabled ? '0.45' : '1';
 
       phoneBtn.textContent = '📞 Co-op Friend (' + (state.wallet.phoneAFriend || 0) + ')';
       phoneBtn.disabled = (state.wallet.phoneAFriend || 0) <= 0 || state.phoneUsedThisQuestion;
-      phoneBtn.style.opacity = phoneBtn.disabled ? '0.45' : '1';
     }
 
     hintBtn.addEventListener('click', function () {
@@ -93,25 +89,25 @@
       }
       helperPicker.textContent = '';
       const heading = document.createElement('div');
+      heading.className = 'lifeline-helper-title';
       heading.textContent = 'Pick a teammate (+50% helper bonus if right, 0 pt cost):';
-      heading.style.marginBottom = '6px';
       helperPicker.appendChild(heading);
 
       const chipRow = document.createElement('div');
-      chipRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;';
+      chipRow.className = 'lifeline-helper-chips';
       others.forEach(function (p) {
         const b = document.createElement('button');
         b.type = 'button';
+        b.className = 'lifeline-helper-chip';
         b.textContent = (p.emoji || '🎮') + ' ' + p.name;
-        b.style.cssText = 'padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.1);color:#fff;font-weight:600;cursor:pointer;';
         b.addEventListener('click', function () {
-          helperPicker.style.display = 'none';
+          helperPicker.classList.add('hidden');
           socket.emit(EVENTS.PLAYER_PHONE_FRIEND, { helperId: p.id });
         });
         chipRow.appendChild(b);
       });
       helperPicker.appendChild(chipRow);
-      helperPicker.style.display = 'block';
+      helperPicker.classList.remove('hidden');
     });
 
     socket.on(EVENTS.LOBBY_UPDATE, function (data) {
@@ -124,7 +120,7 @@
       const leftId = data && (data.playerId || data.id);
       if (!leftId) return;
       state.roster = state.roster.filter(function (p) { return p.id !== leftId; });
-      helperPicker.style.display = 'none';
+      helperPicker.classList.add('hidden');
     });
 
     socket.on(EVENTS.GAME_LIFELINE_UPDATE, function (data) {
@@ -143,8 +139,8 @@
       state.questionActive = true;
       state.hintUsedSteps = 0;
       state.phoneUsedThisQuestion = false;
-      hintBanner.style.display = 'none';
-      helperPicker.style.display = 'none';
+      hintBanner.classList.add('hidden');
+      helperPicker.classList.add('hidden');
       renderBar();
     });
 
@@ -153,7 +149,18 @@
       state.hintUsedSteps = data.step || (state.hintUsedSteps + 1);
       if (data.wallet) state.wallet = data.wallet;
       hintBanner.textContent = '💡 Hint ' + state.hintUsedSteps + ': ' + (data.hintText || '');
-      hintBanner.style.display = 'block';
+      hintBanner.classList.remove('hidden');
+
+      if (Number.isInteger(data.eliminatedOptionIndex)) {
+        const answerArea = document.getElementById('answerArea');
+        const elimBtn = answerArea
+          ? answerArea.querySelector('button[data-index="' + data.eliminatedOptionIndex + '"]')
+          : null;
+        if (elimBtn) {
+          elimBtn.disabled = true;
+          elimBtn.classList.add('lifeline-eliminated');
+        }
+      }
       renderBar();
     });
 
@@ -166,10 +173,20 @@
       showToast('📞 ' + data.callerName + ' called ' + data.helperName + ' (' + data.durationSeconds + 's co-op consult!)');
     });
 
+    socket.on(EVENTS.GAME_ANSWER_REVEAL, function (data) {
+      if (!data || !Array.isArray(data.helperBonuses)) return;
+      for (let i = 0; i < data.helperBonuses.length; i += 1) {
+        const bonus = data.helperBonuses[i];
+        if (bonus && bonus.helperId === socket.id) {
+          showToast('🤝 Co-op Helper Bonus: +' + bonus.bonusPoints + ' pts for helping ' + bonus.callerName + '!');
+        }
+      }
+    });
+
     function hideBar() {
       state.questionActive = false;
-      hintBanner.style.display = 'none';
-      helperPicker.style.display = 'none';
+      hintBanner.classList.add('hidden');
+      helperPicker.classList.add('hidden');
       bar.classList.add('hidden');
     }
 
@@ -179,9 +196,20 @@
     socket.on(EVENTS.RETURN_TO_LOBBY, hideBar);
   }
 
+  function initLifelineBar() {
+    if (window.__wwPlayerSocket) {
+      mountLifelineBar(window.__wwPlayerSocket);
+      return;
+    }
+    window.addEventListener('ww:player-socket-ready', function (ev) {
+      const sock = (ev && ev.detail && ev.detail.socket) || window.__wwPlayerSocket;
+      mountLifelineBar(sock);
+    }, { once: true });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', attachLifelineBar);
+    document.addEventListener('DOMContentLoaded', initLifelineBar);
   } else {
-    attachLifelineBar();
+    initLifelineBar();
   }
 })();
