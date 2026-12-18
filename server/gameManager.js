@@ -18,6 +18,7 @@ const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
 const FinalWagerController = require('./finalWager');
 const { LifelineManager } = require('./engine/lifelines');
+const lifelineBridge = require('./engine/wedgeWarsLifelineBridge');
 
 // Round type modules
 const roundTypeModules = {
@@ -180,7 +181,7 @@ class GameManager {
 
         // Re-deliver active phase state cleanly on mid-game reconnection
         this._syncReconnectedPlayer(socket, player);
-        this.lifelines.emitWalletToPlayer(player);
+        lifelineBridge.emitWalletToPlayer(this.lifelines, player);
 
         this._emitLobbyUpdate();
         console.log(`Player reconnected: ${player.name} (${oldId} -> ${socket.id})`);
@@ -482,7 +483,7 @@ class GameManager {
 
       console.log(`Game started: ${this.totalRounds} rounds, ${this.difficulty} difficulty${this.offlineFallbackActive ? ' (offline bank fallback)' : ''}`);
       this.lifelines.initForGame(this.players, this.difficulty);
-      this.lifelines.emitWalletsToPlayers(this);
+      lifelineBridge.emitWalletsToPlayers(this);
       this.startRound();
     } catch (err) {
       if (epoch !== this.sessionEpoch) return;
@@ -980,7 +981,7 @@ class GameManager {
       }
     }
 
-    const helperBonuses = this.lifelines.resolveHelperBonuses({ results, players: this.players });
+    const helperBonuses = lifelineBridge.resolveAndApplyHelperBonuses(this, results);
     // Build reveal payload (give Free Text 10s for host to review & override)
     const revealMs = roundData.roundType === 'freeText' ? 10000 : 5000;
     const revealPayload = {
@@ -1110,8 +1111,8 @@ class GameManager {
     }
   }
 
-  handleUseHint(playerId) { return this.lifelines.handleGameManagerHint(this, playerId); }
-  handlePhoneAFriend(callerId, helperId) { return this.lifelines.handleGameManagerPhoneFriend(this, callerId, helperId); }
+  handleUseHint(playerId) { return lifelineBridge.handleHint(this, playerId); }
+  handlePhoneAFriend(callerId, helperId) { return lifelineBridge.handlePhoneFriend(this, callerId, helperId); }
 
   endRound() {
     this.questionEpoch++;
@@ -1154,7 +1155,7 @@ class GameManager {
 
     const roundData = this.questions.rounds[this.currentRound];
     const lifelineRefills = this.lifelines.replenishAfterRound({ players: this.players, roundNumber: this.currentRound + 1 });
-    this.lifelines.emitWalletsToPlayers(this, lifelineRefills);
+    lifelineBridge.emitWalletsToPlayers(this, lifelineRefills);
     const roundTypeDef = ROUND_TYPES.find(rt => rt.id === roundData.roundType);
     const scoreboard = this._getScoreboard();
 

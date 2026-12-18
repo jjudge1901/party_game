@@ -36,3 +36,30 @@ test('S1: Arcade HTTP routes and /arcade Socket.IO namespace are extracted from 
   const idxLines = idxSrc.split(/\r?\n/).length;
   assert.ok(idxLines < 550, `server/index.js should stay lean (< 550 lines), currently ${idxLines}`);
 });
+
+test('S2: LifelineManager is decoupled from Wedge Wars socket-helpers and computes helper bonuses purely without mutating player scores', () => {
+  const root = path.join(__dirname, '..');
+  const lifelinesSrc = fs.readFileSync(path.join(root, 'server', 'engine', 'lifelines.js'), 'utf8');
+  assert.equal(lifelinesSrc.includes('socket-helpers'), false, 'LifelineManager must not depend on Wedge Wars socket-helpers');
+  assert.equal(lifelinesSrc.includes('socket.emit'), false, 'LifelineManager must not emit sockets directly');
+
+  const bridgePath = path.join(root, 'server', 'engine', 'wedgeWarsLifelineBridge.js');
+  assert.equal(fs.existsSync(bridgePath), true, 'Wedge Wars lifeline bridge module must exist');
+
+  const { LifelineManager } = require('../server/engine/lifelines');
+  const lm = new LifelineManager();
+  const players = new Map([
+    ['p1', { id: 'p1', name: 'Maya', emoji: '🦄', tier: 'family_k5', score: 100, disconnected: false }],
+    ['p2', { id: 'p2', name: 'Dad', emoji: '🦁', tier: 'adult_standard', score: 300, disconnected: false }],
+  ]);
+  lm.initForGame(players);
+  lm.requestPhoneAFriend({ callerId: 'p1', helperId: 'p2', players });
+
+  const bonuses = lm.computeHelperBonuses({
+    results: [{ playerId: 'p1', correct: true, points: 200 }],
+    players,
+  });
+  assert.equal(bonuses.length, 1);
+  assert.equal(bonuses[0].bonusPoints, 100);
+  assert.equal(players.get('p2').score, 300, 'computeHelperBonuses must be pure and not mutate helper.score');
+});

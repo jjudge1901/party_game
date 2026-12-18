@@ -12,7 +12,6 @@ const {
   LIFELINE_CONFIG,
   isYouthTier,
 } = require('../../public/shared/arcade-config');
-const { EVENTS, GAME_STATES } = require('../../public/shared/socket-helpers');
 
 function resolveTier(tierOrDifficulty) {
   const raw = String(tierOrDifficulty || '').trim().toLowerCase();
@@ -188,7 +187,7 @@ class LifelineManager {
     };
   }
 
-  resolveHelperBonuses({ results, players }) {
+  computeHelperBonuses({ results, players }) {
     const bonuses = [];
     if (!Array.isArray(results) || this.activeConsults.size === 0) return bonuses;
 
@@ -204,8 +203,6 @@ class LifelineManager {
       if (!caller || !helper) continue;
 
       const bonusPoints = Math.max(25, Math.round(callerResult.points * LIFELINE_CONFIG.helperBonusRatio));
-      helper.score = (helper.score || 0) + bonusPoints;
-
       const helperWallet = this.wallets.get(consult.helperId);
       if (helperWallet) helperWallet.helperBonusEarned += bonusPoints;
 
@@ -217,10 +214,23 @@ class LifelineManager {
         helperName: helper.name,
         helperEmoji: helper.emoji,
         bonusPoints,
-        helperNewScore: helper.score,
+        helperNewScore: (helper.score || 0) + bonusPoints,
       });
     }
 
+    return bonuses;
+  }
+
+  resolveHelperBonuses({ results, players }) {
+    const bonuses = this.computeHelperBonuses({ results, players });
+    const getPlayer = (id) => (players instanceof Map ? players.get(id) : (players || []).find((p) => p.id === id));
+    for (const bonus of bonuses) {
+      const helper = getPlayer(bonus.helperId);
+      if (helper) {
+        helper.score = (helper.score || 0) + bonus.bonusPoints;
+        bonus.helperNewScore = helper.score;
+      }
+    }
     return bonuses;
   }
 
@@ -307,73 +317,6 @@ class LifelineManager {
     }
     for (const consult of this.activeConsults.values()) {
       if (consult.helperId === oldId) consult.helperId = newId;
-    }
-  }
-
-  // Thin GameManager bridge helpers so server/gameManager.js stays < 2,400 lines
-  handleGameManagerHint(gm, playerId) {
-    if (gm.state !== GAME_STATES.QUESTION_ACTIVE || !gm.questions) return null;
-    if (gm.answers && gm.answers.has(playerId)) {
-      return { ok: false, code: 'ALREADY_ANSWERED', error: 'Cannot use a lifeline after submitting your answer.' };
-    }
-    const roundData = gm.questions.rounds && gm.questions.rounds[gm.currentRound];
-    const questionData = roundData && roundData.questions && roundData.questions[gm.currentQuestionIndex];
-    const player = gm.players.get(playerId);
-    if (!player || !questionData) return null;
-
-    const res = this.useHint({ playerId, questionData });
-    if (res.ok && player.socket) {
-      player.socket.emit(EVENTS.GAME_HINT_GRANTED, {
-        step: res.step,
-        hintText: res.hintText,
-        eliminatedOptionIndex: res.eliminatedOptionIndex,
-        wallet: res.wallet,
-      });
-    }
-    return res;
-  }
-
-  handleGameManagerPhoneFriend(gm, callerId, helperId) {
-    if (gm.state !== GAME_STATES.QUESTION_ACTIVE) return null;
-    if (gm.answers && gm.answers.has(callerId)) {
-      return { ok: false, code: 'ALREADY_ANSWERED', error: 'Cannot use a lifeline after submitting your answer.' };
-    }
-    const caller = gm.players.get(callerId);
-    const helper = gm.players.get(helperId);
-    if (!caller) return null;
-
-    const res = this.requestPhoneAFriend({ callerId, helperId, players: gm.players });
-    if (res.ok) {
-      const payload = {
-        callerId: caller.id,
-        callerName: caller.name,
-        callerEmoji: caller.emoji,
-        helperId: helper.id,
-        helperName: helper.name,
-        helperEmoji: helper.emoji,
-        durationSeconds: res.consult.durationSeconds,
-        helperBonusRatio: LIFELINE_CONFIG.helperBonusRatio,
-      };
-      if (gm.io) gm.io.emit(EVENTS.GAME_PHONE_FRIEND_ACTIVE, payload);
-      if (caller.socket) {
-        caller.socket.emit(EVENTS.GAME_LIFELINE_UPDATE, { wallet: res.wallet });
-      }
-    }
-    return res;
-  }
-
-  emitWalletToPlayer(player, replenished = null) {
-    if (!player || player.disconnected || !player.socket) return;
-    const wallet = this.getWallet(player.id);
-    if (wallet) {
-      player.socket.emit(EVENTS.GAME_LIFELINE_UPDATE, { wallet, replenished });
-    }
-  }
-
-  emitWalletsToPlayers(gm, replenished = []) {
-    const refillMap = new Map(replenished.map((r) => [r.playerId, r]));
-    for (const [playerId, player] of gm.players) {
-      this.emitWalletToPlayer(player, refillMap.get(playerId) || null);
     }
   }
 }
