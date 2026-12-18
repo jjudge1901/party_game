@@ -313,6 +313,9 @@ class LifelineManager {
   // Thin GameManager bridge helpers so server/gameManager.js stays < 2,400 lines
   handleGameManagerHint(gm, playerId) {
     if (gm.state !== GAME_STATES.QUESTION_ACTIVE || !gm.questions) return null;
+    if (gm.answers && gm.answers.has(playerId)) {
+      return { ok: false, code: 'ALREADY_ANSWERED', error: 'Cannot use a lifeline after submitting your answer.' };
+    }
     const roundData = gm.questions.rounds && gm.questions.rounds[gm.currentRound];
     const questionData = roundData && roundData.questions && roundData.questions[gm.currentQuestionIndex];
     const player = gm.players.get(playerId);
@@ -332,6 +335,9 @@ class LifelineManager {
 
   handleGameManagerPhoneFriend(gm, callerId, helperId) {
     if (gm.state !== GAME_STATES.QUESTION_ACTIVE) return null;
+    if (gm.answers && gm.answers.has(callerId)) {
+      return { ok: false, code: 'ALREADY_ANSWERED', error: 'Cannot use a lifeline after submitting your answer.' };
+    }
     const caller = gm.players.get(callerId);
     const helper = gm.players.get(helperId);
     if (!caller) return null;
@@ -356,17 +362,18 @@ class LifelineManager {
     return res;
   }
 
+  emitWalletToPlayer(player, replenished = null) {
+    if (!player || player.disconnected || !player.socket) return;
+    const wallet = this.getWallet(player.id);
+    if (wallet) {
+      player.socket.emit(EVENTS.GAME_LIFELINE_UPDATE, { wallet, replenished });
+    }
+  }
+
   emitWalletsToPlayers(gm, replenished = []) {
     const refillMap = new Map(replenished.map((r) => [r.playerId, r]));
     for (const [playerId, player] of gm.players) {
-      if (player.disconnected || !player.socket) continue;
-      const wallet = this.getWallet(playerId);
-      if (wallet) {
-        player.socket.emit(EVENTS.GAME_LIFELINE_UPDATE, {
-          wallet,
-          replenished: refillMap.get(playerId) || null,
-        });
-      }
+      this.emitWalletToPlayer(player, refillMap.get(playerId) || null);
     }
   }
 }

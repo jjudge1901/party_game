@@ -105,10 +105,8 @@
         b.textContent = (p.emoji || '🎮') + ' ' + p.name;
         b.style.cssText = 'padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.1);color:#fff;font-weight:600;cursor:pointer;';
         b.addEventListener('click', function () {
-          state.phoneUsedThisQuestion = true;
           helperPicker.style.display = 'none';
           socket.emit(EVENTS.PLAYER_PHONE_FRIEND, { helperId: p.id });
-          renderBar();
         });
         chipRow.appendChild(b);
       });
@@ -120,6 +118,13 @@
       if (data && Array.isArray(data.players)) {
         state.roster = data.players;
       }
+    });
+
+    socket.on(EVENTS.PLAYER_LEFT, function (data) {
+      const leftId = data && (data.playerId || data.id);
+      if (!leftId) return;
+      state.roster = state.roster.filter(function (p) { return p.id !== leftId; });
+      helperPicker.style.display = 'none';
     });
 
     socket.on(EVENTS.GAME_LIFELINE_UPDATE, function (data) {
@@ -154,6 +159,10 @@
 
     socket.on(EVENTS.GAME_PHONE_FRIEND_ACTIVE, function (data) {
       if (!data) return;
+      if (data.callerId === socket.id) {
+        state.phoneUsedThisQuestion = true;
+        renderBar();
+      }
       showToast('📞 ' + data.callerName + ' called ' + data.helperName + ' (' + data.durationSeconds + 's co-op consult!)');
     });
 

@@ -187,3 +187,43 @@ test('T3 GameManager Integration & < 2,400-line Guardrail', async () => {
 
   gm._clearTimer();
 });
+
+test('C9: reconnect re-emits lifeline wallet, post-answer lifelines are blocked, and lifeline-bar avoids locking Phone-a-Friend before confirmation', async () => {
+  const emittedAll = [];
+  const fakeIo = { emit(event, payload) { emittedAll.push({ event, payload }); } };
+  const gm = new GameManager(fakeIo);
+  try {
+    const s1 = makeMockSocket('c9-p1');
+    const s2 = makeMockSocket('c9-p2');
+    gm.addPlayer(s1, 'Maya', '🦄');
+    gm.addPlayer(s2, 'Sam', '🚀');
+    const token1 = s1.latest(EVENTS.JOIN_SUCCESS).reconnectToken;
+
+    await gm.startGame({ totalRounds: 1, difficulty: 'family', testMode: true, enabledRoundTypes: ['standard'], finalWager: false });
+    gm.startQuestion();
+
+    // 1. Mid-game disconnect + reconnect must re-emit GAME_LIFELINE_UPDATE to the new socket
+    gm.removePlayer('c9-p1');
+    const s1Re = makeMockSocket('c9-p1-re');
+    gm.addPlayer(s1Re, 'Maya', '🦄', 'c9-p1', false, 12, token1);
+    assert.ok(s1Re.latest(EVENTS.GAME_LIFELINE_UPDATE), 'Reconnected player must receive their lifeline wallet immediately');
+
+    // 2. Submitting an answer blocks subsequent Hint and Phone-a-Friend requests on the same question
+    gm.submitAnswer('c9-p1-re', 0);
+    const lateHint = gm.handleUseHint('c9-p1-re');
+    assert.equal(lateHint.ok, false);
+    assert.equal(lateHint.code, 'ALREADY_ANSWERED');
+    const latePhone = gm.handlePhoneAFriend('c9-p1-re', 'c9-p2');
+    assert.equal(latePhone.ok, false);
+    assert.equal(latePhone.code, 'ALREADY_ANSWERED');
+
+    // 3. lifeline-bar.js must not lock phoneUsedThisQuestion optimistically before GAME_PHONE_FRIEND_ACTIVE, and must prune PLAYER_LEFT
+    const barSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'player', 'lifeline-bar.js'), 'utf8');
+    assert.equal(barSrc.includes('EVENTS.PLAYER_LEFT'), true, 'lifeline-bar.js must prune disconnected players on PLAYER_LEFT');
+    const clickIdx = barSrc.indexOf('EVENTS.PLAYER_PHONE_FRIEND');
+    const beforeClickSnippet = barSrc.slice(Math.max(0, clickIdx - 180), clickIdx);
+    assert.equal(beforeClickSnippet.includes('phoneUsedThisQuestion = true'), false, 'Must not lock phoneUsedThisQuestion before server confirmation');
+  } finally {
+    gm._clearTimer();
+  }
+});

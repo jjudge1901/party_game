@@ -180,6 +180,7 @@ class GameManager {
 
         // Re-deliver active phase state cleanly on mid-game reconnection
         this._syncReconnectedPlayer(socket, player);
+        this.lifelines.emitWalletToPlayer(player);
 
         this._emitLobbyUpdate();
         console.log(`Player reconnected: ${player.name} (${oldId} -> ${socket.id})`);
