@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   '/arcade',
   '/arcade/car',
   '/shared/common.css',
+  '/shared/visual-polish.css',
   '/shared/arcade-config.js',
   '/shared/games/wouldYouRather.js',
   '/shared/games/triviaCar.js',

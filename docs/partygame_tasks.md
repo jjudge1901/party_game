@@ -7,7 +7,7 @@ version: "01"
 created: 2026-12-06
 updated: 2026-12-18
 tool:    antigravity
-r_id:    R13
+r_id:    R15
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -21,8 +21,8 @@ asana:   unlinked
 - [x] **T4** (`66a55b8`) — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
 
 ## Approved Mid-Build Additions (A#)
-- [x] **A1 [ADDED · 2026-12-18]** — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`). *(Verified `164/164` tests + zero-key live `/demo` HTTP probe.)*
-- [ ] **A2 [ADDED · 2026-12-18]** — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens.
+- [x] **A1 [ADDED · 2026-12-18]** (`1c6b0fa`) — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).
+- [x] **A2 [ADDED · 2026-12-18]** — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens. *(Verified `166/166` tests; live browser visual check at `360px`/`1440px` unverified until local server opened in browser.)*
 - [ ] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers).
 
 ## Parked Ideas

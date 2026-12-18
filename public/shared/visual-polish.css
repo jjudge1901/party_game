@@ -1,0 +1,230 @@
+/* ============================================================
+   GameArcade — Wave 1 Visual Polish Layer (A2)
+   Prominent TV countdown clock, couch-readable player avatars,
+   broadcast category/round banners, podium craft, OKLCH accents,
+   stepped dark surfaces, tabular numerals, and calm motion.
+   ============================================================ */
+
+:root {
+  --polish-surface-1: oklch(0.18 0.02 255);
+  --polish-surface-2: oklch(0.23 0.022 255);
+  --polish-rim: color-mix(in oklab, #ffffff 14%, transparent);
+  --polish-accent-cyan: oklch(0.75 0.15 215);
+  --polish-accent-gold: oklch(0.84 0.15 88);
+  --polish-accent-coral: oklch(0.68 0.19 355);
+  --polish-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body {
+  min-height: 100svh;
+  font-synthesis: none;
+}
+
+/* ─── Tabular Numerals on Every Clock, Score, and Percentage ─── */
+.timer-circle,
+.timer-text,
+.fw-timer,
+.blitz-count,
+.final-score-value,
+.score-pill,
+.meter-pct,
+.progress-pill,
+.round-pill,
+.packet-badge,
+.result__points,
+.result__total,
+.round-results__score {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ─── 1. Prominent TV Countdown Clock (Question, Blitz, Steal, Final Wager) ─── */
+.timer-circle {
+  width: clamp(86px, 7.2vw, 108px);
+  height: clamp(86px, 7.2vw, 108px);
+  background: var(--polish-surface-2);
+  border-radius: 50%;
+  border: 2px solid var(--polish-rim);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 180ms var(--polish-ease), border-color 180ms var(--polish-ease);
+}
+
+.timer-circle .timer-text,
+#timerText,
+.fw-timer-value {
+  font-size: clamp(1.75rem, 2.5vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.timer-circle.urgent,
+.timer-circle.warning {
+  border-color: var(--polish-accent-coral);
+  transform: scale(1.06);
+  animation: polishClockPulse 900ms var(--polish-ease) infinite;
+}
+
+/* ─── 2. Larger Couch-Readable Player Avatars (TV & Arcade) ─── */
+.player-card {
+  background: var(--polish-surface-1);
+  border-color: var(--polish-rim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.player-card .player-avatar {
+  font-size: 3.35rem;
+  line-height: 1.05;
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--polish-surface-2);
+  border: 1px solid var(--polish-rim);
+}
+
+.player-card .player-name {
+  font-size: 1.02rem;
+}
+
+.player-indicator .indicator-avatar {
+  font-size: 2.3rem;
+  width: 64px;
+  height: 64px;
+  background: var(--polish-surface-2);
+  border: 2px solid var(--polish-rim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.player-indicator .indicator-name {
+  font-size: 0.82rem;
+  max-width: 76px;
+}
+
+.reveal-player-avatar,
+.score-card-avatar,
+.fw-reveal-avatar {
+  font-size: 2.45rem;
+  line-height: 1;
+}
+
+.final-avatar {
+  font-size: 2.6rem;
+}
+
+.seat-emoji {
+  font-size: 2.85rem;
+}
+
+/* ─── 3. Broadcast Game-Show Banners, Motifs & Podium Craft ─── */
+.round-intro-container {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 14px,
+      transparent 14px,
+      transparent 34px
+    ),
+    linear-gradient(in oklch, var(--polish-surface-2) 0%, var(--polish-surface-1) 100%);
+  border: 1px solid var(--polish-rim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.category-badge,
+.category-pill {
+  background: linear-gradient(in oklch, color-mix(in oklab, var(--polish-accent-cyan) 22%, var(--polish-surface-2)), var(--polish-surface-2));
+  border: 1px solid color-mix(in oklab, var(--polish-accent-cyan) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  letter-spacing: 0.02em;
+}
+
+.spotlight-banner {
+  background: linear-gradient(in oklch, oklch(0.32 0.08 82) 0%, oklch(0.25 0.06 55) 100%);
+  border: 1px solid color-mix(in oklab, var(--polish-accent-gold) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Stepped Podium Medals (#1 Gold, #2 Silver, #3 Bronze) */
+.final-score-row,
+.leader-row {
+  background: var(--polish-surface-1);
+  border: 1px solid var(--polish-rim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 160ms var(--polish-ease), border-color 160ms var(--polish-ease);
+}
+
+.final-score-row:nth-child(1),
+.final-score-row.winner-row,
+.leader-row:nth-child(1) {
+  background: linear-gradient(in oklch, oklch(0.29 0.065 86) 0%, var(--polish-surface-1) 100%);
+  border-color: color-mix(in oklab, var(--polish-accent-gold) 55%, transparent);
+}
+
+.final-score-row:nth-child(2),
+.leader-row:nth-child(2) {
+  border-color: rgba(203, 213, 225, 0.36);
+}
+
+.final-score-row:nth-child(3),
+.leader-row:nth-child(3) {
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+/* ─── 4. Tactile Controls, Focus Rings, & >= 44px Tap Targets ─── */
+button,
+.choice-tile,
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.mode-tab {
+  min-height: 44px;
+  transition: transform 150ms var(--polish-ease), background-color 150ms var(--polish-ease), border-color 150ms var(--polish-ease);
+}
+
+button:active:not(:disabled),
+.choice-tile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--polish-accent-cyan);
+  outline-offset: 2px;
+}
+
+/* Preserve 1280x800 compact TV Game Over & tight heights */
+@media (max-height: 920px) {
+  .timer-circle {
+    width: 84px;
+    height: 84px;
+  }
+
+  .player-indicator .indicator-avatar {
+    width: 56px;
+    height: 56px;
+    font-size: 2rem;
+  }
+
+  .final-avatar {
+    font-size: 2rem;
+  }
+}
+
+@keyframes polishClockPulse {
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
