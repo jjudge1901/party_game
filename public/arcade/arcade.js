@@ -8,6 +8,7 @@
   'use strict';
 
   const cfg = window.ArcadeConfig;
+  const renderer = window.WyrRenderer;
   const {
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -311,54 +312,39 @@
     }
 
     if (isGameOver && pub.game) {
-      $('hostLeaderboardList').innerHTML = pub.game.leaderboard.map((row, idx) => (
-        `<div class="leader-row">
-          <span><strong>#${idx + 1}</strong> ${escapeHtml(row.emoji)} ${escapeHtml(row.name)}</span>
-          <strong>${row.score} pts</strong>
-        </div>`
-      )).join('');
+      $('hostLeaderboardList').innerHTML = renderer.renderLeaderboardHtml(pub.game.leaderboard, escapeHtml);
       return;
     }
 
     if (inGame && pub.game) {
       const g = pub.game;
-      $('boardCategoryBadge').textContent = g.prompt ? g.prompt.category : 'Dilemma';
-      $('boardRoundBadge').textContent = `Round ${g.roundNumber} / ${g.totalRounds}`;
-      $('boardProgressBadge').textContent = `${g.lockedCount} / ${g.totalSeats} Locked In`;
-
-      const spotBanner = $('boardSpotlightBanner');
-      if (g.mode === 'predict_spotlight' && g.spotlightSeat) {
-        spotBanner.textContent = `🌟 SPOTLIGHT: Predict what ${g.spotlightSeat.emoji} ${g.spotlightSeat.name} will choose!`;
-        spotBanner.classList.remove('hidden');
-      } else {
-        spotBanner.classList.add('hidden');
-      }
-
-      $('boardOptionA').textContent = g.prompt ? g.prompt.optionA : '';
-      $('boardOptionB').textContent = g.prompt ? g.prompt.optionB : '';
-
-      const isReveal = g.phase === 'REVEAL_DEBATE' && g.reveal;
-      $('boardRevealBarA').classList.toggle('hidden', !isReveal);
-      $('boardRevealBarB').classList.toggle('hidden', !isReveal);
-      $('boardRevealCallout').classList.toggle('hidden', !isReveal);
-
-      if (isReveal) {
-        const seatLookup = new Map(pub.seats.map((s) => [s.seatId, s]));
-        $('meterFillA').style.width = `${g.reveal.pctA}%`;
-        $('meterFillB').style.width = `${g.reveal.pctB}%`;
-        $('meterPctA').textContent = `${g.reveal.pctA}%`;
-        $('meterPctB').textContent = `${g.reveal.pctB}%`;
-
-        const renderChips = (ids) => ids.map((id) => {
-          const s = seatLookup.get(id);
-          return s ? `<span class="voter-chip">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}</span>` : '';
-        }).join('');
-        $('votersA').innerHTML = renderChips(g.reveal.votesA);
-        $('votersB').innerHTML = renderChips(g.reveal.votesB);
-
-        $('revealHeadline').textContent = g.reveal.headline;
-        $('revealDebateTip').textContent = g.reveal.debatePrompt;
-      }
+      renderer.renderWyrBoard({
+        pub,
+        mc,
+        escapeHtml,
+        els: {
+          categoryBadge: $('boardCategoryBadge'),
+          roundBadge: $('boardRoundBadge'),
+          progressBadge: $('boardProgressBadge'),
+          progressSuffix: 'Locked In',
+          spotlightBanner: $('boardSpotlightBanner'),
+          optionA: $('boardOptionA'),
+          optionB: $('boardOptionB'),
+          revealBarA: $('boardRevealBarA'),
+          revealBarB: $('boardRevealBarB'),
+          revealCallout: $('boardRevealCallout'),
+          meterFillA: $('meterFillA'),
+          meterFillB: $('meterFillB'),
+          meterPctA: $('meterPctA'),
+          meterPctB: $('meterPctB'),
+          votersA: $('votersA'),
+          votersB: $('votersB'),
+          revealHeadline: $('revealHeadline'),
+          revealTip: $('revealDebateTip'),
+          revealBtn: $('mcRevealNowBtn'),
+          nextBtn: $('mcNextRoundBtn'),
+        },
+      });
 
       // Pass-around single-device voting tray
       const showPassAround = pub.topology === 'pass_around' && g.phase === 'PROMPT_VOTE';
@@ -372,85 +358,32 @@
         }).join('');
         $('passAroundButtons').classList.toggle('hidden', !state.passAroundSelectedSeatId || lockedSet.has(state.passAroundSelectedSeatId));
       }
-
-      // MC Controls
-      if (mc && mc.game) {
-        $('mcRevealNowBtn').classList.toggle('hidden', !mc.game.canRevealNow);
-        $('mcNextRoundBtn').classList.toggle('hidden', !mc.game.canAdvance);
-        $('mcNextRoundBtn').textContent = `${mc.game.nextLabel} →`;
-      }
     }
   }
 
   function renderPlayerRoom() {
-    const pub = state.publicState;
-    const priv = state.privateState;
-    if (!priv) return;
-
-    // Update score badge from public leaderboard if present
-    if (pub && pub.game && Array.isArray(pub.game.leaderboard)) {
-      const me = pub.game.leaderboard.find((entry) => entry.seatId === state.seatId);
-      if (me) $('playerScorePill').textContent = `${me.score} pts`;
-    }
-
-    // Airport topology compact shared top strip
-    const isAirport = pub && pub.topology === 'airport';
-    $('airportTopStrip').classList.toggle('hidden', !isAirport);
-    if (isAirport && pub) {
-      if (pub.game) {
-        $('airportRoundPill').textContent = `Round ${pub.game.roundNumber}/${pub.game.totalRounds}`;
-        $('airportStatusText').textContent = `${pub.game.lockedCount}/${pub.game.totalSeats} voted`;
-        if (pub.game.reveal) {
-          $('airportBoardSummary').textContent = `${pub.game.reveal.headline} — A: ${pub.game.reveal.pctA}% vs B: ${pub.game.reveal.pctB}%`;
-        } else if (pub.game.prompt) {
-          $('airportBoardSummary').textContent = `${pub.game.prompt.category}: Pick A or B below.`;
-        }
-      } else {
-        $('airportRoundPill').textContent = `Lobby (${pub.seats.length} seated)`;
-        $('airportStatusText').textContent = 'Phones-Only Airport Mode';
-        $('airportBoardSummary').textContent = 'Waiting for Host to launch the game.';
-      }
-    }
-
-    const isLookUp = priv.screenMode === 'LOOK_UP';
-    const isInput = priv.screenMode === 'INPUT';
-
-    $('lookUpScreen').classList.toggle('hidden', !isLookUp);
-    $('playerInputCard').classList.toggle('hidden', !isInput);
-    $('playerStatusCard').classList.toggle('hidden', isLookUp || isInput);
-
-    if (isLookUp) {
-      $('lookUpMessage').textContent = priv.message || 'Watch the shared screen!';
-      const badge = $('lookUpBadge');
-      if (priv.myVote) {
-        badge.textContent = `Locked in Option ${priv.myVote}${priv.myPointsEarned ? ` · +${priv.myPointsEarned} pts!` : ''}`;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-      return;
-    }
-
-    if (isInput) {
-      $('playerInstruction').textContent = priv.instruction || 'Tap your choice!';
-      $('playerOptionAText').textContent = priv.optionA || '';
-      $('playerOptionBText').textContent = priv.optionB || '';
-      return;
-    }
-
-    // Non-Living-Room status / reveal summary
-    if (priv.phase === 'GAME_OVER') {
-      $('playerStatusHeading').textContent = `Game Over — #${priv.myRank || '-'} Place!`;
-      $('playerStatusBody').textContent = `Final score: ${priv.myScore || 0} pts.`;
-    } else if (priv.phase === 'REVEAL_DEBATE') {
-      $('playerStatusHeading').textContent = priv.myVote ? `You picked Option ${priv.myVote}` : 'Round Revealed!';
-      $('playerStatusBody').textContent = priv.myPointsEarned
-        ? `You earned +${priv.myPointsEarned} pts this round!`
-        : 'Debate your pick before the next dilemma.';
-    } else {
-      $('playerStatusHeading').textContent = priv.myVote ? `Option ${priv.myVote} Locked In ✓` : 'Seated in Lobby ✓';
-      $('playerStatusBody').textContent = priv.message || 'Waiting for the room...';
-    }
+    renderer.renderWyrPhone({
+      pub: state.publicState,
+      priv: state.privateState,
+      seatId: state.seatId,
+      els: {
+        scorePill: $('playerScorePill'),
+        airportStrip: $('airportTopStrip'),
+        airportRound: $('airportRoundPill'),
+        airportStatus: $('airportStatusText'),
+        airportSummary: $('airportBoardSummary'),
+        inputWrap: $('playerInputCard'),
+        lookUpWrap: $('lookUpScreen'),
+        statusWrap: $('playerStatusCard'),
+        instruction: $('playerInstruction'),
+        optA: $('playerOptionAText'),
+        optB: $('playerOptionBText'),
+        lookUpMsg: $('lookUpMessage'),
+        lookUpBadge: $('lookUpBadge'),
+        statusHead: $('playerStatusHeading'),
+        statusBody: $('playerStatusBody'),
+      },
+    });
   }
 
   function wireEvents() {

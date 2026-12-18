@@ -176,6 +176,7 @@ test('C5: demo.js guards reconnects/restarts against duplicate sockets or joins 
   const vm = require('node:vm');
   const EventEmitter = require('node:events');
   const arcadeConfig = require('../public/shared/arcade-config');
+  const wyrRenderer = require('../public/arcade/wyrRenderer');
   const demoSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'demo.js'), 'utf8');
 
   const elements = new Map();
@@ -225,7 +226,7 @@ test('C5: demo.js guards reconnects/restarts against duplicate sockets or joins 
   }
 
   const sandboxCtx = {
-    window: { ArcadeConfig: arcadeConfig, io: fakeIo },
+    window: { ArcadeConfig: arcadeConfig, WyrRenderer: wyrRenderer, io: fakeIo },
     document: { getElementById: getEl },
     console,
     Date,

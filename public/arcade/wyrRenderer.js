@@ -1,0 +1,150 @@
+/* ============================================================
+   GameArcade — Shared Would You Rather TV & Phone Renderer (S3)
+   UMD module shared by /arcade (arcade.js) and /demo (demo.js)
+   so both surfaces stay visually and behaviorally identical.
+   ============================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.WyrRenderer = factory();
+  }
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  function renderLeaderboardHtml(leaderboard, escapeHtml) {
+    return (leaderboard || []).map((row, idx) => (
+      `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${escapeHtml(row.emoji)} ${escapeHtml(row.name)}</span><strong>${row.score} pts</strong></div>`
+    )).join('');
+  }
+
+  function renderWyrBoard({ pub, mc, els, escapeHtml }) {
+    const g = pub && pub.game;
+    if (!g) return;
+
+    if (els.categoryBadge) els.categoryBadge.textContent = (g.prompt && g.prompt.category) || 'Dilemma';
+    if (els.roundBadge) els.roundBadge.textContent = `Round ${g.roundNumber} / ${g.totalRounds}`;
+    if (els.progressBadge) {
+      els.progressBadge.textContent = els.progressSuffix
+        ? `${g.lockedCount} / ${g.totalSeats} ${els.progressSuffix}`
+        : `${g.lockedCount} / ${g.totalSeats} Locked`;
+    }
+
+    if (els.spotlightBanner) {
+      if (g.mode === 'predict_spotlight' && g.spotlightSeat) {
+        els.spotlightBanner.textContent = `🌟 SPOTLIGHT: Predict what ${g.spotlightSeat.emoji} ${g.spotlightSeat.name} will pick!`;
+        els.spotlightBanner.classList.remove('hidden');
+      } else {
+        els.spotlightBanner.classList.add('hidden');
+      }
+    }
+
+    if (els.optionA) els.optionA.textContent = g.prompt ? g.prompt.optionA : '';
+    if (els.optionB) els.optionB.textContent = g.prompt ? g.prompt.optionB : '';
+
+    const isReveal = Boolean(g.phase === 'REVEAL_DEBATE' && g.reveal);
+    if (els.revealBarA) els.revealBarA.classList.toggle('hidden', !isReveal);
+    if (els.revealBarB) els.revealBarB.classList.toggle('hidden', !isReveal);
+    if (els.revealCallout) els.revealCallout.classList.toggle('hidden', !isReveal);
+
+    if (isReveal) {
+      const seatLookup = new Map((pub.seats || []).map((s) => [s.seatId, s]));
+      if (els.meterFillA) els.meterFillA.style.width = `${g.reveal.pctA}%`;
+      if (els.meterFillB) els.meterFillB.style.width = `${g.reveal.pctB}%`;
+      if (els.meterPctA) els.meterPctA.textContent = `${g.reveal.pctA}%`;
+      if (els.meterPctB) els.meterPctB.textContent = `${g.reveal.pctB}%`;
+
+      const renderChips = (ids) => (ids || []).map((id) => {
+        const s = seatLookup.get(id);
+        return s ? `<span class="voter-chip">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}</span>` : '';
+      }).join('');
+      if (els.votersA) els.votersA.innerHTML = renderChips(g.reveal.votesA);
+      if (els.votersB) els.votersB.innerHTML = renderChips(g.reveal.votesB);
+      if (els.revealHeadline) els.revealHeadline.textContent = g.reveal.headline;
+      if (els.revealTip) els.revealTip.textContent = g.reveal.debatePrompt;
+    }
+
+    if (mc && mc.game) {
+      if (els.revealBtn) els.revealBtn.classList.toggle('hidden', !mc.game.canRevealNow);
+      if (els.nextBtn) {
+        els.nextBtn.classList.toggle('hidden', !mc.game.canAdvance);
+        els.nextBtn.textContent = `${mc.game.nextLabel} →`;
+      }
+    }
+  }
+
+  function renderWyrPhone({ pub, priv, seatId, els }) {
+    if (!priv) return;
+
+    if (pub && pub.game && Array.isArray(pub.game.leaderboard) && els.scorePill) {
+      const me = pub.game.leaderboard.find((entry) => entry.seatId === seatId);
+      if (me) els.scorePill.textContent = `${me.score} pts`;
+    }
+
+    const isAirport = Boolean(pub && pub.topology === 'airport');
+    if (els.airportStrip) els.airportStrip.classList.toggle('hidden', !isAirport);
+    if (isAirport && pub) {
+      if (pub.game) {
+        if (els.airportRound) els.airportRound.textContent = `Round ${pub.game.roundNumber}/${pub.game.totalRounds}`;
+        if (els.airportStatus) els.airportStatus.textContent = `${pub.game.lockedCount}/${pub.game.totalSeats} locked`;
+        if (els.airportSummary) {
+          els.airportSummary.textContent = pub.game.reveal
+            ? `${pub.game.reveal.headline} (A ${pub.game.reveal.pctA}% / B ${pub.game.reveal.pctB}%)`
+            : `${pub.game.prompt ? pub.game.prompt.category : 'Dilemma'} — pick A or B below.`;
+        }
+      } else {
+        if (els.airportRound) els.airportRound.textContent = `Lobby (${(pub.seats || []).length} seated)`;
+        if (els.airportStatus) els.airportStatus.textContent = 'Phones-Only Airport Mode';
+        if (els.airportSummary) els.airportSummary.textContent = 'Waiting for Host to launch the game.';
+      }
+    }
+
+    const isInput = priv.screenMode === 'INPUT';
+    const isLookUp = priv.screenMode === 'LOOK_UP';
+
+    if (els.inputWrap) els.inputWrap.classList.toggle('hidden', !isInput);
+    if (els.lookUpWrap) els.lookUpWrap.classList.toggle('hidden', !isLookUp);
+    if (els.statusWrap) els.statusWrap.classList.toggle('hidden', isInput || isLookUp);
+
+    if (isInput) {
+      if (els.instruction) els.instruction.textContent = priv.instruction || 'Tap your choice!';
+      if (els.optA) els.optA.textContent = priv.optionA || '';
+      if (els.optB) els.optB.textContent = priv.optionB || '';
+      return;
+    }
+
+    if (isLookUp) {
+      if (els.lookUpMsg) els.lookUpMsg.textContent = priv.message || 'Watch the shared screen!';
+      if (els.lookUpBadge) {
+        if (priv.myVote) {
+          els.lookUpBadge.textContent = `Locked Option ${priv.myVote}${priv.myPointsEarned ? ` · +${priv.myPointsEarned} pts!` : ''}`;
+          els.lookUpBadge.classList.remove('hidden');
+        } else {
+          els.lookUpBadge.classList.add('hidden');
+        }
+      }
+      return;
+    }
+
+    if (priv.phase === 'GAME_OVER') {
+      if (els.statusHead) els.statusHead.textContent = `Finished #${priv.myRank || '-'}!`;
+      if (els.statusBody) els.statusBody.textContent = `Final score: ${priv.myScore || 0} pts.`;
+    } else if (priv.phase === 'REVEAL_DEBATE') {
+      if (els.statusHead) els.statusHead.textContent = priv.myVote ? `You picked Option ${priv.myVote}` : 'Room Revealed!';
+      if (els.statusBody) {
+        els.statusBody.textContent = priv.myPointsEarned
+          ? `+${priv.myPointsEarned} pts this round!`
+          : 'Debate your pick before the next dilemma.';
+      }
+    } else {
+      if (els.statusHead) els.statusHead.textContent = priv.myVote ? `Option ${priv.myVote} Locked ✓` : 'Connected ✓';
+      if (els.statusBody) els.statusBody.textContent = priv.message || 'Waiting for the room...';
+    }
+  }
+
+  return {
+    renderLeaderboardHtml,
+    renderWyrBoard,
+    renderWyrPhone,
+  };
+}));

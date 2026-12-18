@@ -14,6 +14,7 @@ const PRECACHE_URLS = [
   '/shared/games/wouldYouRather.js',
   '/shared/games/triviaCar.js',
   '/arcade/arcade.css',
+  '/arcade/wyrRenderer.js',
   '/arcade/arcade.js',
   '/arcade/carAudioEngine.js',
   '/arcade/carOfflineRunner.js',

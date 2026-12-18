@@ -8,6 +8,7 @@
   'use strict';
 
   const { ARCADE_EVENTS, escapeHtml } = window.ArcadeConfig;
+  const renderer = window.WyrRenderer;
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -81,9 +82,7 @@
     $('tvGameOverArea').classList.toggle('hidden', !isGameOver);
 
     if (isGameOver) {
-      $('tvFinalBoard').innerHTML = (g.leaderboard || []).map((row, idx) => (
-        `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${escapeHtml(row.emoji)} ${escapeHtml(row.name)}</span><strong>${row.score} pts</strong></div>`
-      )).join('');
+      $('tvFinalBoard').innerHTML = renderer.renderLeaderboardHtml(g.leaderboard, escapeHtml);
       $('demoRevealBtn').classList.add('hidden');
       $('demoNextBtn').classList.add('hidden');
       return;
@@ -91,112 +90,64 @@
 
     if (!g) return;
 
-    $('demoRoundPill').textContent = `Round ${g.roundNumber} / ${g.totalRounds}`;
-    $('demoLockPill').textContent = `${g.lockedCount} / ${g.totalSeats} Locked`;
-    $('tvCategoryBadge').textContent = (g.prompt && g.prompt.category) || 'Dilemma';
-
     const lockedSet = new Set(g.lockedSeatIds || []);
     $('tvRosterRow').innerHTML = (pub.seats || []).map((s) => {
       const isLocked = lockedSet.has(s.seatId);
       return `<span class="roster-pill${isLocked ? ' locked' : ''}">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${isLocked ? ' ✓' : ''}</span>`;
     }).join('');
 
-    const spot = $('tvSpotlightBanner');
-    if (g.mode === 'predict_spotlight' && g.spotlightSeat) {
-      spot.textContent = `🌟 SPOTLIGHT: Predict what ${g.spotlightSeat.emoji} ${g.spotlightSeat.name} will pick!`;
-      spot.classList.remove('hidden');
-    } else {
-      spot.classList.add('hidden');
-    }
-
-    $('tvOptionA').textContent = g.prompt ? g.prompt.optionA : '';
-    $('tvOptionB').textContent = g.prompt ? g.prompt.optionB : '';
-
-    const isReveal = g.phase === 'REVEAL_DEBATE' && g.reveal;
-    $('tvRevealBarA').classList.toggle('hidden', !isReveal);
-    $('tvRevealBarB').classList.toggle('hidden', !isReveal);
-    $('tvRevealCallout').classList.toggle('hidden', !isReveal);
-
-    if (isReveal) {
-      const seatMap = new Map((pub.seats || []).map((s) => [s.seatId, s]));
-      $('tvMeterFillA').style.width = `${g.reveal.pctA}%`;
-      $('tvMeterFillB').style.width = `${g.reveal.pctB}%`;
-      $('tvMeterPctA').textContent = `${g.reveal.pctA}%`;
-      $('tvMeterPctB').textContent = `${g.reveal.pctB}%`;
-
-      const renderChips = (ids) => ids.map((id) => {
-        const s = seatMap.get(id);
-        return s ? `<span class="voter-chip">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}</span>` : '';
-      }).join('');
-      $('tvVotersA').innerHTML = renderChips(g.reveal.votesA);
-      $('tvVotersB').innerHTML = renderChips(g.reveal.votesB);
-      $('tvRevealHeadline').textContent = g.reveal.headline;
-      $('tvRevealTip').textContent = g.reveal.debatePrompt;
-    }
-
-    if (mc && mc.game) {
-      $('demoRevealBtn').classList.toggle('hidden', !mc.game.canRevealNow);
-      $('demoNextBtn').classList.toggle('hidden', !mc.game.canAdvance);
-      $('demoNextBtn').textContent = `${mc.game.nextLabel} →`;
-    }
+    renderer.renderWyrBoard({
+      pub,
+      mc,
+      escapeHtml,
+      els: {
+        categoryBadge: $('tvCategoryBadge'),
+        roundBadge: $('demoRoundPill'),
+        progressBadge: $('demoLockPill'),
+        progressSuffix: 'Locked',
+        spotlightBanner: $('tvSpotlightBanner'),
+        optionA: $('tvOptionA'),
+        optionB: $('tvOptionB'),
+        revealBarA: $('tvRevealBarA'),
+        revealBarB: $('tvRevealBarB'),
+        revealCallout: $('tvRevealCallout'),
+        meterFillA: $('tvMeterFillA'),
+        meterFillB: $('tvMeterFillB'),
+        meterPctA: $('tvMeterPctA'),
+        meterPctB: $('tvMeterPctB'),
+        votersA: $('tvVotersA'),
+        votersB: $('tvVotersB'),
+        revealHeadline: $('tvRevealHeadline'),
+        revealTip: $('tvRevealTip'),
+        revealBtn: $('demoRevealBtn'),
+        nextBtn: $('demoNextBtn'),
+      },
+    });
   }
 
   function renderPhone() {
-    const pub = state.publicState;
-    const priv = state.privateState;
-    if (!priv) return;
-
-    if (pub && pub.game && Array.isArray(pub.game.leaderboard)) {
-      const me = pub.game.leaderboard.find((e) => e.seatId === state.humanSeatId);
-      if (me) $('demoPhoneScore').textContent = `${me.score} pts`;
-    }
-
-    const isAirport = pub && pub.topology === 'airport';
-    $('demoAirportStrip').classList.toggle('hidden', !isAirport);
-    if (isAirport && pub && pub.game) {
-      $('demoAirportRound').textContent = `Round ${pub.game.roundNumber}/${pub.game.totalRounds}`;
-      $('demoAirportStatus').textContent = `${pub.game.lockedCount}/${pub.game.totalSeats} locked`;
-      $('demoAirportSummary').textContent = pub.game.reveal
-        ? `${pub.game.reveal.headline} (A ${pub.game.reveal.pctA}% / B ${pub.game.reveal.pctB}%)`
-        : `${pub.game.prompt ? pub.game.prompt.category : 'Dilemma'} — pick A or B below.`;
-    }
-
-    const isInput = priv.screenMode === 'INPUT';
-    const isLookUp = priv.screenMode === 'LOOK_UP';
-
-    $('demoPhoneInput').classList.toggle('hidden', !isInput);
-    $('demoPhoneLookUp').classList.toggle('hidden', !isLookUp);
-    $('demoPhoneStatus').classList.toggle('hidden', isInput || isLookUp);
-
-    if (isInput) {
-      $('demoPhonePrompt').textContent = priv.instruction || 'Tap your choice!';
-      $('demoPhoneOptA').textContent = priv.optionA || '';
-      $('demoPhoneOptB').textContent = priv.optionB || '';
-      return;
-    }
-
-    if (isLookUp) {
-      $('demoLookUpMsg').textContent = priv.message || 'Watch the shared TV board!';
-      const badge = $('demoLookUpBadge');
-      if (priv.myVote) {
-        badge.textContent = `Locked Option ${priv.myVote}${priv.myPointsEarned ? ` · +${priv.myPointsEarned} pts!` : ''}`;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-      return;
-    }
-
-    if (priv.phase === 'GAME_OVER') {
-      $('demoPhoneStatusHead').textContent = `Finished #${priv.myRank || '-'}!`;
-      $('demoPhoneStatusBody').textContent = `Final score: ${priv.myScore || 0} pts.`;
-    } else if (priv.phase === 'REVEAL_DEBATE') {
-      $('demoPhoneStatusHead').textContent = priv.myVote ? `You picked Option ${priv.myVote}` : 'Room Revealed!';
-      $('demoPhoneStatusBody').textContent = priv.myPointsEarned ? `+${priv.myPointsEarned} pts this round!` : 'Debate time!';
-    } else {
-      $('demoPhoneStatusHead').textContent = priv.myVote ? `Option ${priv.myVote} Locked ✓` : 'Connected ✓';
-      $('demoPhoneStatusBody').textContent = priv.message || 'Waiting for bots...';
-    }
+    renderer.renderWyrPhone({
+      pub: state.publicState,
+      priv: state.privateState,
+      seatId: state.humanSeatId,
+      els: {
+        scorePill: $('demoPhoneScore'),
+        airportStrip: $('demoAirportStrip'),
+        airportRound: $('demoAirportRound'),
+        airportStatus: $('demoAirportStatus'),
+        airportSummary: $('demoAirportSummary'),
+        inputWrap: $('demoPhoneInput'),
+        lookUpWrap: $('demoPhoneLookUp'),
+        statusWrap: $('demoPhoneStatus'),
+        instruction: $('demoPhonePrompt'),
+        optA: $('demoPhoneOptA'),
+        optB: $('demoPhoneOptB'),
+        lookUpMsg: $('demoLookUpMsg'),
+        lookUpBadge: $('demoLookUpBadge'),
+        statusHead: $('demoPhoneStatusHead'),
+        statusBody: $('demoPhoneStatusBody'),
+      },
+    });
   }
 
   function renderInspectorJson(ev) {

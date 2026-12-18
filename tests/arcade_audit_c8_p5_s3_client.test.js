@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const EventEmitter = require('node:events');
 
 const arcadeConfig = require('../public/shared/arcade-config');
+const wyrRenderer = require('../public/arcade/wyrRenderer');
 
 function createArcadeHarness({ fetchImpl } = {}) {
   const elements = new Map();
@@ -63,7 +64,7 @@ function createArcadeHarness({ fetchImpl } = {}) {
 
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
   const ctx = {
-    window: { ArcadeConfig: arcadeConfig, io: fakeIo, crypto: {} },
+    window: { ArcadeConfig: arcadeConfig, WyrRenderer: wyrRenderer, io: fakeIo, crypto: {} },
     document: { getElementById: getEl },
     location: { pathname: '/arcade', origin: 'http://localhost:3000' },
     sessionStorage: { getItem: () => null, setItem: () => {} },
@@ -191,6 +192,7 @@ test('P5: /arcade coalesces back-to-back channel renders and /demo skips JSON.st
   vm.runInNewContext(demoSrc, {
     window: {
       ArcadeConfig: arcadeConfig,
+      WyrRenderer: wyrRenderer,
       io() {
         const s = new EventEmitter();
         s.disconnect = () => {};
@@ -226,4 +228,33 @@ test('P5: /arcade coalesces back-to-back channel renders and /demo skips JSON.st
   getDemoEl('toggleInspectorBtn').trigger('click');
   assert.equal(stringifyCalls, 3, 'Opening inspector drawer must render the 3 channel JSON panes');
   assert.equal(getDemoEl('jsonPublic').textContent.includes('"DEMO"'), true);
+});
+
+test('S3: shared WyrRenderer eliminates duplicated TV/Phone rendering between arcade.js and demo.js', () => {
+  const root = path.join(__dirname, '..');
+  const rendererPath = path.join(root, 'public', 'arcade', 'wyrRenderer.js');
+  assert.equal(fs.existsSync(rendererPath), true, 'public/arcade/wyrRenderer.js must exist');
+
+  const renderer = require(rendererPath);
+  assert.equal(typeof renderer.renderLeaderboardHtml, 'function');
+  assert.equal(typeof renderer.renderWyrBoard, 'function');
+  assert.equal(typeof renderer.renderWyrPhone, 'function');
+
+  // Leaderboard rendering escapes HTML safely
+  const html = renderer.renderLeaderboardHtml(
+    [{ emoji: '🦊', name: '<Alice>', score: 150 }],
+    arcadeConfig.escapeHtml
+  );
+  assert.equal(html.includes('&lt;Alice&gt;'), true);
+  assert.equal(html.includes('150 pts'), true);
+
+  // Both arcade.js and demo.js delegate to WyrRenderer, and both HTML pages load it
+  const arcadeJs = fs.readFileSync(path.join(root, 'public', 'arcade', 'arcade.js'), 'utf8');
+  const demoJs = fs.readFileSync(path.join(root, 'public', 'arcade', 'demo.js'), 'utf8');
+  const arcadeHtml = fs.readFileSync(path.join(root, 'public', 'arcade', 'index.html'), 'utf8');
+  const demoHtml = fs.readFileSync(path.join(root, 'public', 'arcade', 'demo.html'), 'utf8');
+  assert.equal(arcadeJs.includes('WyrRenderer'), true, 'arcade.js must use shared WyrRenderer');
+  assert.equal(demoJs.includes('WyrRenderer'), true, 'demo.js must use shared WyrRenderer');
+  assert.equal(arcadeHtml.includes('/arcade/wyrRenderer.js'), true);
+  assert.equal(demoHtml.includes('/arcade/wyrRenderer.js'), true);
 });
