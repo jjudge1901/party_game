@@ -1,0 +1,165 @@
+{
+  "gameId": "jeopardy",
+  "version": "1.0.0",
+  "boards": [
+    {
+      "id": "jep_family_001",
+      "title": "Family Game Night Express",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "weird_wild"],
+      "categories": [
+        {
+          "name": "Wild Animals",
+          "clues": [
+            { "id": "jf1_a1", "value": 100, "clue": "This black-and-white bear spends most of its day munching on bamboo in China.", "answer": "Giant Panda", "acceptableAnswers": ["Panda", "Giant Panda", "Panda Bear"], "hint1": "It is famous for its black eye patches.", "hint2": "Starts with P and rhymes with Amanda." },
+            { "id": "jf1_a2", "value": 200, "clue": "This fastest land animal on Earth can sprint up to 70 miles per hour across the savanna.", "answer": "Cheetah", "acceptableAnswers": ["Cheetah", "Cheeta"], "hint1": "It is a spotted big cat with black tear stripes on its face.", "hint2": "Starts with C-H." },
+            { "id": "jf1_a3", "value": 300, "clue": "This Australian marsupial carries its baby joey in a pouch and hops on powerful back legs.", "answer": "Kangaroo", "acceptableAnswers": ["Kangaroo", "Kangarou"], "hint1": "It is the national animal symbol of Australia.", "hint2": "Starts with K and ends with -roo." },
+            { "id": "jf1_a4", "value": 400, "clue": "This Arctic whale is nicknamed the 'unicorn of the sea' because of its long spiral tusk.", "answer": "Narwhal", "acceptableAnswers": ["Narwhal", "Narwhale", "Narwal"], "hint1": "Its tusk is actually an oversized front tooth.", "hint2": "Starts with N-A-R." }
+          ]
+        },
+        {
+          "name": "Space Explorers",
+          "clues": [
+            { "id": "jf1_s1", "value": 100, "clue": "This bright star at the center of our solar system gives Earth light and warmth.", "answer": "The Sun", "acceptableAnswers": ["Sun", "The Sun"], "hint1": "We see it rise every morning in the east.", "hint2": "Three letters, starts with S." },
+            { "id": "jf1_s2", "value": 200, "clue": "This gas giant is famous for the bright, icy rings orbiting around its middle.", "answer": "Saturn", "acceptableAnswers": ["Saturn"], "hint1": "It is the sixth planet from the Sun.", "hint2": "Saturday is named after this planet." },
+            { "id": "jf1_s3", "value": 300, "clue": "In 1969, Neil Armstrong became the first human to leave footprints on this natural satellite.", "answer": "The Moon", "acceptableAnswers": ["Moon", "The Moon"], "hint1": "It changes shape from crescent to full every month.", "hint2": "Apollo 11 landed on it." },
+            { "id": "jf1_s4", "value": 400, "isDailyDouble": true, "clue": "This giant red storm on Jupiter has been swirling for more than 300 years.", "answer": "The Great Red Spot", "acceptableAnswers": ["Great Red Spot", "Red Spot", "The Red Spot"], "hint1": "Its name describes its size, color, and round shape.", "hint2": "The Great ___ ___." }
+          ]
+        },
+        {
+          "name": "Animated Hits",
+          "clues": [
+            { "id": "jf1_e1", "value": 100, "clue": "In 'Finding Nemo', this forgetful blue tang fish helps Marlin cross the ocean.", "answer": "Dory", "acceptableAnswers": ["Dory", "Dorie"], "hint1": "Her motto is 'Just keep swimming!'", "hint2": "Four letters, starts with D." },
+            { "id": "jf1_e2", "value": 200, "clue": "This Pixar movie features Joy, Sadness, Anger, Fear, and Disgust living inside Riley's mind.", "answer": "Inside Out", "acceptableAnswers": ["Inside Out", "Inside Out 2"], "hint1": "The title is a two-word phrase about flipping clothing backwards.", "hint2": "Inside ___." },
+            { "id": "jf1_e3", "value": 300, "clue": "This green ogre lives in a swamp with a talkative Donkey and marries Princess Fiona.", "answer": "Shrek", "acceptableAnswers": ["Shrek", "Shreck"], "hint1": "He compares ogres to onions because they both have layers.", "hint2": "Starts with S-H-R." },
+            { "id": "jf1_e4", "value": 400, "clue": "In 'Ratatouille', Remy is a talented little rat who dreams of becoming a chef in this European city.", "answer": "Paris", "acceptableAnswers": ["Paris", "Paris France"], "hint1": "You can see the Eiffel Tower from Gusteau's restaurant.", "hint2": "The capital of France." }
+          ]
+        },
+        {
+          "name": "Snack Attack",
+          "clues": [
+            { "id": "jf1_f1", "value": 100, "clue": "This crunchy movie-theater snack explodes from dried corn kernels when heated.", "answer": "Popcorn", "acceptableAnswers": ["Popcorn", "Pop corn"], "hint1": "Usually topped with melted butter and salt.", "hint2": "Pop + corn." },
+            { "id": "jf1_f2", "value": 200, "clue": "This green dip served with tortilla chips is mashed from ripe avocados.", "answer": "Guacamole", "acceptableAnswers": ["Guacamole", "Guac"], "hint1": "Often shortened to 'guac'.", "hint2": "Starts with G-U-A." },
+            { "id": "jf1_f3", "value": 300, "clue": "Campfire s'mores stack toasted marshmallow and chocolate between two squares of this cracker.", "answer": "Graham Cracker", "acceptableAnswers": ["Graham Cracker", "Graham Crackers", "Graham"], "hint1": "It is lightly sweet and flavored with honey or cinnamon.", "hint2": "Starts with G-R-A." },
+            { "id": "jf1_f4", "value": 400, "clue": "This Japanese dish wraps seasoned rice and fillings like salmon or cucumber in toasted seaweed.", "answer": "Sushi", "acceptableAnswers": ["Sushi", "Maki"], "hint1": "Often eaten with chopsticks and soy sauce.", "hint2": "Five letters, starts with S-U." }
+          ]
+        },
+        {
+          "name": "World Landmarks",
+          "clues": [
+            { "id": "jf1_w1", "value": 100, "clue": "This copper statue in New York Harbor holds a glowing torch high in her right hand.", "answer": "Statue of Liberty", "acceptableAnswers": ["Statue of Liberty", "Lady Liberty"], "hint1": "France gifted it to the United States in 1886.", "hint2": "Also called Lady Liberty." },
+            { "id": "jf1_w2", "value": 200, "clue": "This ancient stone wall stretches thousands of miles across northern China.", "answer": "Great Wall of China", "acceptableAnswers": ["Great Wall", "Great Wall of China", "The Great Wall"], "hint1": "Built over centuries to protect northern borders.", "hint2": "The Great ___ of China." },
+            { "id": "jf1_w3", "value": 300, "clue": "This famous white bell tower in Italy tilts noticeably to one side because of soft ground underneath.", "answer": "Leaning Tower of Pisa", "acceptableAnswers": ["Leaning Tower of Pisa", "Tower of Pisa"], "hint1": "Tourists love taking photos pretending to hold it up.", "hint2": "Located in the city of Pisa." },
+            { "id": "jf1_w4", "value": 400, "clue": "This massive coral reef system off the northeast coast of Australia is visible from space.", "answer": "Great Barrier Reef", "acceptableAnswers": ["Great Barrier Reef", "The Great Barrier Reef"], "hint1": "It is home to thousands of colorful fish and sea turtles.", "hint2": "Great ___ Reef." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_adult_001",
+      "title": "Prime-Time Trivia Showdown",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "Tech Milestones",
+          "clues": [
+            { "id": "ja1_t1", "value": 100, "clue": "In 2007, Steve Jobs unveiled this touchscreen smartphone that combined a phone, iPod, and browser.", "answer": "iPhone", "acceptableAnswers": ["iPhone", "The iPhone", "Apple iPhone"], "hint1": "Made by Apple.", "hint2": "Starts with a lowercase 'i'." },
+            { "id": "ja1_t2", "value": 200, "clue": "British computer scientist Tim Berners-Lee invented this global hypertext system at CERN in 1989.", "answer": "World Wide Web", "acceptableAnswers": ["World Wide Web", "WWW", "The Web"], "hint1": "Its initials are the three letters at the start of classic URLs.", "hint2": "W-W-W." },
+            { "id": "ja1_t3", "value": 300, "clue": "This open-source operating system kernel was first released by Finnish student Linus Torvalds in 1991.", "answer": "Linux", "acceptableAnswers": ["Linux", "Linux kernel"], "hint1": "Its mascot is a cheerful penguin named Tux.", "hint2": "Named after its creator Linus." },
+            { "id": "ja1_t4", "value": 400, "isDailyDouble": true, "clue": "Named after an English mathematician, this 1950 imitation game tests whether a machine can exhibit human-like conversation.", "answer": "The Turing Test", "acceptableAnswers": ["Turing Test", "The Turing Test"], "hint1": "Alan ___ broke the Enigma code at Bletchley Park.", "hint2": "The ___ Test." }
+          ]
+        },
+        {
+          "name": "World Capitals",
+          "clues": [
+            { "id": "ja1_c1", "value": 100, "clue": "The Shibuya Crossing and Senso-ji Temple sit inside this neon-lit capital of Japan.", "answer": "Tokyo", "acceptableAnswers": ["Tokyo"], "hint1": "Formerly known as Edo.", "hint2": "Hosted the Summer Olympics in 1964 and 2021." },
+            { "id": "ja1_c2", "value": 200, "clue": "This planned capital of Brazil was shaped from above like an airplane in 1960.", "answer": "Brasilia", "acceptableAnswers": ["Brasilia", "Brasília"], "hint1": "Not Rio de Janeiro and not Sao Paulo.", "hint2": "Shares its root directly with the country's name." },
+            { "id": "ja1_c3", "value": 300, "clue": "Situated on the Danube River, this Hungarian capital was formed by uniting Buda and Pest.", "answer": "Budapest", "acceptableAnswers": ["Budapest"], "hint1": "The two historic halves are literally combined in its name.", "hint2": "Buda + Pest." },
+            { "id": "ja1_c4", "value": 400, "clue": "This northernmost capital of a sovereign state gets nearly all its heating from Icelandic geothermal energy.", "answer": "Reykjavik", "acceptableAnswers": ["Reykjavik", "Reykjavík"], "hint1": "Capital of Iceland.", "hint2": "Starts with R-E-Y." }
+          ]
+        },
+        {
+          "name": "Cinema Classics",
+          "clues": [
+            { "id": "ja1_m1", "value": 100, "clue": "This 1993 Steven Spielberg blockbuster brought cloned dinosaurs to life on Isla Nublar.", "answer": "Jurassic Park", "acceptableAnswers": ["Jurassic Park"], "hint1": "Based on Michael Crichton's novel.", "hint2": "Welcome to ___ Park." },
+            { "id": "ja1_m2", "value": 200, "clue": "In 'The Matrix', Morpheus offers Neo a choice between a blue pill and this color pill to see the truth.", "answer": "Red Pill", "acceptableAnswers": ["Red", "Red Pill", "The Red Pill"], "hint1": "It matches the color of a stop sign.", "hint2": "Opposite of the blue pill." },
+            { "id": "ja1_m3", "value": 300, "clue": "Bong Joon-ho directed this 2019 South Korean thriller about the Kim family infiltrating a wealthy household.", "answer": "Parasite", "acceptableAnswers": ["Parasite"], "hint1": "First non-English film to win the Oscar for Best Picture.", "hint2": "Biological term for an organism living off a host." },
+            { "id": "ja1_m4", "value": 400, "clue": "Christopher Nolan's 2010 heist movie uses a spinning metal totem to question whether Dom Cobb is dreaming.", "answer": "Inception", "acceptableAnswers": ["Inception"], "hint1": "Planting an idea deep inside a target's subconscious.", "hint2": "One word, starts with I-N-C." }
+          ]
+        },
+        {
+          "name": "Science Labs",
+          "clues": [
+            { "id": "ja1_s1", "value": 100, "clue": "Represented by the symbol Au on the periodic table, this precious metal never rusts or tarnishes.", "answer": "Gold", "acceptableAnswers": ["Gold"], "hint1": "Its symbol comes from the Latin 'aurum'.", "hint2": "First-place Olympic medals are named after it." },
+            { "id": "ja1_s2", "value": 200, "clue": "Often called the powerhouse of the cell, this organelle generates most of a cell's ATP energy.", "answer": "Mitochondria", "acceptableAnswers": ["Mitochondria", "Mitochondrion"], "hint1": "One of the most famous memes from high-school biology.", "hint2": "Starts with M-I-T-O." },
+            { "id": "ja1_s3", "value": 300, "clue": "This force keeps planets orbiting the Sun and scales inversely with the square of the distance.", "answer": "Gravity", "acceptableAnswers": ["Gravity", "Gravitation"], "hint1": "Isaac Newton famously formulated its universal law.", "hint2": "What pulls an apple downward." },
+            { "id": "ja1_s4", "value": 400, "clue": "This double-helix molecule carries genetic instructions using the four bases A, T, C, and G.", "answer": "DNA", "acceptableAnswers": ["DNA", "Deoxyribonucleic acid"], "hint1": "Three-letter abbreviation for deoxyribonucleic acid.", "hint2": "Watson, Crick, and Rosalind Franklin studied its structure." }
+          ]
+        },
+        {
+          "name": "Sports Legends",
+          "clues": [
+            { "id": "ja1_p1", "value": 100, "clue": "This Chicago Bulls icon wore jersey #23 and won six NBA Finals MVPs without ever losing a Finals.", "answer": "Michael Jordan", "acceptableAnswers": ["Michael Jordan", "Jordan", "MJ"], "hint1": "Nicknamed 'Air' and starred in 'Space Jam'.", "hint2": "M.J." },
+            { "id": "ja1_p2", "value": 200, "clue": "This American swimmer holds the all-time Olympic record with 23 gold medals.", "answer": "Michael Phelps", "acceptableAnswers": ["Michael Phelps", "Phelps"], "hint1": "Won 8 gold medals at the 2008 Beijing Games alone.", "hint2": "Last name Phelps." },
+            { "id": "ja1_p3", "value": 300, "clue": "Jamaican sprinter Usain Bolt set the still-standing 100-meter world record of 9.58 seconds in this German city in 2009.", "answer": "Berlin", "acceptableAnswers": ["Berlin", "Berlin Germany"], "hint1": "The capital of Germany.", "hint2": "Famous for its historic wall that fell in 1989." },
+            { "id": "ja1_p4", "value": 400, "clue": "In 2022, Argentina captained by Lionel Messi defeated this country on penalties to win the FIFA World Cup.", "answer": "France", "acceptableAnswers": ["France"], "hint1": "Kylian Mbappe scored a hat-trick for the runners-up.", "hint2": "Defending 2018 champions from Europe." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_hard_001",
+      "title": "Grandmaster Challenge Board",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic", "weird_wild"],
+      "categories": [
+        {
+          "name": "Ancient History",
+          "clues": [
+            { "id": "jh1_h1", "value": 100, "clue": "Carved in three scripts in 196 BC, this granodiorite stele unlocked the decipherment of Egyptian hieroglyphs.", "answer": "Rosetta Stone", "acceptableAnswers": ["Rosetta Stone", "The Rosetta Stone"], "hint1": "Jean-Francois Champollion cracked it in 1822.", "hint2": "Now also the name of a famous language-learning brand." },
+            { "id": "jh1_h2", "value": 200, "clue": "Carthaginian general Hannibal famously marched war elephants across this European mountain range in 218 BC.", "answer": "The Alps", "acceptableAnswers": ["Alps", "The Alps"], "hint1": "Separates Italy from France and Switzerland.", "hint2": "Four letters, starts with A." },
+            { "id": "jh1_h3", "value": 300, "clue": "This 4th-century BC Macedonian king was tutored by Aristotle and built an empire stretching to the Indus River.", "answer": "Alexander the Great", "acceptableAnswers": ["Alexander the Great", "Alexander"], "hint1": "He founded the Egyptian city of Alexandria.", "hint2": "Alexander the ___." },
+            { "id": "jh1_h4", "value": 400, "isDailyDouble": true, "clue": "This bronze ancient Greek analog computer recovered from a shipwreck in 1901 predicted eclipses and Olympic cycles.", "answer": "Antikythera Mechanism", "acceptableAnswers": ["Antikythera Mechanism", "Antikythera"], "hint1": "Named after the Greek island where sponge divers found it.", "hint2": "Starts with A-N-T-I-K." }
+          ]
+        },
+        {
+          "name": "Literature",
+          "clues": [
+            { "id": "jh1_l1", "value": 100, "clue": "George Orwell coined 'Big Brother' and 'Thoughtcrime' in this 1949 dystopian novel.", "answer": "1984", "acceptableAnswers": ["1984", "Nineteen Eighty-Four"], "hint1": "Its title is a four-digit year.", "hint2": "Published in 1949 — swap the last two digits." },
+            { "id": "jh1_l2", "value": 200, "clue": "Herman Melville's 'Moby-Dick' opens with the famous three-word sentence spoken by this narrator.", "answer": "Call me Ishmael", "acceptableAnswers": ["Ishmael", "Call me Ishmael"], "hint1": "He is the sole survivor of the whaleship Pequod.", "hint2": "'Call me ___.'" },
+            { "id": "jh1_l3", "value": 300, "clue": "Gabriel Garcia Marquez pioneered magical realism in this saga of the Buendia family in Macondo.", "answer": "One Hundred Years of Solitude", "acceptableAnswers": ["One Hundred Years of Solitude", "100 Years of Solitude"], "hint1": "Spans a full century of isolation in its title.", "hint2": "One Hundred Years of ___." },
+            { "id": "jh1_l4", "value": 400, "clue": "Dante Alighieri is guided through the nine circles of Inferno by this Roman poet who wrote the 'Aeneid'.", "answer": "Virgil", "acceptableAnswers": ["Virgil", "Vergil"], "hint1": "A towering poet of Augustan Rome.", "hint2": "Six letters, starts with V." }
+          ]
+        },
+        {
+          "name": "Chemistry & Physics",
+          "clues": [
+            { "id": "jh1_p1", "value": 100, "clue": "This subatomic particle carries a negative electric charge and orbits the atomic nucleus.", "answer": "Electron", "acceptableAnswers": ["Electron", "An electron"], "hint1": "Electricity gets its name from it.", "hint2": "Opposite charge to a proton." },
+            { "id": "jh1_p2", "value": 200, "clue": "This noble gas has atomic number 2 and is the second most abundant element in the observable universe.", "answer": "Helium", "acceptableAnswers": ["Helium", "He"], "hint1": "Makes party balloons float and voices squeak.", "hint2": "Named after Helios, the Sun." },
+            { "id": "jh1_p3", "value": 300, "clue": "Werner Heisenberg's 1927 principle states you cannot simultaneously know a particle's exact position and this quantity.", "answer": "Momentum", "acceptableAnswers": ["Momentum", "Velocity"], "hint1": "Mass multiplied by velocity.", "hint2": "Starts with M-O-M." },
+            { "id": "jh1_p4", "value": 400, "clue": "This 19th-century Scottish physicist unified electricity, magnetism, and light into four foundational equations.", "answer": "James Clerk Maxwell", "acceptableAnswers": ["Maxwell", "James Clerk Maxwell"], "hint1": "Also famous for a thought experiment called '___'s Demon'.", "hint2": "Last name Maxwell." }
+          ]
+        },
+        {
+          "name": "Weird Geography",
+          "clues": [
+            { "id": "jh1_g1", "value": 100, "clue": "Istanbul is the world's most populous transcontinental city, straddling Europe and Asia across this narrow strait.", "answer": "Bosphorus", "acceptableAnswers": ["Bosphorus", "Bosporus", "Bosphorus Strait"], "hint1": "Connects the Black Sea to the Sea of Marmara.", "hint2": "Starts with B-O-S." },
+            { "id": "jh1_g2", "value": 200, "clue": "Because of its overseas territories, this European country spans 12 time zones — more than Russia or the United States.", "answer": "France", "acceptableAnswers": ["France"], "hint1": "Includes French Polynesia, Reunion, and French Guiana.", "hint2": "Home to Paris." },
+            { "id": "jh1_g3", "value": 300, "clue": "This desert in northern Chile is the driest non-polar desert on Earth, with weather stations that have never recorded rain.", "answer": "Atacama Desert", "acceptableAnswers": ["Atacama", "Atacama Desert"], "hint1": "Astronomers build giant telescopes there for its clear skies.", "hint2": "Starts with A-T-A." },
+            { "id": "jh1_g4", "value": 400, "clue": "Named for a Dutch explorer, this ocean point in the South Pacific is the farthest spot on Earth from any landmass.", "answer": "Point Nemo", "acceptableAnswers": ["Point Nemo", "Nemo"], "hint1": "The closest humans are often astronauts aboard the ISS overhead.", "hint2": "Named after Jules Verne's submarine captain." }
+          ]
+        },
+        {
+          "name": "Architecture & Art",
+          "clues": [
+            { "id": "jh1_a1", "value": 100, "clue": "Antoni Gaudi's towering basilica in Barcelona has been under continuous construction since 1882.", "answer": "Sagrada Familia", "acceptableAnswers": ["Sagrada Familia", "La Sagrada Familia"], "hint1": "Spanish for 'Holy Family'.", "hint2": "Starts with Sagrada." },
+            { "id": "jh1_a2", "value": 200, "clue": "Frank Lloyd Wright built this iconic 1935 Pennsylvania house directly over a rushing waterfall.", "answer": "Fallingwater", "acceptableAnswers": ["Fallingwater", "Falling Water"], "hint1": "Its one-word name literally describes a waterfall.", "hint2": "Falling + water." },
+            { "id": "jh1_a3", "value": 300, "clue": "This ancient Roman temple still boasts the world's largest unreinforced solid concrete dome with an open oculus.", "answer": "The Pantheon", "acceptableAnswers": ["Pantheon", "The Pantheon"], "hint1": "Not the Greek Parthenon — this one sits in Rome.", "hint2": "Means 'temple of all gods'." },
+            { "id": "jh1_a4", "value": 400, "clue": "Japanese ukiyo-e master Hokusai created this famous 1831 woodblock print showing Mount Fuji framed by giant ocean surf.", "answer": "The Great Wave off Kanagawa", "acceptableAnswers": ["The Great Wave", "Great Wave off Kanagawa", "The Great Wave off Kanagawa"], "hint1": "One of the 'Thirty-Six Views of Mount Fuji'.", "hint2": "The Great ___ off Kanagawa." }
+          ]
+        }
+      ]
+    }
+  ]
+}

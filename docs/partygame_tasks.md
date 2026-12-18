@@ -7,7 +7,7 @@ version: "01"
 created: 2026-12-06
 updated: 2026-12-18
 tool:    antigravity
-r_id:    R4
+r_id:    R7
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -15,8 +15,8 @@ asana:   unlinked
 # party_game — Living Ticket Board
 
 ## Original Spec Tickets (T#)
-- [x] **T1** — [2026-11-29] | Bug | Fix CRLF line-ending assumptions in `tests/audit_c5_audio_null_ctx.test.js:10` and `tests/playtest_3p_ux_fixes.test.js:15` (hardcoded `\n` string checks fail on Windows CRLF checkouts; normalize with `\r?\n`). *(Verified `150/150` passing alongside Wave 1 Slice 1.)*
-- [ ] **T2** — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs.
+- [x] **T1** (`0a9ef87`) — [2026-11-29] | Bug | Fix CRLF line-ending assumptions in `tests/audit_c5_audio_null_ctx.test.js:10` and `tests/playtest_3p_ux_fixes.test.js:15` (hardcoded `\n` string checks fail on Windows CRLF checkouts; normalize with `\r?\n`).
+- [x] **T2** — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs. *(Verified `154/154` tests + `verify_packs.js` across 3 Wave 1 packs and all 7 schemas.)*
 - [ ] **T3** — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores.
 - [ ] **T4** — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
 

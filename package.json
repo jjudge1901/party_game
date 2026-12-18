@@ -10,7 +10,8 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test tests/*.test.js",
-    "verify:packs": "node scripts/verify_packs.js"
+    "verify:packs": "node scripts/verify_packs.js",
+    "packs:status": "node scripts/generate_packs.js --mode status"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",
