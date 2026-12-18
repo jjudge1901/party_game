@@ -11,6 +11,7 @@
   const $ = (id) => document.getElementById(id);
 
   const state = {
+    sessionSeq: 0,
     tvSocket: null,
     phoneSocket: null,
     roomCode: null,
@@ -24,13 +25,26 @@
 
   function disconnectBoth() {
     if (state.phoneSocket) {
+      if (typeof state.phoneSocket.removeAllListeners === 'function') state.phoneSocket.removeAllListeners();
       state.phoneSocket.disconnect();
       state.phoneSocket = null;
     }
     if (state.tvSocket) {
+      if (typeof state.tvSocket.removeAllListeners === 'function') state.tvSocket.removeAllListeners();
       state.tvSocket.disconnect();
       state.tvSocket = null;
     }
+  }
+
+  function showDemoError(message) {
+    const msg = message || 'Unable to launch demo sandbox. Click New Room to retry.';
+    $('tvOptionA').textContent = msg;
+    $('tvOptionB').textContent = 'Click ↻ New Room to retry.';
+    $('demoPhoneInput').classList.add('hidden');
+    $('demoPhoneLookUp').classList.add('hidden');
+    $('demoPhoneStatus').classList.remove('hidden');
+    $('demoPhoneStatusHead').textContent = 'Sandbox Unavailable';
+    $('demoPhoneStatusBody').textContent = msg;
   }
 
   function renderTv() {
@@ -192,6 +206,7 @@
   }
 
   function launchDemoSession() {
+    const seq = ++state.sessionSeq;
     disconnectBoth();
     state.roomCode = null;
     state.humanSeatId = null;
@@ -209,21 +224,37 @@
     state.tvSocket = tvSocket;
 
     tvSocket.on(ARCADE_EVENTS.PUBLIC_STATE, (pub) => {
+      if (seq !== state.sessionSeq) return;
       state.publicState = pub;
       renderTv();
       renderPhone();
     });
 
     tvSocket.on(ARCADE_EVENTS.MC_STATE, (mc) => {
+      if (seq !== state.sessionSeq) return;
       state.mcState = mc;
       renderTv();
     });
 
-    tvSocket.on('arcade:inspectorEvent', renderInspector);
+    tvSocket.on('arcade:inspectorEvent', (ev) => {
+      if (seq !== state.sessionSeq) return;
+      renderInspector(ev);
+    });
 
-    tvSocket.on('connect', () => {
+    tvSocket.on('connect_error', () => {
+      if (seq !== state.sessionSeq) return;
+      showDemoError('Connection to GameArcade server failed.');
+    });
+
+    tvSocket.once('connect', () => {
+      if (seq !== state.sessionSeq) return;
       tvSocket.emit('arcade:startDemo', { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
-        if (!ack || !ack.ok) return;
+        if (seq !== state.sessionSeq) return;
+        if (!ack || !ack.ok) {
+          showDemoError((ack && ack.error) || 'Could not start demo room.');
+          disconnectBoth();
+          return;
+        }
         state.roomCode = ack.roomCode;
 
         // Open real second Socket.IO connection for the simulated reviewer phone
@@ -231,18 +262,25 @@
         state.phoneSocket = phoneSocket;
 
         phoneSocket.on(ARCADE_EVENTS.PRIVATE_STATE, (priv) => {
+          if (seq !== state.sessionSeq) return;
           state.privateState = priv;
           renderPhone();
         });
 
-        phoneSocket.on('connect', () => {
+        phoneSocket.once('connect', () => {
+          if (seq !== state.sessionSeq) return;
           phoneSocket.emit(ARCADE_EVENTS.JOIN_ROOM, {
             roomCode: state.roomCode,
             name: 'You',
             emoji: '⚡',
             tier: 'adult_standard',
           }, (joinAck) => {
-            if (!joinAck || !joinAck.ok) return;
+            if (seq !== state.sessionSeq) return;
+            if (!joinAck || !joinAck.ok) {
+              showDemoError((joinAck && joinAck.error) || 'Could not join demo room.');
+              disconnectBoth();
+              return;
+            }
             state.humanSeatId = joinAck.seatId;
             // Immediately start Round 1 for 1-click zero-friction evaluation
             tvSocket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });

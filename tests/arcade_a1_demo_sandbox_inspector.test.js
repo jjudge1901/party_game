@@ -171,3 +171,114 @@ test('C2: disconnecting a /demo host frees the roomManager slot, caps demo rooms
   const sAfterPrune = sandbox.createDemoSession({ hostSocket: ns.makeSocket('c2-tv-after') });
   assert.equal(sAfterPrune.ok, true, 'Demo slots reopen once expired demo rooms are pruned');
 });
+
+test('C5: demo.js guards reconnects/restarts against duplicate sockets or joins and surfaces { ok: false } errors', () => {
+  const vm = require('node:vm');
+  const EventEmitter = require('node:events');
+  const arcadeConfig = require('../public/shared/arcade-config');
+  const demoSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'demo.js'), 'utf8');
+
+  const elements = new Map();
+  function getEl(id) {
+    if (!elements.has(id)) {
+      const classes = new Set();
+      const listeners = new Map();
+      elements.set(id, {
+        id,
+        value: id === 'demoTopologySelect' ? 'living_room' : 'split_vote',
+        textContent: '',
+        innerHTML: '',
+        style: {},
+        className: '',
+        classList: {
+          add(c) { classes.add(c); },
+          remove(c) { classes.delete(c); },
+          toggle(c, force) {
+            const on = force === undefined ? !classes.has(c) : Boolean(force);
+            if (on) classes.add(c);
+            else classes.delete(c);
+            return on;
+          },
+          contains(c) { return classes.has(c); },
+        },
+        setAttribute() {},
+        addEventListener(ev, fn) { listeners.set(ev, fn); },
+        trigger(ev) { const fn = listeners.get(ev); if (fn) fn(); },
+      });
+    }
+    return elements.get(id);
+  }
+
+  const createdSockets = [];
+  function fakeIo() {
+    const sock = new EventEmitter();
+    sock.disconnected = false;
+    sock.emits = [];
+    sock.disconnect = () => { sock.disconnected = true; };
+    const origEmit = sock.emit.bind(sock);
+    sock.emit = (ev, payload, ack) => {
+      sock.emits.push({ ev, payload, ack });
+    };
+    sock.fireServer = (ev, ...args) => origEmit(ev, ...args);
+    createdSockets.push(sock);
+    return sock;
+  }
+
+  const sandboxCtx = {
+    window: { ArcadeConfig: arcadeConfig, io: fakeIo },
+    document: { getElementById: getEl },
+    console,
+    Date,
+    Set,
+    Map,
+    JSON,
+    String,
+  };
+  vm.runInNewContext(demoSrc, sandboxCtx);
+
+  // Initial launch creates 1 tvSocket
+  assert.equal(createdSockets.length, 1);
+  const tv1 = createdSockets[0];
+  tv1.fireServer('connect');
+  const startEmit1 = tv1.emits.find((e) => e.ev === 'arcade:startDemo');
+  assert.ok(startEmit1);
+
+  // 1. Reconnect blip on tv1 must NOT emit a second startDemo or open a second phoneSocket
+  tv1.fireServer('connect');
+  assert.equal(
+    tv1.emits.filter((e) => e.ev === 'arcade:startDemo').length,
+    1,
+    'Reconnect on tvSocket must not re-emit arcade:startDemo'
+  );
+
+  // 2. Restarting before startDemo ack arrives invalidates stale callback (no leaked phoneSocket)
+  getEl('demoRestartBtn').trigger('click');
+  assert.equal(tv1.disconnected, true);
+  assert.equal(createdSockets.length, 2);
+  startEmit1.ack({ ok: true, roomCode: 'STAL' });
+  assert.equal(createdSockets.length, 2, 'Stale startDemo ack must not open a leaked phoneSocket');
+
+  // 3. Reconnect blip on phoneSocket must NOT emit duplicate arcade:joinRoom
+  const tv2 = createdSockets[1];
+  tv2.fireServer('connect');
+  const startEmit2 = tv2.emits.find((e) => e.ev === 'arcade:startDemo');
+  startEmit2.ack({ ok: true, roomCode: 'LIVE' });
+  assert.equal(createdSockets.length, 3);
+  const phone2 = createdSockets[2];
+  phone2.fireServer('connect');
+  phone2.fireServer('connect');
+  assert.equal(
+    phone2.emits.filter((e) => e.ev === arcadeConfig.ARCADE_EVENTS.JOIN_ROOM).length,
+    1,
+    'Reconnect on phoneSocket must not emit duplicate arcade:joinRoom'
+  );
+
+  // 4. { ok: false } from startDemo must surface an error message instead of hanging silently
+  getEl('demoRestartBtn').trigger('click');
+  const tv3 = createdSockets[3];
+  tv3.fireServer('connect');
+  const startEmit3 = tv3.emits.find((e) => e.ev === 'arcade:startDemo');
+  startEmit3.ack({ ok: false, code: 'RATE_LIMITED', error: 'Demo sandbox rate limit reached.' });
+  assert.equal(getEl('demoPhoneStatus').classList.contains('hidden'), false, 'Status card must become visible on error');
+  assert.equal(getEl('demoPhoneStatusBody').textContent.includes('rate limit'), true, 'Error text must be surfaced to user');
+});
