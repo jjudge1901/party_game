@@ -168,15 +168,16 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }));
   }
 
-  function buildPublicState(room) {
-    const seats = serializeSeatsPublic(room);
+  function buildPublicState(room, shared) {
+    const seats = (shared && shared.seats) || serializeSeatsPublic(room);
+    const spicyAllowed = shared ? shared.spicyAllowed : canEnableSpicy(room.tier, seats);
     return {
       roomCode: room.code,
       status: room.gameState ? 'PLAYING' : 'LOBBY',
       topology: room.topology,
       tier: room.tier,
       modifier: room.modifier,
-      spicyAllowed: canEnableSpicy(room.tier, seats),
+      spicyAllowed,
       gameId: room.gameId,
       mode: room.mode,
       totalRounds: room.totalRounds,
@@ -186,7 +187,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     };
   }
 
-  function buildPrivateState(room, seat) {
+  function buildPrivateState(room, seat, precomputedBoard = null) {
     if (!room.gameState) {
       return {
         roomCode: room.code,
@@ -202,7 +203,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
           : 'Waiting in lobby for Host to start.',
       };
     }
-    const projected = GAME_REDUCERS[room.gameId].projectPrivate(room.gameState, seat.seatId);
+    const projected = GAME_REDUCERS[room.gameId].projectPrivate(room.gameState, seat.seatId, precomputedBoard);
     return Object.assign({
       roomCode: room.code,
       status: 'PLAYING',
@@ -212,15 +213,16 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }, projected);
   }
 
-  function buildMcState(room) {
-    const seats = serializeSeatsPublic(room);
+  function buildMcState(room, shared) {
+    const seats = (shared && shared.seats) || serializeSeatsPublic(room);
+    const spicyAllowed = shared ? shared.spicyAllowed : canEnableSpicy(room.tier, seats);
     return {
       roomCode: room.code,
       status: room.gameState ? 'PLAYING' : 'LOBBY',
       topology: room.topology,
       tier: room.tier,
       modifier: room.modifier,
-      spicyAllowed: canEnableSpicy(room.tier, seats),
+      spicyAllowed,
       gameId: room.gameId,
       mode: room.mode,
       totalRounds: room.totalRounds,
@@ -238,26 +240,41 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     return namespace.sockets[socketId] || null;
   }
 
+  function joinSocketRoom(socket, code) {
+    if (socket && typeof socket.join === 'function') {
+      socket.join(`arcade:${code}`);
+    }
+  }
+
   function emitChannels(room) {
     room.lastActivityAt = Date.now();
-    const publicPayload = buildPublicState(room);
-    const mcPayload = buildMcState(room);
+    const seats = serializeSeatsPublic(room);
+    const shared = { seats, spicyAllowed: canEnableSpicy(room.tier, seats) };
+    const publicPayload = buildPublicState(room, shared);
+    const mcPayload = buildMcState(room, shared);
+    const precomputedBoard = publicPayload.game && publicPayload.game.leaderboard ? publicPayload.game.leaderboard : null;
+    const useRoomBroadcast = Boolean(namespace && typeof namespace.to === 'function');
 
-    // 1. Public board goes to host TV and (in airport / pass_around) players too
+    // 1. Public board broadcasts once via Socket.IO room when supported (fallback per-socket for mock namespaces)
+    if (useRoomBroadcast) {
+      namespace.to(`arcade:${room.code}`).emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
+    }
     const hostSocket = getSocketById(room.hostSocketId);
     if (hostSocket) {
-      hostSocket.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
+      if (!useRoomBroadcast) hostSocket.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
       hostSocket.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
     }
 
     // 2. Private player state goes ONLY to each individual player socket
-    const privateSnapshots = {};
+    const hasObserver = typeof onChannelEmit === 'function';
+    const privateSnapshots = hasObserver ? {} : null;
     for (const seat of room.seats.values()) {
-      const privatePayload = buildPrivateState(room, seat);
-      privateSnapshots[seat.seatId] = privatePayload;
       const pSock = getSocketById(seat.socketId);
+      if (!pSock && (!hasObserver || seat.isBot)) continue;
+      const privatePayload = buildPrivateState(room, seat, precomputedBoard);
+      if (hasObserver) privateSnapshots[seat.seatId] = privatePayload;
       if (pSock) {
-        pSock.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
+        if (!useRoomBroadcast) pSock.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
         pSock.emit(ARCADE_EVENTS.PRIVATE_STATE, privatePayload);
         if (seat.isHostController) {
           pSock.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
@@ -265,7 +282,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       }
     }
 
-    if (typeof onChannelEmit === 'function') {
+    if (hasObserver) {
       onChannelEmit({
         roomCode: room.code,
         timestamp: Date.now(),
@@ -311,6 +328,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
     rooms.set(code, room);
     if (hostSocket) {
+      joinSocketRoom(hostSocket, code);
       socketToRoom.set(hostSocket.id, { roomCode: code, role: 'host' });
     }
     emitChannels(room);
@@ -440,6 +458,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
 
     if (socket) {
+      joinSocketRoom(socket, code);
       socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
       socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
         roomCode: code,
@@ -484,6 +503,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
     seat.socketId = socket.id;
     seat.connected = true;
+    joinSocketRoom(socket, code);
     socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
     socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
       roomCode: code,

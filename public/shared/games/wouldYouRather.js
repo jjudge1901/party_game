@@ -280,14 +280,14 @@
   }
 
   // Channel 2: Per-player phone state — enforces "LOOK UP!" blackout in Living Room mode
-  function projectPrivate(state, seatId) {
+  function projectPrivate(state, seatId, precomputedBoard = null) {
     const prompt = currentPrompt(state);
     const spotlight = currentSpotlightSeat(state);
     const myVote = state.votes[seatId] || null;
     const isLivingRoom = state.topology === 'living_room';
 
     if (state.phase === PHASES.GAME_OVER) {
-      const board = buildLeaderboard(state);
+      const board = Array.isArray(precomputedBoard) ? precomputedBoard : buildLeaderboard(state);
       const rank = board.findIndex((entry) => entry.seatId === seatId) + 1;
       return {
         gameId: state.gameId,

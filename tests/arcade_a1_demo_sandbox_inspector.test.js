@@ -282,3 +282,71 @@ test('C5: demo.js guards reconnects/restarts against duplicate sockets or joins 
   assert.equal(getEl('demoPhoneStatus').classList.contains('hidden'), false, 'Status card must become visible on error');
   assert.equal(getEl('demoPhoneStatusBody').textContent.includes('rate limit'), true, 'Error text must be surfaced to user');
 });
+
+test('P4: demoSandbox avoids JSON.stringify on channel emits and roomManager broadcasts PUBLIC_STATE once via Socket.IO room when supported', () => {
+  const broadcastEmits = [];
+  const joinedRooms = new Map();
+  const sockets = new Map();
+  const ns = {
+    sockets,
+    to(roomChannel) {
+      return {
+        emit(event, payload) {
+          broadcastEmits.push({ roomChannel, event, payload });
+        },
+      };
+    },
+    makeSocket(id) {
+      const emitted = [];
+      const sock = {
+        id,
+        emitted,
+        join(roomChannel) {
+          if (!joinedRooms.has(id)) joinedRooms.set(id, new Set());
+          joinedRooms.get(id).add(roomChannel);
+        },
+        leave(roomChannel) {
+          if (joinedRooms.has(id)) joinedRooms.get(id).delete(roomChannel);
+        },
+        emit(event, payload) { emitted.push({ event, payload }); },
+      };
+      sockets.set(id, sock);
+      return sock;
+    },
+  };
+
+  let sandbox = null;
+  const rm = createRoomManager({
+    namespace: ns,
+    onChannelEmit: (snap) => { if (sandbox) sandbox.onChannelEmit(snap); },
+  });
+  sandbox = createDemoSandbox({ roomManager: rm, namespace: ns, botDelayScale: 50 });
+
+  const tv = ns.makeSocket('p4-tv');
+  const p1 = ns.makeSocket('p4-p1');
+  const origStringify = JSON.stringify;
+  let stringifyCalls = 0;
+  JSON.stringify = function (...args) {
+    stringifyCalls += 1;
+    return origStringify.apply(this, args);
+  };
+  try {
+    const sess = sandbox.createDemoSession({ hostSocket: tv });
+    assert.equal(sess.ok, true);
+    const join = rm.joinRoom({ socket: p1, roomCode: sess.roomCode, name: 'You' });
+    assert.equal(join.ok, true);
+    sandbox.bindHumanSeat(sess.roomCode, join.seat.seatId);
+    rm.startGame({ socketId: tv.id, roomCode: sess.roomCode });
+    assert.equal(stringifyCalls, 0, 'Channel emit path must not call JSON.stringify');
+  } finally {
+    JSON.stringify = origStringify;
+    sandbox.handleHostDisconnect(tv.id);
+  }
+
+  assert.ok(broadcastEmits.length > 0, 'PUBLIC_STATE must broadcast via namespace.to(roomChannel) when available');
+  assert.equal(
+    p1.emitted.filter((e) => e.event === 'arcade:publicState').length,
+    0,
+    'Player socket must not receive duplicate per-socket PUBLIC_STATE emit when room broadcast is active'
+  );
+});

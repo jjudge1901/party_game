@@ -30,6 +30,16 @@ function parseDemoRounds(value) {
   return 5;
 }
 
+function hasNestedKey(value, targetKey) {
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some((item) => hasNestedKey(item, targetKey));
+  if (Object.prototype.hasOwnProperty.call(value, targetKey)) return true;
+  for (const key of Object.keys(value)) {
+    if (hasNestedKey(value[key], targetKey)) return true;
+  }
+  return false;
+}
+
 function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS }) {
   const demoRooms = new Map(); // roomCode -> { hostSocketId, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
 
@@ -112,9 +122,8 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
     }
 
     if (hostSocket) {
-      const rawPublicJson = JSON.stringify(pub || {});
       const isVoting = Boolean(pub && pub.game && pub.game.phase === 'PROMPT_VOTE');
-      const leakedVotes = isVoting && rawPublicJson.includes('"votes"');
+      const leakedVotes = isVoting && hasNestedKey(pub, 'votes');
       hostSocket.emit(INSPECTOR_EVENT, {
         timestamp: snapshot.timestamp,
         roomCode: snapshot.roomCode,
