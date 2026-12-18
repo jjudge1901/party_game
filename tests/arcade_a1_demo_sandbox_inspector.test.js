@@ -116,3 +116,58 @@ test('A1 Demo UI: demo.html has TV bezel, Phone bezel, LOOK UP screen, and 3-cha
   assert.equal(html.includes('id="demoPhoneLookUp"'), true);
   assert.equal(/onclick=|onchange=|onsubmit=/i.test(html), false, 'demo.html must stay 100% CSP script-src self compliant');
 });
+
+test('C2: disconnecting a /demo host frees the roomManager slot, caps demo rooms, and blocks extra external joiners', () => {
+  const ns = createFakeNamespace();
+  const rm = createRoomManager({ namespace: ns });
+  const sandbox = createDemoSandbox({ roomManager: rm, namespace: ns, maxDemoRooms: 2 });
+
+  const tv1 = ns.makeSocket('c2-tv-1');
+  const phone1 = ns.makeSocket('c2-phone-1');
+  const intruder = ns.makeSocket('c2-intruder');
+
+  const s1 = sandbox.createDemoSession({ hostSocket: tv1 });
+  assert.equal(s1.ok, true);
+  assert.equal(rm.roomCount(), 1);
+
+  // First human seat binds cleanly
+  const firstJoin = rm.joinRoom({ socket: phone1, roomCode: s1.roomCode, name: 'You' });
+  assert.equal(firstJoin.ok, true);
+  assert.equal(sandbox.bindHumanSeat(s1.roomCode, firstJoin.seat.seatId), true);
+
+  // Second external joiner on the same demo room must be rejected & cannot overwrite humanSeatId
+  const secondJoin = rm.joinRoom({ socket: intruder, roomCode: s1.roomCode, name: 'Intruder' });
+  assert.equal(secondJoin.ok, false);
+  assert.equal(secondJoin.code, 'DEMO_ROOM_LOCKED');
+  assert.equal(sandbox.bindHumanSeat(s1.roomCode, 'seat_hijack'), false);
+
+  // Disconnecting the demo host must immediately delete the room from roomManager
+  sandbox.handleHostDisconnect(tv1.id);
+  assert.equal(sandbox.isDemoRoom(s1.roomCode), false);
+  assert.equal(rm.getRoom(s1.roomCode), null);
+  assert.equal(rm.roomCount(), 0);
+
+  // Separate demo room cap prevents demo traffic from exhausting MAX_ROOMS = 25 for real Hosts
+  const tv2 = ns.makeSocket('c2-tv-2');
+  const tv3 = ns.makeSocket('c2-tv-3');
+  const tv4 = ns.makeSocket('c2-tv-4');
+  assert.equal(sandbox.createDemoSession({ hostSocket: tv2 }).ok, true);
+  assert.equal(sandbox.createDemoSession({ hostSocket: tv3 }).ok, true);
+  const capped = sandbox.createDemoSession({ hostSocket: tv4 });
+  assert.equal(capped.ok, false);
+  assert.equal(capped.code, 'MAX_DEMO_ROOMS_REACHED');
+
+  // Authenticated Host can still create a real room even when demo cap is full
+  const realHost = ns.makeSocket('c2-real-host');
+  const realRoom = rm.createRoom({ hostSocket: realHost, hostUser: { id: 1, username: 'Host' } });
+  assert.equal(realRoom.ok, true);
+
+  // Idle demo rooms expire after 10 minutes while real Host rooms stay alive for 2 hours
+  const s2 = sandbox.createDemoSession({ hostSocket: ns.makeSocket('c2-tv-ttl') });
+  assert.equal(s2.ok, false, 'Still capped until idle demo rooms expire');
+  rm.pruneExpiredRooms(Date.now() + 11 * 60 * 1000);
+  assert.equal(rm.roomCount(), 1, 'Expired demo rooms pruned after 11m; real Host room stays alive');
+  assert.ok(rm.getRoom(realRoom.room.code), 'Real Host room survives 11m idle');
+  const sAfterPrune = sandbox.createDemoSession({ hostSocket: ns.makeSocket('c2-tv-after') });
+  assert.equal(sAfterPrune.ok, true, 'Demo slots reopen once expired demo rooms are pruned');
+});

@@ -15,6 +15,7 @@ const DEMO_BOTS = Object.freeze([
 
 const INSPECTOR_EVENT = 'arcade:inspectorEvent';
 const START_DEMO_EVENT = 'arcade:startDemo';
+const DEFAULT_MAX_DEMO_ROOMS = 10;
 
 function normalizeCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
@@ -29,7 +30,7 @@ function parseDemoRounds(value) {
   return 5;
 }
 
-function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1 }) {
+function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS }) {
   const demoRooms = new Map(); // roomCode -> { hostSocketId, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
 
   function clearRoomTimers(roomCode) {
@@ -42,6 +43,21 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
   function cleanupDemoRoom(roomCode) {
     clearRoomTimers(roomCode);
     demoRooms.delete(roomCode);
+    if (typeof roomManager.deleteRoom === 'function') {
+      roomManager.deleteRoom(roomCode);
+    }
+  }
+
+  function syncExpiredDemoRooms() {
+    if (typeof roomManager.pruneExpiredRooms === 'function') {
+      roomManager.pruneExpiredRooms();
+    }
+    for (const code of Array.from(demoRooms.keys())) {
+      if (!roomManager.getRoom(code)) {
+        clearRoomTimers(code);
+        demoRooms.delete(code);
+      }
+    }
   }
 
   function getSocketById(socketId) {
@@ -121,6 +137,14 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
     }
     if (rateLimiter) rateLimiter.recordFailure(clientIp);
 
+    syncExpiredDemoRooms();
+    if (hostSocket && hostSocket.id) {
+      handleHostDisconnect(hostSocket.id);
+    }
+    if (demoRooms.size >= maxDemoRooms) {
+      return { ok: false, code: 'MAX_DEMO_ROOMS_REACHED', error: 'Demo sandbox capacity reached. Please try again in a moment.' };
+    }
+
     // Public /demo NEVER enables spicy_18 (always safe weird_wild showcase prompts)
     const created = roomManager.createRoom({
       hostSocket,
@@ -162,7 +186,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
 
   function bindHumanSeat(roomCode, seatId) {
     const meta = demoRooms.get(normalizeCode(roomCode));
-    if (!meta) return false;
+    if (!meta || meta.humanSeatId) return false;
     meta.humanSeatId = seatId;
     return true;
   }

@@ -27,6 +27,7 @@ const wouldYouRather = require('../../public/shared/games/wouldYouRather');
 
 const MAX_ROOMS = 25;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
+const DEMO_ROOM_TTL_MS = 10 * 60 * 1000; // 10 minutes idle TTL for /demo rooms
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
 const PLAYER_ACTION_TYPES = new Set(['VOTE']);
 
@@ -81,11 +82,25 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     throw new Error('Unable to allocate unique 4-letter room code.');
   }
 
+  function deleteRoom(roomCode) {
+    const code = normalizeRoomCode(roomCode);
+    const room = rooms.get(code);
+    if (!room) return false;
+    if (room.timer) clearTimeout(room.timer);
+    rooms.delete(code);
+    for (const [sockId, mapping] of socketToRoom.entries()) {
+      if (mapping && mapping.roomCode === code) {
+        socketToRoom.delete(sockId);
+      }
+    }
+    return true;
+  }
+
   function pruneExpiredRooms(now = Date.now()) {
     for (const [code, room] of rooms.entries()) {
-      if (now - room.lastActivityAt > ROOM_TTL_MS) {
-        if (room.timer) clearTimeout(room.timer);
-        rooms.delete(code);
+      const ttl = room.isDemo ? DEMO_ROOM_TTL_MS : ROOM_TTL_MS;
+      if (now - room.lastActivityAt > ttl) {
+        deleteRoom(code);
       }
     }
   }
@@ -354,6 +369,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'INVALID_NAME', error: 'Please enter a player name.' };
     }
 
+    if (room.isDemo && !isBot) {
+      for (const existingSeat of room.seats.values()) {
+        if (!existingSeat.isBot) {
+          return { ok: false, code: 'DEMO_ROOM_LOCKED', error: 'Demo room already has its player seat.' };
+        }
+      }
+    }
+
     if (room.seats.size >= 12) {
       return { ok: false, code: 'ROOM_FULL', error: 'Room is full (max 12 players).' };
     }
@@ -594,7 +617,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
   return {
     MAX_ROOMS,
+    DEMO_ROOM_TTL_MS,
     createRoom,
+    deleteRoom,
+    pruneExpiredRooms,
     updateRoomConfig,
     joinRoom,
     rejoinRoom,
