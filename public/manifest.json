@@ -1,0 +1,10 @@
+{
+  "name": "GameArcade — Road Trip & Party Platform",
+  "short_name": "GameArcade",
+  "description": "Eyes-up multiplayer party platform with zero-signal CarPlay/Bluetooth road-trip audio mode.",
+  "start_url": "/arcade/car",
+  "display": "standalone",
+  "background_color": "#0a0e1a",
+  "theme_color": "#0a0e1a",
+  "icons": []
+}

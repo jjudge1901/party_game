@@ -7,7 +7,7 @@ version: "01"
 created: 2026-12-06
 updated: 2026-12-18
 tool:    antigravity
-r_id:    R14
+r_id:    R11
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -17,8 +17,8 @@ asana:   unlinked
 ## Original Spec Tickets (T#)
 - [x] **T1** (`0a9ef87`) — [2026-11-29] | Bug | Fix CRLF line-ending assumptions in `tests/audit_c5_audio_null_ctx.test.js:10` and `tests/playtest_3p_ux_fixes.test.js:15` (hardcoded `\n` string checks fail on Windows CRLF checkouts; normalize with `\r?\n`).
 - [x] **T2** (`709c3fe`) — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs.
-- [x] **T3** — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores. *(Verified `158/158` tests + smoke playtest; `server/gameManager.js` at `2,382 < 2,400` lines.)*
-- [ ] **T4** — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
+- [x] **T3** (`266feef`) — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores.
+- [x] **T4** — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence). *(Verified `161/161` tests + live `/arcade/car`, `/api/packs/*` allowlist, and idempotent `/api/arcade/sync-stats` probe.)*
 
 ## Approved Mid-Build Additions (A#)
 - [ ] **A1 [ADDED · 2026-12-18]** — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).

@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>GameArcade — Multiplayer Party Platform</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0a0e1a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -29,6 +31,7 @@
 
       <nav class="topbar-actions" aria-label="Primary actions">
         <span id="connectionPill" class="status-pill status-connecting">Connecting...</span>
+        <a href="/arcade/car" class="btn-ghost" title="Offline CarPlay / Bluetooth Road-Trip Mode">🚗 Car Mode</a>
         <a href="/wedge-wars/tv" class="btn-ghost" title="Launch Wedge Wars TV Display">Wedge Wars TV</a>
         <button id="hostAccountBtn" type="button" class="btn-ghost hidden"></button>
         <button id="logoutBtn" type="button" class="btn-ghost hidden">Sign Out</button>

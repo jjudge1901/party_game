@@ -11,6 +11,7 @@ process.on('unhandledRejection', (err) => {
 });
 
 const express = require('express');
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const os = require('os');
@@ -80,6 +81,9 @@ app.get('/arcade', (req, res) => {
 });
 app.get('/arcade/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
+});
+app.get('/arcade/car', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'car.html'));
 });
 app.get('/join/:code', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
@@ -307,6 +311,39 @@ app.delete('/api/profiles/:id', requireHostApi, (req, res) => {
 
 app.get('/api/rooms', requireHostApi, (req, res) => {
   res.json({ rooms: roomManager.listActiveRoomsForHost(req.arcadeHost.id) });
+});
+
+// Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite*)
+app.get('/api/packs/:file', (req, res) => {
+  const fileName = String(req.params.file || '');
+  if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
+    return res.status(400).json({ error: 'Invalid pack filename.' });
+  }
+  const fullPath = path.join(__dirname, '..', 'data', fileName);
+  if (!fs.existsSync(fullPath)) {
+    return res.status(404).json({ error: 'Pack not found.' });
+  }
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.sendFile(fullPath);
+});
+
+// Idempotent offline Car Mode stats sync (keyed by clientGameUuid UNIQUE)
+app.post('/api/arcade/sync-stats', requireHostApi, (req, res) => {
+  const { clientGameUuid, gameId, summary } = (req.body && typeof req.body === 'object') ? req.body : {};
+  try {
+    const result = arcadeDb.recordSyncedGame(req.arcadeHost.id, {
+      clientGameUuid,
+      gameId,
+      summary,
+    });
+    return res.status(result.duplicate ? 200 : 201).json({
+      ok: true,
+      duplicate: result.duplicate,
+      clientGameUuid: result.record.client_game_uuid,
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
 });
 
 app.get('/api/rooms/:code/qr', async (req, res) => {
