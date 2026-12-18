@@ -458,3 +458,29 @@ test('C6: joinRoom rejects mid-game late joiners with GAME_IN_PROGRESS while rej
   });
   assert.equal(rejoinRes.ok, true);
 });
+
+test('X6: rejoinRoom uses constant-time token compare & rate limits enumeration, and /api/rooms/:code/qr enforces joinRateLimiter', () => {
+  const ns = createFakeNamespace();
+  const limiter = auth.createRateLimiter({ max: 2, windowMs: 60_000 });
+  const rm = createRoomManager({ namespace: ns, joinRateLimiter: limiter });
+  const host = ns.makeSocket('x6-host');
+  const p1 = ns.makeSocket('x6-p1');
+  const attacker = ns.makeSocket('x6-attacker');
+
+  const created = rm.createRoom({ hostSocket: host, hostUser: { id: null, username: 'Host' } });
+  const j1 = rm.joinRoom({ socket: p1, roomCode: created.room.code, name: 'Alice' });
+
+  // Failed rejoin attempts must trigger joinRateLimiter
+  const bad1 = rm.rejoinRoom({ socket: attacker, roomCode: 'ZZZZ', seatId: 's1', reconnectToken: 'bad', clientIp: '198.51.100.7' });
+  const bad2 = rm.rejoinRoom({ socket: attacker, roomCode: created.room.code, seatId: j1.seat.seatId, reconnectToken: 'wrong', clientIp: '198.51.100.7' });
+  assert.equal(bad1.ok, false);
+  assert.equal(bad2.ok, false);
+  assert.equal(bad2.code, 'RATE_LIMITED');
+
+  // Verify roomManager.js uses constantTimeEquals for reconnectToken & server/index.js rate-limits /api/rooms/:code/qr
+  const rmSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'engine', 'roomManager.js'), 'utf8');
+  assert.equal(rmSrc.includes('constantTimeEquals'), true, 'rejoinRoom must use constantTimeEquals');
+  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+  const qrBlock = idxSrc.slice(idxSrc.indexOf("app.get('/api/rooms/:code/qr'"), idxSrc.indexOf("app.get('/api/rooms/:code/qr'") + 900);
+  assert.equal(qrBlock.includes('joinRateLimiter'), true, '/api/rooms/:code/qr must enforce joinRateLimiter');
+});

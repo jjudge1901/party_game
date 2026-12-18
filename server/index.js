@@ -368,9 +368,16 @@ app.post('/api/arcade/sync-stats', requireHostApi, (req, res) => {
 });
 
 app.get('/api/rooms/:code/qr', async (req, res) => {
+  const ip = auth.getClientIp(req);
+  if (joinRateLimiter.isBlocked(ip)) {
+    return res.status(429).json({ error: 'Too many invalid room code lookups. Wait 1 minute and try again.' });
+  }
   const code = String(req.params.code || '').trim().toUpperCase();
   const room = roomManager.getRoom(code);
-  if (!room) return res.status(404).json({ error: 'Room not found.' });
+  if (!room) {
+    joinRateLimiter.recordFailure(ip);
+    return res.status(404).json({ error: 'Room not found.' });
+  }
   const baseOrigin = auth.getPublicOrigin() || `http://${localIP}:${activePort}`;
   const joinUrl = `${baseOrigin}/join/${code}`;
   try {
@@ -501,12 +508,19 @@ if (arcadeNamespace) {
 
     safeArcadeOn(socket, ARCADE_EVENTS.REJOIN_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      const ip = auth.getClientIp(socket);
+      if (joinRateLimiter.isBlocked(ip)) {
+        const err = { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+        socket.emit(ARCADE_EVENTS.ERROR, err);
+        return reply(err);
+      }
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.rejoinRoom({
         socket,
         roomCode: data.roomCode,
         seatId: data.seatId,
         reconnectToken: data.reconnectToken,
+        clientIp: ip,
       });
       if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
       return reply(result.ok ? { ok: true, roomCode: result.room.code, seatId: result.seat.seatId } : result);

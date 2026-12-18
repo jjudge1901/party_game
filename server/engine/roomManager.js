@@ -24,6 +24,7 @@ const {
   sanitizeModifier,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
+const { constantTimeEquals } = require('../auth');
 
 const MAX_ROOMS = 25;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
@@ -447,13 +448,30 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     return { ok: true, room, seat };
   }
 
-  function rejoinRoom({ socket, roomCode, seatId, reconnectToken }) {
+  function rejoinRoom({ socket, roomCode, seatId, reconnectToken, clientIp = 'unknown' }) {
+    if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
+      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+    }
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
-    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    if (!room) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+      }
+      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    }
 
-    const seat = room.seats.get(seatId);
-    if (!seat || !reconnectToken || seat.reconnectToken !== reconnectToken) {
+    const seat = typeof seatId === 'string' ? room.seats.get(seatId) : null;
+    const validToken = Boolean(
+      seat &&
+      typeof reconnectToken === 'string' &&
+      reconnectToken.length > 0 &&
+      constantTimeEquals(reconnectToken, seat.reconnectToken)
+    );
+    if (!validToken) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+      }
       return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
     }
 
