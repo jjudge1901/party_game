@@ -63,3 +63,52 @@ test('S2: LifelineManager is decoupled from Wedge Wars socket-helpers and comput
   assert.equal(bonuses[0].bonusPoints, 100);
   assert.equal(players.get('p2').score, 300, 'computeHelperBonuses must be pure and not mutate helper.score');
 });
+
+test('S4: roomManager executes pluggable GamePlugin descriptors without hardcoded WYR logic and carOfflineRunner uses CAR_GAMES table', () => {
+  const customPlugin = {
+    id: 'mock_buzz',
+    allowedPlayerActions: new Set(['BUZZ']),
+    sanitizeMode: (mode) => (mode === 'blitz' ? 'blitz' : 'standard'),
+    selectItems: ({ count }) => Array.from({ length: count }, (_, i) => ({ id: `m_${i}` })),
+    createGameState: ({ seats, items, room }) => ({
+      phase: 'LIVE',
+      mode: room.mode,
+      seats,
+      items,
+      buzzedBy: null,
+    }),
+    reducer: {
+      applyAction: (st, act) => (act.type === 'BUZZ' ? Object.assign({}, st, { buzzedBy: act.seatId }) : st),
+      projectPublic: (st) => ({ phase: st.phase, buzzedBy: st.buzzedBy }),
+      projectPrivate: (st, seatId) => ({ screenMode: 'INPUT', seatId, wonBuzz: st.buzzedBy === seatId }),
+      projectMc: (st) => ({ phase: st.phase }),
+    },
+  };
+
+  const sockets = new Map();
+  const makeSock = (id) => {
+    const s = { id, emitted: [], emit(ev, payload) { this.emitted.push({ ev, payload }); } };
+    sockets.set(id, s);
+    return s;
+  };
+  const rm = createRoomManager({ namespace: { sockets }, plugins: { mock_buzz: customPlugin } });
+  const host = makeSock('s4-host');
+  const p1 = makeSock('s4-p1');
+  const p2 = makeSock('s4-p2');
+
+  const created = rm.createRoom({ hostSocket: host, gameId: 'mock_buzz', mode: 'blitz', totalRounds: 2 });
+  assert.equal(created.ok, true);
+  assert.equal(created.room.gameId, 'mock_buzz');
+  assert.equal(created.room.mode, 'blitz');
+
+  const j1 = rm.joinRoom({ socket: p1, roomCode: created.room.code, name: 'Alice' });
+  rm.joinRoom({ socket: p2, roomCode: created.room.code, name: 'Bob' });
+  assert.equal(rm.startGame({ socketId: host.id, roomCode: created.room.code }).ok, true);
+
+  const buzzRes = rm.applyPlayerAction({ socketId: p1.id, roomCode: created.room.code, action: { type: 'BUZZ' } });
+  assert.equal(buzzRes.ok, true, 'Custom plugin allowedPlayerActions must be honored by roomManager');
+  assert.equal(rm.getRoom(created.room.code).gameState.buzzedBy, j1.seat.seatId);
+
+  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
+  assert.equal(runnerSrc.includes('const CAR_GAMES'), true, 'carOfflineRunner.js must dispatch via CAR_GAMES descriptor map');
+});

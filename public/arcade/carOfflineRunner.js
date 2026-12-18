@@ -89,11 +89,128 @@
     }
   }
 
+  const CAR_GAMES = {
+    trivia_car: {
+      packUrl: '/api/packs/triviaPack.json',
+      getReducer: () => window.ArcadeGames.trivia_car,
+      buildInitialState({ pack, seats, tier, modifier, totalRounds }) {
+        const pool = (pack.questions || []).filter((q) => {
+          const isSpicy = Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18');
+          if (isSpicy && modifier !== 'spicy_18') return false;
+          return Array.isArray(q.tiers) && q.tiers.includes(tier);
+        });
+        const safeFallback = (pack.questions || []).filter((q) => !(Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18')));
+        const chosen = shuffle(pool.length > 0 ? pool : safeFallback);
+        return window.ArcadeGames.trivia_car.createInitialState({ seats, questions: chosen, tier, modifier, totalRounds });
+      },
+      renderGame({ pub, mc, stack }) {
+        $('carCategoryBadge').textContent = pub.category || 'Road Trip Trivia';
+        $('carPromptHeading').textContent = pub.question || '';
+        $('carHintBox').classList.toggle('hidden', !pub.hintText);
+        if (pub.hintText) $('carHintBox').textContent = `💡 Hint ${pub.hintLevel}: ${pub.hintText}`;
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const activeSeat = appState.gameState.seats[appState.activeSeatIndex % appState.gameState.seats.length];
+        (pub.options || []).forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `choice-tile ${idx % 2 === 0 ? 'choice-tile-a' : 'choice-tile-b'}`;
+          btn.disabled = pub.phase !== 'QUESTION';
+          btn.innerHTML = `<span class="choice-letter">${letters[idx] || (idx + 1)}</span><span class="choice-copy">${cfg.escapeHtml(opt)}</span>`;
+          btn.addEventListener('click', () => {
+            appState.gameState = appState.reducer.applyAction(appState.gameState, {
+              type: 'ANSWER_OPTION',
+              optionIndex: idx,
+              seatId: activeSeat.seatId,
+            });
+            appState.activeSeatIndex += 1;
+            renderPlayScreen();
+            speakCurrentState();
+          });
+          stack.appendChild(btn);
+        });
+
+        const isReveal = pub.phase === 'REVEAL';
+        $('carRevealBox').classList.toggle('hidden', !isReveal);
+        if (isReveal) {
+          $('carRevealTitle').textContent = pub.lastCorrect ? '✅ Correct! (+100 pts)' : `Answer: ${pub.correctAnswer}`;
+          $('carRevealSub').textContent = `Correct Answer: ${pub.correctAnswer}`;
+        }
+
+        $('carHintBtn').classList.toggle('hidden', !mc.canHint);
+        $('carRevealBtn').classList.toggle('hidden', !mc.canReveal);
+        $('carNextBtn').classList.toggle('hidden', !mc.canAdvance);
+        $('carNextBtn').textContent = `${mc.nextLabel} →`;
+      },
+    },
+    would_you_rather: {
+      packUrl: '/api/packs/wouldYouRatherPack.json',
+      getReducer: () => window.ArcadeGames.would_you_rather,
+      buildInitialState({ pack, seats, tier, modifier, totalRounds }) {
+        const pool = (pack.prompts || []).filter((p) => {
+          const isSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+          if (isSpicy && modifier !== 'spicy_18') return false;
+          if (modifier === 'spicy_18') return isSpicy;
+          return Array.isArray(p.tiers) && p.tiers.includes(tier);
+        });
+        const chosen = shuffle(pool.length > 0 ? pool : (pack.prompts || []).filter((p) => !(Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18'))));
+        return window.ArcadeGames.would_you_rather.createInitialState({
+          seats,
+          prompts: chosen,
+          mode: 'split_vote',
+          topology: 'car_mode',
+          tier,
+          modifier,
+          totalRounds,
+        });
+      },
+      renderGame({ pub, mc, stack }) {
+        $('carCategoryBadge').textContent = (pub.prompt && pub.prompt.category) || 'Car Dilemma';
+        $('carPromptHeading').textContent = 'Would You Rather…';
+        $('carHintBox').classList.add('hidden');
+
+        const seat = appState.gameState.seats[0];
+        ['A', 'B'].forEach((letter) => {
+          const text = letter === 'A' ? pub.prompt.optionA : pub.prompt.optionB;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `choice-tile ${letter === 'A' ? 'choice-tile-a' : 'choice-tile-b'}`;
+          btn.disabled = pub.phase !== 'PROMPT_VOTE';
+          btn.innerHTML = `<span class="choice-letter">${letter}</span><span class="choice-copy">${cfg.escapeHtml(text)}</span>`;
+          btn.addEventListener('click', () => {
+            appState.gameState = appState.reducer.applyAction(appState.gameState, {
+              type: 'VOTE',
+              seatId: seat.seatId,
+              choice: letter,
+            });
+            appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'REVEAL_NOW' });
+            renderPlayScreen();
+            speakCurrentState();
+          });
+          stack.appendChild(btn);
+        });
+
+        const isReveal = pub.phase === 'REVEAL_DEBATE' && pub.reveal;
+        $('carRevealBox').classList.toggle('hidden', !isReveal);
+        if (isReveal) {
+          $('carRevealTitle').textContent = pub.reveal.headline;
+          $('carRevealSub').textContent = pub.reveal.debatePrompt;
+        }
+        $('carHintBtn').classList.add('hidden');
+        $('carRevealBtn').classList.toggle('hidden', pub.phase !== 'PROMPT_VOTE');
+        $('carNextBtn').classList.toggle('hidden', pub.phase !== 'REVEAL_DEBATE');
+        $('carNextBtn').textContent = `${mc.nextLabel} →`;
+      },
+    },
+  };
+
+  function getCarGamePlugin(gameId) {
+    return Object.prototype.hasOwnProperty.call(CAR_GAMES, gameId) ? CAR_GAMES[gameId] : CAR_GAMES.trivia_car;
+  }
+
   async function loadPack(gameId) {
     if (appState.packs[gameId]) return appState.packs[gameId];
-    const url = gameId === 'would_you_rather'
-      ? '/api/packs/wouldYouRatherPack.json'
-      : '/api/packs/triviaPack.json';
+    const url = getCarGamePlugin(gameId).packUrl;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Could not load cached pack (${url})`);
     const data = await res.json();
@@ -193,82 +310,7 @@
     const stack = $('carOptionsStack');
     stack.innerHTML = '';
 
-    if (appState.gameId === 'trivia_car') {
-      $('carCategoryBadge').textContent = pub.category || 'Road Trip Trivia';
-      $('carPromptHeading').textContent = pub.question || '';
-      $('carHintBox').classList.toggle('hidden', !pub.hintText);
-      if (pub.hintText) $('carHintBox').textContent = `💡 Hint ${pub.hintLevel}: ${pub.hintText}`;
-
-      const letters = ['A', 'B', 'C', 'D'];
-      const activeSeat = appState.gameState.seats[appState.activeSeatIndex % appState.gameState.seats.length];
-      (pub.options || []).forEach((opt, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `choice-tile ${idx % 2 === 0 ? 'choice-tile-a' : 'choice-tile-b'}`;
-        btn.disabled = pub.phase !== 'QUESTION';
-        btn.innerHTML = `<span class="choice-letter">${letters[idx] || (idx + 1)}</span><span class="choice-copy">${cfg.escapeHtml(opt)}</span>`;
-        btn.addEventListener('click', () => {
-          appState.gameState = appState.reducer.applyAction(appState.gameState, {
-            type: 'ANSWER_OPTION',
-            optionIndex: idx,
-            seatId: activeSeat.seatId,
-          });
-          appState.activeSeatIndex += 1;
-          renderPlayScreen();
-          speakCurrentState();
-        });
-        stack.appendChild(btn);
-      });
-
-      const isReveal = pub.phase === 'REVEAL';
-      $('carRevealBox').classList.toggle('hidden', !isReveal);
-      if (isReveal) {
-        $('carRevealTitle').textContent = pub.lastCorrect ? '✅ Correct! (+100 pts)' : `Answer: ${pub.correctAnswer}`;
-        $('carRevealSub').textContent = `Correct Answer: ${pub.correctAnswer}`;
-      }
-
-      $('carHintBtn').classList.toggle('hidden', !mc.canHint);
-      $('carRevealBtn').classList.toggle('hidden', !mc.canReveal);
-      $('carNextBtn').classList.toggle('hidden', !mc.canAdvance);
-      $('carNextBtn').textContent = `${mc.nextLabel} →`;
-    } else {
-      // Would You Rather offline Car Debate mode
-      $('carCategoryBadge').textContent = (pub.prompt && pub.prompt.category) || 'Car Dilemma';
-      $('carPromptHeading').textContent = 'Would You Rather…';
-      $('carHintBox').classList.add('hidden');
-
-      const seat = appState.gameState.seats[0];
-      ['A', 'B'].forEach((letter) => {
-        const text = letter === 'A' ? pub.prompt.optionA : pub.prompt.optionB;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `choice-tile ${letter === 'A' ? 'choice-tile-a' : 'choice-tile-b'}`;
-        btn.disabled = pub.phase !== 'PROMPT_VOTE';
-        btn.innerHTML = `<span class="choice-letter">${letter}</span><span class="choice-copy">${cfg.escapeHtml(text)}</span>`;
-        btn.addEventListener('click', () => {
-          appState.gameState = appState.reducer.applyAction(appState.gameState, {
-            type: 'VOTE',
-            seatId: seat.seatId,
-            choice: letter,
-          });
-          appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'REVEAL_NOW' });
-          renderPlayScreen();
-          speakCurrentState();
-        });
-        stack.appendChild(btn);
-      });
-
-      const isReveal = pub.phase === 'REVEAL_DEBATE' && pub.reveal;
-      $('carRevealBox').classList.toggle('hidden', !isReveal);
-      if (isReveal) {
-        $('carRevealTitle').textContent = pub.reveal.headline;
-        $('carRevealSub').textContent = pub.reveal.debatePrompt;
-      }
-      $('carHintBtn').classList.add('hidden');
-      $('carRevealBtn').classList.toggle('hidden', pub.phase !== 'PROMPT_VOTE');
-      $('carNextBtn').classList.toggle('hidden', pub.phase !== 'REVEAL_DEBATE');
-      $('carNextBtn').textContent = `${mc.nextLabel} →`;
-    }
+    getCarGamePlugin(appState.gameId).renderGame({ pub, mc, stack });
   }
 
   async function startCarGame(ev) {
@@ -290,39 +332,12 @@
     }));
 
     try {
+      const plugin = getCarGamePlugin(gameId);
       const pack = await loadPack(gameId);
       appState.gameId = gameId;
       appState.activeSeatIndex = 0;
-
-      if (gameId === 'trivia_car') {
-        appState.reducer = window.ArcadeGames.trivia_car;
-        const pool = (pack.questions || []).filter((q) => {
-          const isSpicy = Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18');
-          if (isSpicy && modifier !== 'spicy_18') return false;
-          return Array.isArray(q.tiers) && q.tiers.includes(tier);
-        });
-        const safeFallback = (pack.questions || []).filter((q) => !(Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18')));
-        const chosen = shuffle(pool.length > 0 ? pool : safeFallback);
-        appState.gameState = appState.reducer.createInitialState({ seats, questions: chosen, tier, modifier, totalRounds });
-      } else {
-        appState.reducer = window.ArcadeGames.would_you_rather;
-        const pool = (pack.prompts || []).filter((p) => {
-          const isSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-          if (isSpicy && modifier !== 'spicy_18') return false;
-          if (modifier === 'spicy_18') return isSpicy;
-          return Array.isArray(p.tiers) && p.tiers.includes(tier);
-        });
-        const chosen = shuffle(pool.length > 0 ? pool : pack.prompts.filter((p) => !p.modifiers.includes('spicy_18')));
-        appState.gameState = appState.reducer.createInitialState({
-          seats,
-          prompts: chosen,
-          mode: 'split_vote',
-          topology: 'car_mode',
-          tier,
-          modifier,
-          totalRounds,
-        });
-      }
+      appState.reducer = plugin.getReducer();
+      appState.gameState = plugin.buildInitialState({ pack, seats, tier, modifier, totalRounds });
 
       const wake = await audio.requestWakeLock();
       $('carWakePill').textContent = wake.active ? 'WakeLock: Active' : 'WakeLock: Standard';
