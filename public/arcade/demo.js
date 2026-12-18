@@ -19,9 +19,30 @@
     publicState: null,
     privateState: null,
     mcState: null,
+    latestInspectorEvent: null,
     packetCount: 0,
     eventLog: [],
   };
+
+  let pendingTvRender = false;
+  let pendingPhoneRender = false;
+  let demoRenderQueued = false;
+
+  function scheduleDemoRender(tvDirty, phoneDirty) {
+    if (tvDirty) pendingTvRender = true;
+    if (phoneDirty) pendingPhoneRender = true;
+    if (demoRenderQueued) return;
+    demoRenderQueued = true;
+    Promise.resolve().then(() => {
+      demoRenderQueued = false;
+      const runTv = pendingTvRender;
+      const runPhone = pendingPhoneRender;
+      pendingTvRender = false;
+      pendingPhoneRender = false;
+      if (runTv) renderTv();
+      if (runPhone) renderPhone();
+    });
+  }
 
   function disconnectBoth() {
     if (state.phoneSocket) {
@@ -178,13 +199,22 @@
     }
   }
 
-  function renderInspector(ev) {
-    state.packetCount += 1;
-    $('packetCounterBadge').textContent = String(state.packetCount);
-
+  function renderInspectorJson(ev) {
+    if (!ev) return;
     $('jsonPublic').textContent = JSON.stringify(ev.publicBoardState, null, 2);
     $('jsonPrivate').textContent = JSON.stringify(ev.privatePlayerState, null, 2);
     $('jsonMc').textContent = JSON.stringify(ev.mcControlState, null, 2);
+  }
+
+  function renderInspector(ev) {
+    state.packetCount += 1;
+    state.latestInspectorEvent = ev;
+    $('packetCounterBadge').textContent = String(state.packetCount);
+
+    const drawer = $('inspectorDrawer');
+    if (!drawer || !drawer.classList.contains('hidden')) {
+      renderInspectorJson(ev);
+    }
 
     const assertions = ev.securityAssertions || {};
     const leakPill = $('assertNoLeakPill');
@@ -213,6 +243,7 @@
     state.publicState = null;
     state.privateState = null;
     state.mcState = null;
+    state.latestInspectorEvent = null;
     state.packetCount = 0;
     state.eventLog = [];
     $('packetCounterBadge').textContent = '0';
@@ -226,14 +257,13 @@
     tvSocket.on(ARCADE_EVENTS.PUBLIC_STATE, (pub) => {
       if (seq !== state.sessionSeq) return;
       state.publicState = pub;
-      renderTv();
-      renderPhone();
+      scheduleDemoRender(true, true);
     });
 
     tvSocket.on(ARCADE_EVENTS.MC_STATE, (mc) => {
       if (seq !== state.sessionSeq) return;
       state.mcState = mc;
-      renderTv();
+      scheduleDemoRender(true, false);
     });
 
     tvSocket.on('arcade:inspectorEvent', (ev) => {
@@ -264,7 +294,7 @@
         phoneSocket.on(ARCADE_EVENTS.PRIVATE_STATE, (priv) => {
           if (seq !== state.sessionSeq) return;
           state.privateState = priv;
-          renderPhone();
+          scheduleDemoRender(false, true);
         });
 
         phoneSocket.once('connect', () => {
@@ -300,6 +330,9 @@
       const drawer = $('inspectorDrawer');
       const nowHidden = drawer.classList.toggle('hidden');
       $('toggleInspectorBtn').setAttribute('aria-expanded', String(!nowHidden));
+      if (!nowHidden && state.latestInspectorEvent) {
+        renderInspectorJson(state.latestInspectorEvent);
+      }
     });
 
     $('demoVoteABtn').addEventListener('click', () => {

@@ -154,6 +154,20 @@
     }
   }
 
+  let renderScheduled = false;
+  function scheduleRender() {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    Promise.resolve().then(() => {
+      renderScheduled = false;
+      if (state.role === 'host') {
+        renderHostRoom();
+      } else if (state.role === 'player') {
+        renderPlayerRoom();
+      }
+    });
+  }
+
   function connectSocket() {
     if (state.socket) {
       state.socket.disconnect();
@@ -205,24 +219,22 @@
 
     socket.on(ARCADE_EVENTS.PUBLIC_STATE, (pub) => {
       state.publicState = pub;
-      if (state.role === 'host') {
-        renderHostRoom();
-      } else if (state.role === 'player') {
-        renderPlayerRoom();
+      if (state.role === 'host' || state.role === 'player') {
+        scheduleRender();
       }
     });
 
     socket.on(ARCADE_EVENTS.PRIVATE_STATE, (priv) => {
       state.privateState = priv;
       if (state.role === 'player') {
-        renderPlayerRoom();
+        scheduleRender();
       }
     });
 
     socket.on(ARCADE_EVENTS.MC_STATE, (mc) => {
       state.mcState = mc;
       if (state.role === 'host') {
-        renderHostRoom();
+        scheduleRender();
       }
     });
   }

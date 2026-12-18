@@ -120,3 +120,110 @@ test('C8: /arcade logout and profile fetch handlers catch network errors without
   await assert.doesNotReject(() => deleteHandler(fakeEvent));
   assert.ok(getEl('toastBanner').textContent.length > 0, 'Delete profile error must show user toast');
 });
+
+test('P5: /arcade coalesces back-to-back channel renders and /demo skips JSON.stringify while inspector is hidden', async () => {
+  // 1. /arcade coalesces back-to-back PUBLIC_STATE + MC_STATE into a single host render pass
+  const { getEl, sockets } = createArcadeHarness();
+  const sock = sockets[0];
+  let roomCodeWrites = 0;
+  let roomCodeVal = '';
+  Object.defineProperty(getEl('hostRoomCode'), 'textContent', {
+    get() { return roomCodeVal; },
+    set(v) { roomCodeWrites += 1; roomCodeVal = v; },
+  });
+
+  // Switch role to host via createRoomForm submit
+  getEl('launchGameSelect').value = 'would_you_rather';
+  getEl('launchModeSelect').value = 'split_vote';
+  getEl('launchTopologySelect').value = 'living_room';
+  getEl('launchTierSelect').value = 'adult_standard';
+  getEl('launchModifierSelect').value = 'classic';
+  getEl('launchRoundsSelect').value = '5';
+  getEl('createRoomForm').getListener('submit')({ preventDefault() {} });
+  sock.emits[0].ack({ ok: true, roomCode: 'ABCD' });
+
+  const pub = { roomCode: 'ABCD', status: 'LOBBY', topology: 'living_room', tier: 'adult_standard', modifier: 'classic', seats: [], game: null };
+  const mc = { roomCode: 'ABCD', status: 'LOBBY', canStart: false, game: null };
+  sock.fireServer(arcadeConfig.ARCADE_EVENTS.PUBLIC_STATE, pub);
+  sock.fireServer(arcadeConfig.ARCADE_EVENTS.MC_STATE, mc);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(roomCodeWrites, 1, 'Back-to-back PUBLIC_STATE + MC_STATE must coalesce into 1 DOM render');
+
+  // 2. /demo skips JSON.stringify while #inspectorDrawer is hidden, then populates when toggled open
+  const demoSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'demo.js'), 'utf8');
+  const demoEls = new Map();
+  function getDemoEl(id) {
+    if (!demoEls.has(id)) {
+      const classes = new Set(id === 'inspectorDrawer' ? ['hidden'] : []);
+      const listeners = new Map();
+      demoEls.set(id, {
+        id,
+        value: id === 'demoTopologySelect' ? 'living_room' : 'split_vote',
+        textContent: '',
+        innerHTML: '',
+        style: {},
+        className: '',
+        classList: {
+          add(c) { classes.add(c); },
+          remove(c) { classes.delete(c); },
+          toggle(c, force) {
+            const on = force === undefined ? !classes.has(c) : Boolean(force);
+            if (on) classes.add(c);
+            else classes.delete(c);
+            return on;
+          },
+          contains(c) { return classes.has(c); },
+        },
+        setAttribute() {},
+        addEventListener(ev, fn) { listeners.set(ev, fn); },
+        trigger(ev) { const fn = listeners.get(ev); if (fn) fn(); },
+      });
+    }
+    return demoEls.get(id);
+  }
+  const demoSocks = [];
+  let stringifyCalls = 0;
+  const countedJson = {
+    stringify(...args) { stringifyCalls += 1; return JSON.stringify(...args); },
+    parse: JSON.parse,
+  };
+  vm.runInNewContext(demoSrc, {
+    window: {
+      ArcadeConfig: arcadeConfig,
+      io() {
+        const s = new EventEmitter();
+        s.disconnect = () => {};
+        const orig = s.emit.bind(s);
+        s.emit = () => {};
+        s.fireServer = (ev, ...args) => orig(ev, ...args);
+        demoSocks.push(s);
+        return s;
+      },
+    },
+    document: { getElementById: getDemoEl },
+    console,
+    Date,
+    Set,
+    Map,
+    JSON: countedJson,
+    String,
+    Promise,
+    queueMicrotask,
+  });
+
+  demoSocks[0].fireServer('arcade:inspectorEvent', {
+    timestamp: Date.now(),
+    phase: 'PROMPT_VOTE',
+    publicBoardState: { roomCode: 'DEMO' },
+    privatePlayerState: { screenMode: 'INPUT' },
+    mcControlState: { canStart: false },
+    securityAssertions: { zeroUnrevealedVotesInPublic: true, lookUpLockActive: false },
+  });
+  assert.equal(stringifyCalls, 0, 'Hidden inspector drawer must not run JSON.stringify on incoming packets');
+
+  // Toggling inspector open flushes the latest snapshot once
+  getDemoEl('toggleInspectorBtn').trigger('click');
+  assert.equal(stringifyCalls, 3, 'Opening inspector drawer must render the 3 channel JSON panes');
+  assert.equal(getDemoEl('jsonPublic').textContent.includes('"DEMO"'), true);
+});
