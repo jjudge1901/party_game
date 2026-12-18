@@ -124,8 +124,9 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
   return parts.join('; ');
 }
 
-function createRateLimiter({ max, windowMs }) {
+function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {
   const hits = new Map();
+  let lastSweepAt = 0;
 
   function prune(key, now) {
     const list = hits.get(key);
@@ -136,34 +137,68 @@ function createRateLimiter({ max, windowMs }) {
     return kept;
   }
 
+  function sweep(now = Date.now()) {
+    for (const [key, list] of hits.entries()) {
+      const kept = list.filter((ts) => now - ts < windowMs);
+      if (kept.length === 0) hits.delete(key);
+      else if (kept.length !== list.length) hits.set(key, kept);
+    }
+    lastSweepAt = now;
+  }
+
   return {
-    isBlocked(key) {
-      const now = Date.now();
+    isBlocked(key, now = Date.now()) {
+      if (now - lastSweepAt >= windowMs) sweep(now);
       return prune(String(key || 'unknown'), now).length >= max;
     },
-    recordFailure(key) {
-      const now = Date.now();
+    recordFailure(key, now = Date.now()) {
+      if (now - lastSweepAt >= windowMs || hits.size >= maxKeys) {
+        sweep(now);
+      }
       const k = String(key || 'unknown');
       const list = prune(k, now);
       list.push(now);
+      hits.delete(k);
       hits.set(k, list);
+      while (hits.size > maxKeys) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        hits.delete(oldestKey);
+      }
       return { count: list.length, blocked: list.length >= max };
     },
     reset(key) {
       hits.delete(String(key || 'unknown'));
     },
+    sweep,
     size() {
       return hits.size;
     },
   };
 }
 
-function getClientIp(reqOrSocket) {
+function getTrustedProxyHops(env = process.env) {
+  const raw = env && env.TRUST_PROXY !== undefined ? String(env.TRUST_PROXY).trim() : '';
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  return 1;
+}
+
+function getClientIp(reqOrSocket, env = process.env) {
   if (!reqOrSocket) return 'unknown';
   if (reqOrSocket.ip) return String(reqOrSocket.ip);
   const headers = (reqOrSocket.headers || (reqOrSocket.handshake && reqOrSocket.handshake.headers) || {});
-  if (isCloudMode() && headers['x-forwarded-for']) {
-    return String(headers['x-forwarded-for']).split(',')[0].trim();
+  if (isCloudMode(env)) {
+    const flyIp = typeof headers['fly-client-ip'] === 'string' ? headers['fly-client-ip'].trim() : '';
+    if (flyIp) return flyIp;
+    const xff = typeof headers['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'] : '';
+    if (xff) {
+      const parts = xff.split(',').map((part) => part.trim()).filter(Boolean);
+      if (parts.length > 0) {
+        const hops = getTrustedProxyHops(env);
+        return parts[Math.max(0, parts.length - hops)];
+      }
+    }
   }
   if (reqOrSocket.socket && reqOrSocket.socket.remoteAddress) {
     return String(reqOrSocket.socket.remoteAddress);

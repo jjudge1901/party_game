@@ -332,3 +332,53 @@ test('X2: applyPlayerAction blocks Host actions (END_GAME/REVEAL_NOW/NEXT_ROUND)
   assert.equal(hostReveal.ok, true);
   assert.equal(rm.getRoom(created.room.code).gameState.phase, 'REVEAL_DEBATE');
 });
+
+test('X4: getClientIp uses rightmost trusted proxy hop / fly-client-ip and rate limiter bounds & sweeps hits Map', () => {
+  // Cloud mode with TRUST_PROXY=1 must ignore attacker-spoofed leftmost X-Forwarded-For entry
+  const spoofedSocket = {
+    handshake: {
+      headers: { 'x-forwarded-for': '1.1.1.1, 203.0.113.9' },
+      address: '10.0.0.1',
+    },
+  };
+  const origTrustProxy = process.env.TRUST_PROXY;
+  try {
+    process.env.TRUST_PROXY = '1';
+    assert.equal(auth.getClientIp(spoofedSocket), '203.0.113.9');
+  } finally {
+    if (origTrustProxy === undefined) delete process.env.TRUST_PROXY;
+    else process.env.TRUST_PROXY = origTrustProxy;
+  }
+  assert.equal(auth.getClientIp(spoofedSocket, { TRUST_PROXY: '1' }), '203.0.113.9');
+
+  // Prefers trusted Fly platform header when present in cloud mode
+  const flySocket = {
+    handshake: {
+      headers: { 'fly-client-ip': '198.51.100.42', 'x-forwarded-for': '1.1.1.1, 203.0.113.9' },
+      address: '10.0.0.1',
+    },
+  };
+  assert.equal(auth.getClientIp(flySocket, { TRUST_PROXY: '1' }), '198.51.100.42');
+
+  // LAN mode ignores X-Forwarded-For completely
+  const lanSocket = {
+    handshake: {
+      headers: { 'x-forwarded-for': '1.1.1.1, 203.0.113.9' },
+      address: '192.168.1.50',
+    },
+  };
+  assert.equal(auth.getClientIp(lanSocket, {}), '192.168.1.50');
+
+  // Rate limiter evicts expired entries and strictly caps Map size to maxKeys
+  const limiter = auth.createRateLimiter({ max: 2, windowMs: 1000, maxKeys: 3 });
+  const t0 = 10_000;
+  limiter.recordFailure('ip-1', t0);
+  limiter.recordFailure('ip-2', t0);
+  limiter.recordFailure('ip-3', t0);
+  limiter.recordFailure('ip-4', t0);
+  assert.ok(limiter.size() <= 3, `Expected bounded hits Map <= 3, got ${limiter.size()}`);
+
+  // After window elapses, recording a new key sweeps stale unqueried keys
+  limiter.recordFailure('ip-fresh', t0 + 2000);
+  assert.equal(limiter.size(), 1, 'Expired unqueried keys must be swept after windowMs');
+});
