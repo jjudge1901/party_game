@@ -12,6 +12,8 @@ const EVENTS = {
   PLAYER_WEDGE_PICK: 'player:wedgePick',
   PLAYER_WAGER: 'player:wager',
   PLAYER_FINAL_ANSWER: 'player:finalAnswer',
+  PLAYER_USE_HINT: 'player:useHint',
+  PLAYER_PHONE_FRIEND: 'player:phoneFriend',
 
   // Host → Server
   HOST_START_GAME: 'host:startGame',
@@ -53,6 +55,9 @@ const EVENTS = {
   GAME_WEDGE_AWARDED: 'game:wedgeAwarded',
   GAME_GRAB_BAG_TURN: 'game:grabBagTurn',
   GAME_GRAB_BAG_PICK: 'game:grabBagPick',
+  GAME_HINT_GRANTED: 'game:hintGranted',
+  GAME_PHONE_FRIEND_ACTIVE: 'game:phoneFriendActive',
+  GAME_LIFELINE_UPDATE: 'game:lifelineUpdate',
 
   // Lobby
   LOBBY_UPDATE: 'lobby:update',

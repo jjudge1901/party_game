@@ -584,6 +584,18 @@ io.on('connection', (socket) => {
     gameManager.submitFinalAnswer(socket.id, answer);
   });
 
+  // Rubber-band Lifelines (Hint & Co-op Phone-a-Friend)
+  socket.on(EVENTS.PLAYER_USE_HINT, () => {
+    if (imposterManager.isActive()) return;
+    gameManager.handleUseHint(socket.id);
+  });
+
+  socket.on(EVENTS.PLAYER_PHONE_FRIEND, (payload) => {
+    if (imposterManager.isActive()) return;
+    const helperId = (payload && typeof payload === 'object') ? payload.helperId : payload;
+    gameManager.handlePhoneAFriend(socket.id, helperId);
+  });
+
   // ── Imposter Player Events ──
   socket.on(IMPOSTER_EVENTS.PLAYER_READY, () => {
     imposterManager.handlePlayerReady(socket.id);

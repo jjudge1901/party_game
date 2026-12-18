@@ -17,6 +17,7 @@ const {
 const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
 const FinalWagerController = require('./finalWager');
+const { LifelineManager } = require('./engine/lifelines');
 
 // Round type modules
 const roundTypeModules = {
@@ -88,6 +89,7 @@ class GameManager {
     this.finalWager = new FinalWagerController(this);
     this.finalWagerEnabled = false;
     this.finalWagerCompleted = false;
+    this.lifelines = new LifelineManager();
   }
 
   // ───────────────────────────────────────────────────────────
@@ -330,6 +332,7 @@ class GameManager {
     remapMap(this.playerCategoryPicks);
     remapMap(this.closeCallShuffleMaps);
     remapMap(this.lastRevealVerdicts);
+    this.lifelines.rebindPlayerId(oldId, newId);
     this.correctAnswerOrder = this.correctAnswerOrder.map(id => (id === oldId ? newId : id));
     if (this.stealSpotlightPlayerId === oldId) this.stealSpotlightPlayerId = newId;
     if (this.stealBuzzWinnerId === oldId) this.stealBuzzWinnerId = newId;
@@ -477,6 +480,8 @@ class GameManager {
       }
 
       console.log(`Game started: ${this.totalRounds} rounds, ${this.difficulty} difficulty${this.offlineFallbackActive ? ' (offline bank fallback)' : ''}`);
+      this.lifelines.initForGame(this.players, this.difficulty);
+      this.lifelines.emitWalletsToPlayers(this);
       this.startRound();
     } catch (err) {
       if (epoch !== this.sessionEpoch) return;
@@ -595,6 +600,7 @@ class GameManager {
     this.stealSpotlightPlayerId = null;
     this.stealBuzzWinnerId = null;
     this.stealAttempted = false;
+    this.lifelines.resetQuestion();
 
     const questionData = questions[this.currentQuestionIndex];
 
@@ -972,6 +978,7 @@ class GameManager {
       }
     }
 
+    const helperBonuses = this.lifelines.resolveHelperBonuses({ results, players: this.players });
     // Build reveal payload (give Free Text 10s for host to review & override)
     const revealMs = roundData.roundType === 'freeText' ? 10000 : 5000;
     const revealPayload = {
@@ -979,6 +986,7 @@ class GameManager {
       category: this._normalizeCategoryId(questionData.category) || roundData.category,
       questionNumber: this.currentQuestionIndex + 1,
       results,
+      helperBonuses,
       correctAnswer: this._getCorrectAnswerDisplay(questionData, roundData.roundType),
       scores: this._getScoreboard(),
       autoAdvanceMs: revealMs,
@@ -1100,6 +1108,9 @@ class GameManager {
     }
   }
 
+  handleUseHint(playerId) { return this.lifelines.handleGameManagerHint(this, playerId); }
+  handlePhoneAFriend(callerId, helperId) { return this.lifelines.handleGameManagerPhoneFriend(this, callerId, helperId); }
+
   endRound() {
     this.state = GAME_STATES.ROUND_RESULTS;
     this._clearTimer();
@@ -1139,6 +1150,8 @@ class GameManager {
     }
 
     const roundData = this.questions.rounds[this.currentRound];
+    const lifelineRefills = this.lifelines.replenishAfterRound({ players: this.players, roundNumber: this.currentRound + 1 });
+    this.lifelines.emitWalletsToPlayers(this, lifelineRefills);
     const roundTypeDef = ROUND_TYPES.find(rt => rt.id === roundData.roundType);
     const scoreboard = this._getScoreboard();
 
@@ -1376,6 +1389,7 @@ class GameManager {
     this.stealSpotlightPlayerId = null;
     this.stealBuzzWinnerId = null;
     this.stealAttempted = false;
+    this.lifelines.resetQuestion();
     this.isPaused = false;
     this.lastRoundIntroPayload = null;
     this.lastHostQuestionPayload = null;

@@ -532,6 +532,7 @@
   // ════════════════════════════════════════════════════════════
   function connectSocket() {
     socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 1000 });
+    window.__wwPlayerSocket = socket;
 
     socket.on('connect', function () {
       state.connected = true;
