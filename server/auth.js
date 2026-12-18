@@ -25,9 +25,29 @@ function getPublicOrigin(env = process.env) {
   return raw.replace(/\/+$/, '');
 }
 
+const PLACEHOLDER_SESSION_SECRETS = new Set([
+  'change_me_in_production_32_chars',
+  'your_session_secret_here',
+  'secret_key_change_me',
+]);
+
+function isPlaceholderSessionSecret(secret) {
+  const lower = String(secret || '').trim().toLowerCase();
+  if (!lower) return false;
+  return PLACEHOLDER_SESSION_SECRETS.has(lower) || /^change[_-]?me/.test(lower);
+}
+
 function getSessionSecret(env = process.env, fallbackSecret) {
-  if (env.SESSION_SECRET && String(env.SESSION_SECRET).trim().length >= 16) {
-    return String(env.SESSION_SECRET).trim();
+  const raw = env && typeof env.SESSION_SECRET === 'string' ? env.SESSION_SECRET.trim() : '';
+  const isPlaceholder = isPlaceholderSessionSecret(raw);
+  if (raw.length >= 16 && !isPlaceholder) {
+    return raw;
+  }
+  if (isCloudMode(env)) {
+    throw new Error('SESSION_SECRET must be set to a unique >= 16-character secret in cloud mode (placeholder values are rejected).');
+  }
+  if (isPlaceholder) {
+    console.warn('[Auth] Placeholder SESSION_SECRET detected; using ephemeral random secret for this LAN session.');
   }
   return fallbackSecret;
 }
@@ -38,10 +58,10 @@ function constantTimeEquals(a, b) {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function verifyInviteCode(supplied, expected) {
-  const exp = String(expected || '').trim();
-  if (!exp) return true; // Local LAN convenience when HOST_INVITE_CODE is unset
-  const sup = String(supplied || '').trim();
+function verifyInviteCode(supplied, expected, { cloudMode = false } = {}) {
+  const exp = typeof expected === 'string' ? expected.trim() : '';
+  if (!exp) return !cloudMode; // Local LAN convenience only; cloud mode fails closed
+  const sup = typeof supplied === 'string' ? supplied.trim() : '';
   if (!sup) return false;
   return constantTimeEquals(sup, exp);
 }

@@ -230,7 +230,7 @@ app.get('/api/auth/me', (req, res) => {
   res.json({
     authenticated: Boolean(host),
     cloudMode: auth.isCloudMode(),
-    inviteRequired: Boolean(process.env.HOST_INVITE_CODE && String(process.env.HOST_INVITE_CODE).trim()),
+    inviteRequired: auth.isCloudMode() || Boolean(process.env.HOST_INVITE_CODE && String(process.env.HOST_INVITE_CODE).trim()),
     host: host ? { id: host.id, username: host.username, dailyTokens: host.daily_tokens } : null,
     profiles: host ? arcadeDb.listProfiles(host.id) : [],
   });
@@ -242,8 +242,12 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(429).json({ error: 'Too many failed auth attempts. Wait 15 minutes and try again.' });
   }
   const { username, password, inviteCode } = (req.body && typeof req.body === 'object') ? req.body : {};
-  const expectedInvite = process.env.HOST_INVITE_CODE || '';
-  if (!auth.verifyInviteCode(inviteCode, expectedInvite)) {
+  const cloudMode = auth.isCloudMode();
+  const expectedInvite = typeof process.env.HOST_INVITE_CODE === 'string' ? process.env.HOST_INVITE_CODE.trim() : '';
+  if (cloudMode && !expectedInvite) {
+    return res.status(503).json({ error: 'Host registration is disabled until HOST_INVITE_CODE is configured.' });
+  }
+  if (!auth.verifyInviteCode(inviteCode, expectedInvite, { cloudMode })) {
     authRateLimiter.recordFailure(ip);
     return res.status(403).json({ error: 'Invalid Host invite code.' });
   }

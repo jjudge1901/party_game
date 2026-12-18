@@ -382,3 +382,29 @@ test('X4: getClientIp uses rightmost trusted proxy hop / fly-client-ip and rate 
   limiter.recordFailure('ip-fresh', t0 + 2000);
   assert.equal(limiter.size(), 1, 'Expired unqueried keys must be swept after windowMs');
 });
+
+test('X5: cloud mode fails closed when HOST_INVITE_CODE is unset and rejects placeholder SESSION_SECRET', () => {
+  // Cloud mode fails closed on unset HOST_INVITE_CODE; LAN mode keeps convenience default
+  assert.equal(auth.verifyInviteCode('', '', { cloudMode: true }), false);
+  assert.equal(auth.verifyInviteCode('anything', '', { cloudMode: true }), false);
+  assert.equal(auth.verifyInviteCode('secret2026', 'secret2026', { cloudMode: true }), true);
+  assert.equal(auth.verifyInviteCode('', '', { cloudMode: false }), true);
+
+  // Placeholder SESSION_SECRET from .env.example is rejected in LAN (falls back) and throws in cloud mode
+  assert.equal(
+    auth.getSessionSecret({ SESSION_SECRET: 'change_me_in_production_32_chars' }, 'fallback'),
+    'fallback'
+  );
+  assert.throws(
+    () => auth.getSessionSecret({ TRUST_PROXY: '1', SESSION_SECRET: 'change_me_in_production_32_chars' }, 'fallback'),
+    /SESSION_SECRET/
+  );
+  assert.throws(
+    () => auth.getSessionSecret({ TRUST_PROXY: '1' }, 'fallback'),
+    /SESSION_SECRET/
+  );
+  assert.equal(
+    auth.getSessionSecret({ TRUST_PROXY: '1', SESSION_SECRET: 'real-production-secret-9876543210' }, 'fallback'),
+    'real-production-secret-9876543210'
+  );
+});
