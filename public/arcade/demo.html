@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GameArcade — Interactive Portfolio /demo Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/arcade/arcade.css">
+  <link rel="stylesheet" href="/arcade/demo.css">
+</head>
+<body>
+  <div class="arcade-backdrop" aria-hidden="true">
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-pink"></div>
+    <div class="orb orb-gold"></div>
+  </div>
+
+  <div class="demo-shell">
+    <!-- Portfolio Sandbox Topbar -->
+    <header class="demo-topbar glass-panel">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">🕹️</span>
+        <div>
+          <h1 class="brand-title">GameArcade Live Sandbox</h1>
+          <p class="brand-sub">Real Socket.IO room · 3 automated bots · Zero login or API keys</p>
+        </div>
+      </div>
+
+      <div class="demo-controls">
+        <select id="demoModeSelect" class="demo-select" aria-label="Game Mode">
+          <option value="split_vote">Room Split Vote</option>
+          <option value="predict_spotlight">Predict the Spotlight</option>
+        </select>
+        <select id="demoTopologySelect" class="demo-select" aria-label="Display Topology">
+          <option value="living_room">Living Room ("LOOK UP!" Lock)</option>
+          <option value="airport">Airport (Phones-Only Strip)</option>
+        </select>
+        <button id="demoRestartBtn" type="button" class="btn-secondary">↻ New Room</button>
+        <button id="toggleInspectorBtn" type="button" class="btn-inspector" aria-expanded="false" aria-controls="inspectorDrawer">
+          🔬 Under the Hood <span id="packetCounterBadge" class="packet-badge">0</span>
+        </button>
+        <a href="/arcade" class="btn-ghost">Full Arcade</a>
+        <a href="/arcade/car" class="btn-ghost">🚗 Car Mode</a>
+      </div>
+    </header>
+
+    <div class="demo-callout-strip">
+      <span class="callout-dot"></span>
+      <span><strong>Try it in 10 seconds:</strong> Tap <strong>Option A</strong> or <strong>Option B</strong> on the simulated phone on the right. Watch the phone snap to <code>LOOK UP!</code> while the bots lock in and the TV reveals the split — then open <strong>Under the Hood</strong> to inspect all 3 live state channels.</span>
+    </div>
+
+    <!-- Split-Screen Showcase: Living Room TV (Left) + Player Phone (Right) -->
+    <main class="demo-stage-grid">
+      <!-- Left: Simulated Living Room TV Display -->
+      <section class="device-frame tv-frame" aria-label="Living Room TV Display">
+        <div class="device-chrome">
+          <div class="device-title">
+            <span class="channel-dot dot-cyan"></span>
+            <strong>Living Room TV Display</strong>
+            <span class="channel-tag">publicBoardState + mcControlState</span>
+          </div>
+          <div class="tv-room-meta">
+            <span>ROOM <strong id="demoRoomCode" class="code-accent">----</strong></span>
+            <span id="demoRoundPill" class="round-pill">Round 1 / 5</span>
+            <span id="demoLockPill" class="progress-pill">0 / 4 Locked</span>
+          </div>
+        </div>
+
+        <div class="tv-viewport">
+          <div id="tvSpotlightBanner" class="spotlight-banner hidden"></div>
+
+          <!-- Active Dilemma / Reveal View -->
+          <div id="tvPlayArea">
+            <div class="tv-category-row">
+              <span id="tvCategoryBadge" class="category-pill">Weird &amp; Wild</span>
+              <div id="tvRosterRow" class="tv-roster-pills"></div>
+            </div>
+
+            <div class="demo-dilemma-grid">
+              <div class="dilemma-card option-a glass-panel-strong">
+                <div class="option-tag tag-a">OPTION A</div>
+                <p id="tvOptionA" class="option-text">Booting live sandbox room…</p>
+                <div id="tvRevealBarA" class="reveal-meter hidden">
+                  <div class="meter-track"><div id="tvMeterFillA" class="meter-fill fill-a"></div></div>
+                  <div class="meter-meta">
+                    <span id="tvMeterPctA" class="meter-pct">0%</span>
+                    <div id="tvVotersA" class="voter-chips"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="vs-medallion" aria-hidden="true">VS</div>
+
+              <div class="dilemma-card option-b glass-panel-strong">
+                <div class="option-tag tag-b">OPTION B</div>
+                <p id="tvOptionB" class="option-text">Connecting automated bots…</p>
+                <div id="tvRevealBarB" class="reveal-meter hidden">
+                  <div class="meter-track"><div id="tvMeterFillB" class="meter-fill fill-b"></div></div>
+                  <div class="meter-meta">
+                    <span id="tvMeterPctB" class="meter-pct">0%</span>
+                    <div id="tvVotersB" class="voter-chips"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tvRevealCallout" class="reveal-callout glass-panel hidden">
+              <h2 id="tvRevealHeadline"></h2>
+              <p id="tvRevealTip" class="muted"></p>
+            </div>
+          </div>
+
+          <!-- Game Over Podium -->
+          <div id="tvGameOverArea" class="demo-gameover hidden">
+            <div class="gameover-trophy" aria-hidden="true">🏆</div>
+            <h2>Sandbox Match Complete!</h2>
+            <div id="tvFinalBoard" class="leaderboard-list"></div>
+            <button id="tvPlayAgainBtn" type="button" class="btn-primary">Play Another Demo Match ↻</button>
+          </div>
+
+          <!-- Host MC Controls -->
+          <div class="demo-mc-footer">
+            <span class="mc-label">Host MC Controls</span>
+            <div class="mc-buttons">
+              <button id="demoRevealBtn" type="button" class="btn-secondary hidden">Reveal Early</button>
+              <button id="demoNextBtn" type="button" class="btn-primary hidden">Next Dilemma →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Simulated iPhone Controller -->
+      <aside class="device-frame phone-frame" aria-label="Player Phone Controller">
+        <div class="phone-notch" aria-hidden="true"></div>
+        <div class="device-chrome phone-chrome">
+          <div class="device-title">
+            <span class="channel-dot dot-pink"></span>
+            <strong>Your Phone</strong>
+          </div>
+          <span id="demoPhoneScore" class="score-pill">0 pts</span>
+        </div>
+
+        <div class="phone-viewport">
+          <!-- Airport Compact Board Strip -->
+          <div id="demoAirportStrip" class="airport-strip glass-panel hidden">
+            <div class="airport-strip-head">
+              <span id="demoAirportRound" class="round-pill">Round 1</span>
+              <span id="demoAirportStatus" class="muted small"></span>
+            </div>
+            <div id="demoAirportSummary" class="airport-summary"></div>
+          </div>
+
+          <!-- Active Input State -->
+          <div id="demoPhoneInput" class="phone-input-wrap hidden">
+            <p id="demoPhonePrompt" class="player-instruction">Tap your choice!</p>
+            <div class="player-choice-stack">
+              <button id="demoVoteABtn" type="button" class="choice-tile choice-tile-a">
+                <span class="choice-letter">A</span>
+                <span id="demoPhoneOptA" class="choice-copy"></span>
+              </button>
+              <button id="demoVoteBBtn" type="button" class="choice-tile choice-tile-b">
+                <span class="choice-letter">B</span>
+                <span id="demoPhoneOptB" class="choice-copy"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Eyes-Up "LOOK UP!" Blackout Screen -->
+          <div id="demoPhoneLookUp" class="demo-lookup hidden">
+            <div class="lookup-eyes" aria-hidden="true">👀</div>
+            <h2 class="lookup-title">LOOK UP!</h2>
+            <p id="demoLookUpMsg" class="lookup-sub">Watch the shared TV board!</p>
+            <span id="demoLookUpBadge" class="lookup-badge hidden"></span>
+          </div>
+
+          <!-- Airport / Summary Non-Blackout State -->
+          <div id="demoPhoneStatus" class="player-status-card glass-panel hidden">
+            <h3 id="demoPhoneStatusHead">Ready</h3>
+            <p id="demoPhoneStatusBody" class="muted small"></p>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Collapsible "Under the Hood" Live 3-Channel State Inspector -->
+    <section id="inspectorDrawer" class="inspector-drawer glass-panel-strong hidden" aria-label="Live 3-Channel State Inspector">
+      <div class="inspector-header">
+        <div>
+          <h2>🔬 Under the Hood — Live 3-Channel Socket.IO State Inspector</h2>
+          <p class="muted small">Real wire payloads emitted by <code>server/engine/roomManager.js</code> over <code>io.of('/arcade')</code></p>
+        </div>
+        <div class="inspector-badges">
+          <span id="assertNoLeakPill" class="assert-pill assert-pass">✓ 0 unrevealed votes in publicBoardState</span>
+          <span id="assertLookUpPill" class="assert-pill">LOOK UP Lock: Standby</span>
+        </div>
+      </div>
+
+      <div class="inspector-grid">
+        <div class="inspector-pane">
+          <div class="pane-head"><span class="channel-dot dot-cyan"></span> Channel 1 · <code>publicBoardState</code></div>
+          <pre id="jsonPublic" class="json-view">{}</pre>
+        </div>
+        <div class="inspector-pane">
+          <div class="pane-head"><span class="channel-dot dot-pink"></span> Channel 2 · <code>privatePlayerState</code></div>
+          <pre id="jsonPrivate" class="json-view">{}</pre>
+        </div>
+        <div class="inspector-pane">
+          <div class="pane-head"><span class="channel-dot dot-gold"></span> Channel 3 · <code>mcControlState</code></div>
+          <pre id="jsonMc" class="json-view">{}</pre>
+        </div>
+      </div>
+
+      <div class="inspector-log-bar">
+        <span class="mc-label">Live Wire Event Stream</span>
+        <div id="inspectorEventLog" class="event-log-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/arcade-config.js"></script>
+  <script src="/arcade/demo.js"></script>
+</body>
+</html>

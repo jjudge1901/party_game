@@ -1,0 +1,184 @@
+'use strict';
+
+/* ============================================================
+   GameArcade — Portfolio /demo Sandbox & Bot Driver (A1)
+   Creates isolated 1-click demo rooms with 3 automated bots
+   and streams live 3-channel state snapshots to the "Under
+   the Hood" inspector without weakening /arcade Host Auth.
+   ============================================================ */
+
+const DEMO_BOTS = Object.freeze([
+  { name: 'Nova (Bot)', emoji: '🦊', tier: 'adult_standard', delayMs: 650 },
+  { name: 'Kai (Bot)', emoji: '🚀', tier: 'adult_standard', delayMs: 1250 },
+  { name: 'Luna (Bot)', emoji: '🦉', tier: 'family_5_12', delayMs: 1850 },
+]);
+
+const INSPECTOR_EVENT = 'arcade:inspectorEvent';
+const START_DEMO_EVENT = 'arcade:startDemo';
+
+function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1 }) {
+  const demoRooms = new Map(); // roomCode -> { hostSocketId, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
+
+  function clearRoomTimers(roomCode) {
+    const meta = demoRooms.get(roomCode);
+    if (!meta) return;
+    for (const t of meta.timers) clearTimeout(t);
+    meta.timers.clear();
+  }
+
+  function cleanupDemoRoom(roomCode) {
+    clearRoomTimers(roomCode);
+    demoRooms.delete(roomCode);
+  }
+
+  function getSocketById(socketId) {
+    if (!socketId || !namespace || !namespace.sockets) return null;
+    if (typeof namespace.sockets.get === 'function') return namespace.sockets.get(socketId) || null;
+    return namespace.sockets[socketId] || null;
+  }
+
+  function scheduleBotVotes(roomCode) {
+    const meta = demoRooms.get(roomCode);
+    const room = roomManager.getRoom(roomCode);
+    if (!meta || !room || !room.gameState || room.gameState.phase !== 'PROMPT_VOTE') return;
+
+    clearRoomTimers(roomCode);
+    const roundIdx = room.gameState.roundIndex;
+
+    meta.botSeatIds.forEach((botSeatId, idx) => {
+      const botDef = DEMO_BOTS[idx] || { delayMs: 900 + idx * 500 };
+      const waitMs = Math.max(20, Math.round(botDef.delayMs * botDelayScale));
+      const timer = setTimeout(() => {
+        meta.timers.delete(timer);
+        const currentRoom = roomManager.getRoom(roomCode);
+        if (!currentRoom || !currentRoom.gameState) return;
+        if (currentRoom.gameState.phase !== 'PROMPT_VOTE' || currentRoom.gameState.roundIndex !== roundIdx) return;
+        if (currentRoom.gameState.votes && currentRoom.gameState.votes[botSeatId]) return;
+
+        // Deterministic-feeling varied split so rooms show engaging debates
+        const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
+        roomManager.applyPlayerAction({
+          roomCode,
+          seatIdOverride: botSeatId,
+          action: { type: 'VOTE', choice: pick },
+        });
+      }, waitMs);
+      if (typeof timer.unref === 'function') timer.unref();
+      meta.timers.add(timer);
+    });
+  }
+
+  function onChannelEmit(snapshot) {
+    const meta = demoRooms.get(snapshot.roomCode);
+    if (!meta) return;
+
+    const hostSocket = getSocketById(meta.hostSocketId);
+    const pub = snapshot.publicBoardState;
+    const privMap = snapshot.privatePlayerStates || {};
+    const humanPriv = (meta.humanSeatId && privMap[meta.humanSeatId]) || null;
+
+    // Schedule bot votes whenever a new PROMPT_VOTE round begins
+    if (pub && pub.game && pub.game.phase === 'PROMPT_VOTE' && pub.game.lockedCount === 0) {
+      scheduleBotVotes(snapshot.roomCode);
+    }
+
+    if (hostSocket) {
+      const rawPublicJson = JSON.stringify(pub || {});
+      const isVoting = Boolean(pub && pub.game && pub.game.phase === 'PROMPT_VOTE');
+      const leakedVotes = isVoting && rawPublicJson.includes('"votes"');
+      hostSocket.emit(INSPECTOR_EVENT, {
+        timestamp: snapshot.timestamp,
+        roomCode: snapshot.roomCode,
+        phase: (pub && pub.game && pub.game.phase) || (pub && pub.status) || 'LOBBY',
+        publicBoardState: pub,
+        privatePlayerState: humanPriv,
+        mcControlState: snapshot.mcControlState,
+        securityAssertions: {
+          zeroUnrevealedVotesInPublic: !leakedVotes,
+          lookUpLockActive: Boolean(humanPriv && humanPriv.screenMode === 'LOOK_UP'),
+          channelCount: 3,
+        },
+      });
+    }
+  }
+
+  function createDemoSession({ hostSocket, topology = 'living_room', mode = 'split_vote', tier = 'adult_standard', totalRounds = 5, clientIp = 'unknown' }) {
+    if (rateLimiter && rateLimiter.isBlocked(clientIp)) {
+      return { ok: false, code: 'RATE_LIMITED', error: 'Demo sandbox rate limit reached. Wait a few minutes and try again.' };
+    }
+    if (rateLimiter) rateLimiter.recordFailure(clientIp);
+
+    // Public /demo NEVER enables spicy_18 (always safe weird_wild showcase prompts)
+    const created = roomManager.createRoom({
+      hostSocket,
+      hostUser: { id: null, username: 'Portfolio Demo' },
+      topology: topology === 'airport' ? 'airport' : 'living_room',
+      tier: tier === 'family_5_12' ? 'family_5_12' : 'adult_standard',
+      modifier: 'weird_wild',
+      gameId: 'would_you_rather',
+      mode: mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote',
+      totalRounds: Math.max(3, Math.min(8, Number(totalRounds) || 5)),
+    });
+    if (!created.ok) return created;
+
+    const roomCode = created.room.code;
+    created.room.isDemo = true;
+
+    const botSeatIds = [];
+    for (const bot of DEMO_BOTS) {
+      const joined = roomManager.joinRoom({
+        socket: null,
+        roomCode,
+        name: bot.name,
+        emoji: bot.emoji,
+        tier: bot.tier,
+        isBot: true,
+      });
+      if (joined.ok) botSeatIds.push(joined.seat.seatId);
+    }
+
+    demoRooms.set(roomCode, {
+      hostSocketId: hostSocket ? hostSocket.id : null,
+      humanSeatId: null,
+      botSeatIds,
+      timers: new Set(),
+    });
+
+    return { ok: true, roomCode, botSeatIds };
+  }
+
+  function bindHumanSeat(roomCode, seatId) {
+    const meta = demoRooms.get(String(roomCode || '').toUpperCase());
+    if (!meta) return false;
+    meta.humanSeatId = seatId;
+    return true;
+  }
+
+  function handleHostDisconnect(socketId) {
+    for (const [code, meta] of demoRooms.entries()) {
+      if (meta.hostSocketId === socketId) {
+        cleanupDemoRoom(code);
+      }
+    }
+  }
+
+  return {
+    DEMO_BOTS,
+    INSPECTOR_EVENT,
+    START_DEMO_EVENT,
+    createDemoSession,
+    bindHumanSeat,
+    scheduleBotVotes,
+    onChannelEmit,
+    cleanupDemoRoom,
+    handleHostDisconnect,
+    isDemoRoom: (code) => demoRooms.has(String(code || '').toUpperCase()),
+  };
+}
+
+module.exports = {
+  createDemoSandbox,
+  DEMO_BOTS,
+  INSPECTOR_EVENT,
+  START_DEMO_EVENT,
+};

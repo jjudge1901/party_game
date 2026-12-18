@@ -24,6 +24,7 @@ const { ARCADE_EVENTS, KNOWLEDGE_TIERS, AVATAR_CHOICES, sanitizeTier } = require
 const { createArcadeDb } = require('./db');
 const auth = require('./auth');
 const { createRoomManager } = require('./engine/roomManager');
+const { createDemoSandbox, START_DEMO_EVENT } = require('./engine/demoSandbox');
 const GameManager = require('./gameManager');
 const ImposterManager = require('./imposterManager');
 
@@ -84,6 +85,12 @@ app.get('/arcade/', (req, res) => {
 });
 app.get('/arcade/car', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'car.html'));
+});
+app.get('/demo', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'demo.html'));
+});
+app.get('/demo/', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'demo.html'));
 });
 app.get('/join/:code', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'arcade', 'index.html'));
@@ -193,10 +200,20 @@ function requireHostApi(req, res, next) {
 }
 
 const arcadeNamespace = typeof io.of === 'function' ? io.of('/arcade') : null;
+const demoRateLimiter = auth.createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000 });
+let demoSandbox = null;
 const roomManager = createRoomManager({
   namespace: arcadeNamespace,
   db: arcadeDb,
   joinRateLimiter,
+  onChannelEmit: (snapshot) => {
+    if (demoSandbox) demoSandbox.onChannelEmit(snapshot);
+  },
+});
+demoSandbox = createDemoSandbox({
+  roomManager,
+  namespace: arcadeNamespace,
+  rateLimiter: demoRateLimiter,
 });
 
 app.get('/api/health', (_req, res) => {
@@ -414,6 +431,24 @@ if (arcadeNamespace) {
       return reply(result.ok ? { ok: true } : result);
     });
 
+    socket.on(START_DEMO_EVENT, (payload, ack) => {
+      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      const cfg = (payload && typeof payload === 'object') ? payload : {};
+      const result = demoSandbox.createDemoSession({
+        hostSocket: socket,
+        topology: cfg.topology,
+        mode: cfg.mode,
+        tier: cfg.tier,
+        totalRounds: cfg.totalRounds,
+        clientIp: auth.getClientIp(socket),
+      });
+      if (!result.ok) {
+        socket.emit(ARCADE_EVENTS.ERROR, result);
+        return reply(result);
+      }
+      return reply({ ok: true, roomCode: result.roomCode, botCount: result.botSeatIds.length });
+    });
+
     socket.on(ARCADE_EVENTS.JOIN_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const ip = auth.getClientIp(socket);
@@ -435,6 +470,9 @@ if (arcadeNamespace) {
       if (!result.ok) {
         socket.emit(ARCADE_EVENTS.ERROR, result);
         return reply(result);
+      }
+      if (demoSandbox.isDemoRoom(result.room.code)) {
+        demoSandbox.bindHumanSeat(result.room.code, result.seat.seatId);
       }
       return reply({ ok: true, roomCode: result.room.code, seatId: result.seat.seatId, reconnectToken: result.seat.reconnectToken });
     });
@@ -486,6 +524,7 @@ if (arcadeNamespace) {
     });
 
     socket.on('disconnect', () => {
+      demoSandbox.handleHostDisconnect(socket.id);
       roomManager.handleDisconnect(socket.id);
     });
   });
