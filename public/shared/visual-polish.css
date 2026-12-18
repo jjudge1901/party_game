@@ -56,8 +56,7 @@ body {
   letter-spacing: -0.02em;
 }
 
-.timer-circle.urgent,
-.timer-circle.warning {
+.timer-circle.timer-urgent {
   border-color: var(--polish-accent-coral);
   transform: scale(1.06);
   animation: polishClockPulse 900ms var(--polish-ease) infinite;

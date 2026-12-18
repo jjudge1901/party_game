@@ -35,3 +35,10 @@ test('A2 Visual Polish: loaded across all 5 HTML surfaces and cached by Service 
   const sw = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf8');
   assert.equal(sw.includes('/shared/visual-polish.css'), true, 'sw.js must precache /shared/visual-polish.css');
 });
+
+test('S5: visual-polish.css urgent countdown selector matches .timer-urgent toggled by host.js', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'visual-polish.css'), 'utf8');
+  assert.equal(css.includes('.timer-circle.timer-urgent'), true, 'Must style .timer-circle.timer-urgent');
+  assert.equal(css.includes('.timer-circle.urgent'), false, 'Remove dead .timer-circle.urgent selector');
+  assert.equal(css.includes('.timer-circle.warning'), false, 'Remove dead .timer-circle.warning selector');
+});
