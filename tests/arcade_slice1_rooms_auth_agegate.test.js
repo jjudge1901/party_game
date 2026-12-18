@@ -428,3 +428,33 @@ test('X1: .dockerignore excludes secrets/SQLite/dev artifacts and Dockerfile run
   assert.equal(dockerfile.includes('/data'), true, 'Dockerfile must prepare /data volume directory');
   assert.equal(dockerfile.includes('chown'), true, 'Dockerfile must set node:node ownership on /data');
 });
+
+test('C6: joinRoom rejects mid-game late joiners with GAME_IN_PROGRESS while rejoinRoom still works', () => {
+  const ns = createFakeNamespace();
+  const rm = createRoomManager({ namespace: ns });
+  const host = ns.makeSocket('c6-host');
+  const p1 = ns.makeSocket('c6-p1');
+  const p2 = ns.makeSocket('c6-p2');
+  const late = ns.makeSocket('c6-late');
+
+  const created = rm.createRoom({ hostSocket: host, hostUser: { id: null, username: 'Host' } });
+  const j1 = rm.joinRoom({ socket: p1, roomCode: created.room.code, name: 'Alice' });
+  rm.joinRoom({ socket: p2, roomCode: created.room.code, name: 'Bob' });
+  assert.equal(rm.startGame({ socketId: host.id, roomCode: created.room.code }).ok, true);
+
+  // Late joiner while game is active must be rejected cleanly
+  const lateRes = rm.joinRoom({ socket: late, roomCode: created.room.code, name: 'Latecomer' });
+  assert.equal(lateRes.ok, false);
+  assert.equal(lateRes.code, 'GAME_IN_PROGRESS');
+  assert.equal(rm.getRoom(created.room.code).seats.size, 2);
+
+  // Existing player reconnecting mid-game via rejoinRoom still succeeds
+  const p1Re = ns.makeSocket('c6-p1-re');
+  const rejoinRes = rm.rejoinRoom({
+    socket: p1Re,
+    roomCode: created.room.code,
+    seatId: j1.seat.seatId,
+    reconnectToken: j1.seat.reconnectToken,
+  });
+  assert.equal(rejoinRes.ok, true);
+});

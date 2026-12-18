@@ -369,6 +369,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'INVALID_NAME', error: 'Please enter a player name.' };
     }
 
+    if (room.gameState) {
+      return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Game is already in progress. Wait for the Host to return to lobby.' };
+    }
+
     if (room.isDemo && !isBot) {
       for (const existingSeat of room.seats.values()) {
         if (!existingSeat.isBot) {
