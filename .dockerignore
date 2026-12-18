@@ -1,0 +1,19 @@
+# Secrets & local environment
+.env
+.env.*
+*.env
+*.pem
+*.key
+
+# Local runtime databases & caches
+*.sqlite*
+data/*.sqlite*
+data/.recent-questions.json
+*.backup
+
+# Dependencies, VCS & non-runtime directories
+node_modules
+.git
+scratch
+docs
+tests

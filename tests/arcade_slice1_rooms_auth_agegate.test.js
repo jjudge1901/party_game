@@ -408,3 +408,23 @@ test('X5: cloud mode fails closed when HOST_INVITE_CODE is unset and rejects pla
     'real-production-secret-9876543210'
   );
 });
+
+test('X1: .dockerignore excludes secrets/SQLite/dev artifacts and Dockerfile runs as non-root USER node', () => {
+  const root = path.join(__dirname, '..');
+  const dockerignorePath = path.join(root, '.dockerignore');
+  assert.equal(fs.existsSync(dockerignorePath), true, '.dockerignore must exist in repo root');
+
+  const ignoreLines = fs.readFileSync(dockerignorePath, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+
+  for (const required of ['.env', '.env.*', '*.env', '*.sqlite*', 'data/.recent-questions.json', 'node_modules', '.git', 'scratch', 'docs', 'tests']) {
+    assert.equal(ignoreLines.includes(required), true, `.dockerignore must exclude "${required}"`);
+  }
+
+  const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  assert.equal(/^\s*USER\s+node\s*$/m.test(dockerfile), true, 'Dockerfile must switch to non-root USER node');
+  assert.equal(dockerfile.includes('/data'), true, 'Dockerfile must prepare /data volume directory');
+  assert.equal(dockerfile.includes('chown'), true, 'Dockerfile must set node:node ownership on /data');
+});
