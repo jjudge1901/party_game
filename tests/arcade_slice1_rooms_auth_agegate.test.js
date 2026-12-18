@@ -268,3 +268,67 @@ test('Slice 1 Deploy Blueprints & Guardrails', () => {
   assert.equal(fs.existsSync(path.join(root, 'render.yaml')), true);
   assert.equal(fs.existsSync(path.join(root, 'fly.toml')), true);
 });
+
+test('X2: applyPlayerAction blocks Host actions (END_GAME/REVEAL_NOW/NEXT_ROUND) and external bot impersonation', () => {
+  const ns = createFakeNamespace();
+  const rm = createRoomManager({ namespace: ns });
+
+  const host = ns.makeSocket('x2-host');
+  const player = ns.makeSocket('x2-player');
+  const attacker = ns.makeSocket('x2-attacker');
+
+  const created = rm.createRoom({
+    hostSocket: host,
+    hostUser: { id: null, username: 'Host' },
+    topology: 'living_room',
+    tier: 'adult_standard',
+    modifier: 'classic',
+    totalRounds: 3,
+  });
+  assert.equal(created.ok, true);
+
+  const botSeat = rm.joinRoom({ socket: null, roomCode: created.room.code, name: 'Nova (Bot)', isBot: true });
+  const humanSeat = rm.joinRoom({ socket: player, roomCode: created.room.code, name: 'Guest' });
+  assert.equal(botSeat.ok && humanSeat.ok, true);
+  assert.equal(rm.startGame({ socketId: host.id, roomCode: created.room.code }).ok, true);
+
+  // (a) Seated player must NOT be able to execute Host actions via applyPlayerAction
+  for (const hostAction of [{ type: 'END_GAME' }, { type: 'REVEAL_NOW' }, { type: 'NEXT_ROUND' }, { type: 'TIMER_EXPIRED' }]) {
+    const res = rm.applyPlayerAction({
+      socketId: player.id,
+      roomCode: created.room.code,
+      action: hostAction,
+    });
+    assert.equal(res.ok, false, `Player must be blocked from ${hostAction.type}`);
+    assert.equal(res.code, 'FORBIDDEN');
+  }
+  assert.equal(rm.getRoom(created.room.code).gameState.phase, 'PROMPT_VOTE');
+
+  // (b) External socket must NOT be able to impersonate a bot seat
+  const impersonate = rm.applyPlayerAction({
+    socketId: attacker.id,
+    roomCode: created.room.code,
+    seatIdOverride: botSeat.seat.seatId,
+    action: { type: 'VOTE', choice: 'B' },
+  });
+  assert.equal(impersonate.ok, false);
+  assert.equal(impersonate.code, 'FORBIDDEN');
+  assert.equal(rm.getRoom(created.room.code).gameState.votes[botSeat.seat.seatId], undefined);
+
+  // (c) Seated player legitimate VOTE still works, and Host applyHostAction still works
+  const legitVote = rm.applyPlayerAction({
+    socketId: player.id,
+    roomCode: created.room.code,
+    action: { type: 'VOTE', choice: 'A' },
+  });
+  assert.equal(legitVote.ok, true);
+  assert.equal(rm.getRoom(created.room.code).gameState.votes[humanSeat.seat.seatId], 'A');
+
+  const hostReveal = rm.applyHostAction({
+    socketId: host.id,
+    roomCode: created.room.code,
+    action: { type: 'REVEAL_NOW' },
+  });
+  assert.equal(hostReveal.ok, true);
+  assert.equal(rm.getRoom(created.room.code).gameState.phase, 'REVEAL_DEBATE');
+});

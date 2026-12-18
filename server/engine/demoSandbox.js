@@ -70,9 +70,9 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
 
         // Deterministic-feeling varied split so rooms show engaging debates
         const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
-        roomManager.applyPlayerAction({
+        roomManager.applyBotAction({
           roomCode,
-          seatIdOverride: botSeatId,
+          seatId: botSeatId,
           action: { type: 'VOTE', choice: pick },
         });
       }, waitMs);

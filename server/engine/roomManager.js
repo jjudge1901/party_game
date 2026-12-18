@@ -28,6 +28,7 @@ const wouldYouRather = require('../../public/shared/games/wouldYouRather');
 const MAX_ROOMS = 25;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
+const PLAYER_ACTION_TYPES = new Set(['VOTE']);
 
 const GAME_REDUCERS = {
   would_you_rather: wouldYouRather,
@@ -483,22 +484,44 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'NO_ACTIVE_GAME', error: 'No active game in this room.' };
     }
 
-    // Pass-around topology lets the Host submit votes for a chosen seat
+    if (!action || typeof action !== 'object' || !PLAYER_ACTION_TYPES.has(action.type)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for players.' };
+    }
+
+    // Pass-around topology lets the Host submit votes for a chosen human seat
     let actingSeatId = null;
     if (room.topology === 'pass_around' && room.hostSocketId === socketId && seatIdOverride) {
       actingSeatId = seatIdOverride;
     } else if (mapping && mapping.role === 'player' && mapping.roomCode === code) {
       actingSeatId = mapping.seatId;
-    } else if (seatIdOverride && room.seats.has(seatIdOverride) && room.seats.get(seatIdOverride).isBot) {
-      actingSeatId = seatIdOverride;
     }
 
-    if (!actingSeatId || !room.seats.has(actingSeatId)) {
+    const seat = actingSeatId ? room.seats.get(actingSeatId) : null;
+    if (!seat || seat.isBot) {
       return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
     }
 
     const reducer = GAME_REDUCERS[room.gameId];
     room.gameState = reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function applyBotAction({ roomCode, seatId, action }) {
+    const room = rooms.get(normalizeRoomCode(roomCode));
+    if (!room || !room.gameState) {
+      return { ok: false, code: 'NO_ACTIVE_GAME', error: 'No active game in this room.' };
+    }
+    if (!action || typeof action !== 'object' || !PLAYER_ACTION_TYPES.has(action.type)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for bots.' };
+    }
+    const seat = room.seats.get(seatId);
+    if (!seat || !seat.isBot) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Seat is not a bot.' };
+    }
+
+    const reducer = GAME_REDUCERS[room.gameId];
+    room.gameState = reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
     emitChannels(room);
     return { ok: true, room };
   }
@@ -577,6 +600,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     rejoinRoom,
     startGame,
     applyPlayerAction,
+    applyBotAction,
     applyHostAction,
     handleDisconnect,
     listActiveRoomsForHost,
