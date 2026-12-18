@@ -1,0 +1,330 @@
+{
+  "gameId": "would_you_rather",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "wyr_k5_001",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "weird_wild"],
+      "category": "Superpowers",
+      "optionA": "Be able to talk to every animal at the zoo",
+      "optionB": "Be able to fly like a superhero, but only 10 feet off the ground",
+      "debateTip": "Ask the youngest player which animal they would talk to first!"
+    },
+    {
+      "id": "wyr_k5_002",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Food Fun",
+      "optionA": "Eat pizza for breakfast every single day",
+      "optionB": "Eat pancakes for dinner every single night",
+      "debateTip": "Which toppings make your choice unstoppable?"
+    },
+    {
+      "id": "wyr_k5_003",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Silly Rules",
+      "optionA": "Have bouncy springs built into your sneakers",
+      "optionB": "Have a backyard slide that drops you straight into a pool of Jell-O",
+      "debateTip": "How long before someone gets stuck?"
+    },
+    {
+      "id": "wyr_k5_004",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Adventure",
+      "optionA": "Explore a secret treehouse in the jungle",
+      "optionB": "Ride a submarine to see a glowing underwater city",
+      "debateTip": "Name the one gadget you are packing for the trip."
+    },
+    {
+      "id": "wyr_k5_005",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "weird_wild"],
+      "category": "Pets",
+      "optionA": "Have a friendly baby dragon the size of a puppy",
+      "optionB": "Have a talking penguin who wears a tiny tuxedo",
+      "debateTip": "What would you name your new pet?"
+    },
+    {
+      "id": "wyr_k5_006",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist", "classic"],
+      "category": "Playtime",
+      "optionA": "Be the world champion at hide-and-seek",
+      "optionB": "Be the world champion at building giant LEGO castles",
+      "debateTip": "Who in this room would beat you at the other one?"
+    },
+    {
+      "id": "wyr_k5_007",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Magic",
+      "optionA": "Have hair that changes color whenever you laugh",
+      "optionB": "Leave glowing rainbow footprints wherever you walk",
+      "debateTip": "Which one would be funnier at school?"
+    },
+    {
+      "id": "wyr_k5_008",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Seasons",
+      "optionA": "Have a snow day with hot cocoa every Friday",
+      "optionB": "Have a sunny beach day with ice cream every Friday",
+      "debateTip": "Convince the other side in 15 seconds!"
+    },
+    {
+      "id": "wyr_512_001",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Time Travel",
+      "optionA": "Spend one week visiting ancient Egypt at the peak of the pyramids",
+      "optionB": "Spend one week living 200 years in the future",
+      "debateTip": "What is the first thing you would check when you arrive?"
+    },
+    {
+      "id": "wyr_512_002",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Daily Glitches",
+      "optionA": "Every time you sneeze, a random song plays from the sky for 10 seconds",
+      "optionB": "Every time you hiccup, you teleport 3 feet to the left",
+      "debateTip": "Which glitch causes more chaos in a quiet room?"
+    },
+    {
+      "id": "wyr_512_003",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Challenges",
+      "optionA": "Survive 48 hours on a deserted island with only a backpack and a compass",
+      "optionB": "Spend 48 hours locked inside a giant museum after midnight with the lights off",
+      "debateTip": "Who in this room do you pick as your partner?"
+    },
+    {
+      "id": "wyr_512_004",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "category": "Skills",
+      "optionA": "Instantly master every musical instrument on Earth",
+      "optionB": "Instantly speak and read every human language fluently",
+      "debateTip": "How would you use your skill on day one?"
+    },
+    {
+      "id": "wyr_512_005",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Tech",
+      "optionA": "Have a real-life Ctrl+Z button that undoes the last 10 seconds once a day",
+      "optionB": "Have a pause button that freezes time for 60 seconds once a day",
+      "debateTip": "Share the smartest way to use your button."
+    },
+    {
+      "id": "wyr_512_006",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Travel",
+      "optionA": "Never wait in a single line at airports or theme parks ever again",
+      "optionB": "Never hit a single red light or traffic jam for the rest of your life",
+      "debateTip": "Calculate which one saves more hours over a lifetime."
+    },
+    {
+      "id": "wyr_512_007",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Games",
+      "optionA": "Live for one month inside your favorite video game world",
+      "optionB": "Live for one month inside your favorite movie universe",
+      "debateTip": "Name the exact world — would you actually survive it?"
+    },
+    {
+      "id": "wyr_512_008",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild", "action_twist"],
+      "category": "Quirks",
+      "optionA": "Always know when someone is telling a tiny white lie",
+      "optionB": "Always know the exact best joke to make anyone laugh",
+      "debateTip": "Which one would get you into trouble faster?"
+    },
+    {
+      "id": "wyr_ad_001",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Lifestyle",
+      "optionA": "Work a 3-day week forever at your current pay",
+      "optionB": "Double your income but keep a standard 5-day schedule",
+      "debateTip": "Time vs. money — defend your priority!"
+    },
+    {
+      "id": "wyr_ad_002",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Home",
+      "optionA": "Own a sleek penthouse in the heart of your favorite major city",
+      "optionB": "Own a custom mountain lake house with private dock and trails",
+      "debateTip": "Where would you be happier in 10 years?"
+    },
+    {
+      "id": "wyr_ad_003",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Social",
+      "optionA": "Have a personal narrator follow you around like a nature documentary",
+      "optionB": "Have dramatic movie soundtrack music swell whenever you enter a room",
+      "debateTip": "Who is the voice of your narrator or composer of your theme?"
+    },
+    {
+      "id": "wyr_ad_004",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "High Stakes",
+      "optionA": "Take $250,000 cash right now, guaranteed",
+      "optionB": "Flip a fair coin for $2,000,000 or walk away with $0",
+      "debateTip": "Expected value says flip — who actually takes the safe check?"
+    },
+    {
+      "id": "wyr_ad_005",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "action_twist"],
+      "category": "Knowledge",
+      "optionA": "Know the exact truth behind every unsolved mystery in history",
+      "optionB": "Receive a newspaper from exactly 5 years in the future, just once",
+      "debateTip": "Which mystery or headline would you look up first?"
+    },
+    {
+      "id": "wyr_ad_006",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Dining",
+      "optionA": "Only ever eat food cooked by Michelin-star chefs, but you never pick the dish",
+      "optionB": "Eat only your top 5 favorite comfort foods for the rest of your life",
+      "debateTip": "List your 5 comfort foods if you picked Option B."
+    },
+    {
+      "id": "wyr_ad_007",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Career",
+      "optionA": "Start a company with a 30% chance of retiring rich in 4 years",
+      "optionB": "Hold your dream creative job with guaranteed stability until age 60",
+      "debateTip": "How much risk tolerance does this room really have?"
+    },
+    {
+      "id": "wyr_ad_008",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Memory",
+      "optionA": "Forget your favorite TV show so you can watch it again for the first time",
+      "optionB": "Relive your best vacation week once every five years",
+      "debateTip": "Which show or trip makes this an instant choice?"
+    },
+    {
+      "id": "wyr_hard_001",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "category": "Philosophy",
+      "optionA": "Be remembered as a brilliant visionary 500 years from now, but misunderstood in your lifetime",
+      "optionB": "Live an extraordinarily joyful, beloved life that history completely forgets",
+      "debateTip": "Legacy vs. lived happiness — make your case!"
+    },
+    {
+      "id": "wyr_hard_002",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Mind Games",
+      "optionA": "Read every person's surface thoughts, with no off switch",
+      "optionB": "Broadcast your own honest first reaction above your head like subtitles",
+      "debateTip": "Which curse destroys friendships faster?"
+    },
+    {
+      "id": "wyr_hard_003",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Simulation",
+      "optionA": "Discover for certain that humanity is alone in the entire universe",
+      "optionB": "Discover for certain that an advanced civilization has been quietly observing Earth for centuries",
+      "debateTip": "Which discovery changes human society more overnight?"
+    },
+    {
+      "id": "wyr_hard_004",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Time",
+      "optionA": "Restart life at age 10 keeping all of your current memories",
+      "optionB": "Skip ahead 10 years knowing you achieve your top three goals",
+      "debateTip": "Is giving up a decade of memories worth the shortcut?"
+    },
+    {
+      "id": "wyr_spicy_001",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "After Dark",
+      "optionA": "Let the group read the last 10 messages you sent to your crush or partner",
+      "optionB": "Let the group scroll freely through your phone's camera roll for 30 seconds",
+      "debateTip": "No deleting first! Which one puts you in more danger?"
+    },
+    {
+      "id": "wyr_spicy_002",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Confessions",
+      "optionA": "Accidentally reply-all to your entire company with a spicy weekend story",
+      "optionB": "Accidentally send a voice memo roasting your friends directly to the group chat",
+      "debateTip": "Which disaster is easier to talk your way out of?"
+    },
+    {
+      "id": "wyr_spicy_003",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Dating",
+      "optionA": "Go on an all-expenses-paid luxury trip with your worst ex",
+      "optionB": "Have your parents pick every single date you go on for a full year",
+      "debateTip": "Who in the room would actually survive Option A?"
+    },
+    {
+      "id": "wyr_spicy_004",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Party Truths",
+      "optionA": "Take a lie-detector test hosted by everyone in this room for 5 questions",
+      "optionB": "Give up alcohol, coffee, and late-night snacks for an entire year",
+      "debateTip": "Name one question you would definitely ask the person next to you."
+    },
+    {
+      "id": "wyr_spicy_005",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Wild Nights",
+      "optionA": "Wake up in Las Vegas with a mysterious tattoo and $5,000 in casino chips",
+      "optionB": "Wake up on a yacht in Monaco with zero memory of how you got invited",
+      "debateTip": "Which story is better to explain on Monday morning?"
+    },
+    {
+      "id": "wyr_spicy_006",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Secrets",
+      "optionA": "Know every rumor anyone has ever spread about you",
+      "optionB": "Have everyone you have ever dated compare notes in one group chat",
+      "debateTip": "Be honest — how messy would that group chat get?"
+    },
+    {
+      "id": "wyr_spicy_007",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Hot Seat",
+      "optionA": "Give a brutally honest 2-minute toast at your rival's wedding",
+      "optionB": "Sing karaoke completely sober in front of 500 strangers in a ridiculous costume",
+      "debateTip": "Pick your exact karaoke song if you went with Option B."
+    },
+    {
+      "id": "wyr_spicy_008",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Red Flags",
+      "optionA": "Date someone who is a 10/10 but narrates everything they do in the third person",
+      "optionB": "Date someone who is a 10/10 but claps loudly every time an airplane lands or a movie ends",
+      "debateTip": "Which habit breaks your patience first?"
+    }
+  ]
+}

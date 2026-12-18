@@ -1,0 +1,579 @@
+'use strict';
+
+/* ============================================================
+   GameArcade — Multi-Room Engine & 3-Channel Broadcaster
+   Isolates up to 25 concurrent rooms on io.of('/arcade'),
+   enforces two-way spicy_18 age gating, and emits strictly
+   separated publicBoardState / privatePlayerState / mcControlState.
+   ============================================================ */
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const {
+  KNOWLEDGE_TIERS,
+  CONTENT_MODIFIERS,
+  TOPOLOGIES,
+  ARCADE_EVENTS,
+  AVATAR_CHOICES,
+  isYouthTier,
+  sanitizeTier,
+  sanitizeTopology,
+  canEnableSpicy,
+  sanitizeModifier,
+} = require('../../public/shared/arcade-config');
+const wouldYouRather = require('../../public/shared/games/wouldYouRather');
+
+const MAX_ROOMS = 25;
+const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
+
+const GAME_REDUCERS = {
+  would_you_rather: wouldYouRather,
+};
+
+function loadWouldYouRatherPack(packPath) {
+  const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
+  const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+  return Array.isArray(parsed.prompts) ? parsed.prompts : [];
+}
+
+function shuffleArray(items) {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPackPath = null, onChannelEmit = null }) {
+  const rooms = new Map(); // roomCode -> RoomSession
+  const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
+  const wyrPrompts = loadWouldYouRatherPack(wyrPackPath);
+
+  function generateRoomCode() {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      let code = '';
+      for (let i = 0; i < 4; i += 1) {
+        const idx = crypto.randomInt(0, ROOM_CODE_ALPHABET.length);
+        code += ROOM_CODE_ALPHABET[idx];
+      }
+      if (!rooms.has(code)) return code;
+    }
+    throw new Error('Unable to allocate unique 4-letter room code.');
+  }
+
+  function pruneExpiredRooms(now = Date.now()) {
+    for (const [code, room] of rooms.entries()) {
+      if (now - room.lastActivityAt > ROOM_TTL_MS) {
+        if (room.timer) clearTimeout(room.timer);
+        rooms.delete(code);
+      }
+    }
+  }
+
+  function pickPromptsForRoom(room, count) {
+    const usedIds = db && room.hostId
+      ? db.getUsedPromptIds(room.hostId, room.gameId)
+      : new Set();
+
+    // Enforce server-side spicy_18 isolation strictly
+    const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+
+    let eligible = wyrPrompts.filter((p) => {
+      const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+      if (isPromptSpicy && !allowSpicy) return false;
+      if (allowSpicy) {
+        return isPromptSpicy;
+      }
+      const tierMatch = Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+      const modMatch = Array.isArray(p.modifiers) && p.modifiers.includes(room.modifier);
+      return tierMatch && modMatch;
+    });
+
+    if (eligible.length < count && !allowSpicy) {
+      // Relax modifier match while strictly preserving tier & non-spicy safety
+      const fallback = wyrPrompts.filter((p) => {
+        const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+        if (isPromptSpicy) return false;
+        return Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+      });
+      const existingIds = new Set(eligible.map((p) => p.id));
+      for (const p of fallback) {
+        if (!existingIds.has(p.id)) eligible.push(p);
+      }
+    }
+
+    const unseen = eligible.filter((p) => !usedIds.has(p.id));
+    let selected = shuffleArray(unseen).slice(0, count);
+
+    if (selected.length < count) {
+      if (db && room.hostId && unseen.length === 0) {
+        db.clearUsedPrompts(room.hostId, room.gameId);
+      }
+      const chosenIds = new Set(selected.map((p) => p.id));
+      const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
+      selected = selected.concat(remainder.slice(0, count - selected.length));
+    }
+
+    if (db && room.hostId && selected.length > 0) {
+      db.markPromptsUsed(room.hostId, room.gameId, selected.map((p) => p.id));
+    }
+    return selected;
+  }
+
+  function serializeSeatsPublic(room) {
+    return Array.from(room.seats.values()).map((seat) => ({
+      seatId: seat.seatId,
+      name: seat.name,
+      emoji: seat.emoji,
+      tier: seat.tier,
+      isYouth: seat.isYouth,
+      connected: seat.connected,
+      isBot: Boolean(seat.isBot),
+    }));
+  }
+
+  function buildPublicState(room) {
+    const seats = serializeSeatsPublic(room);
+    return {
+      roomCode: room.code,
+      status: room.gameState ? 'PLAYING' : 'LOBBY',
+      topology: room.topology,
+      tier: room.tier,
+      modifier: room.modifier,
+      spicyAllowed: canEnableSpicy(room.tier, seats),
+      gameId: room.gameId,
+      mode: room.mode,
+      totalRounds: room.totalRounds,
+      hostName: room.hostName,
+      seats,
+      game: room.gameState ? GAME_REDUCERS[room.gameId].projectPublic(room.gameState) : null,
+    };
+  }
+
+  function buildPrivateState(room, seat) {
+    if (!room.gameState) {
+      return {
+        roomCode: room.code,
+        status: 'LOBBY',
+        seatId: seat.seatId,
+        name: seat.name,
+        emoji: seat.emoji,
+        tier: seat.tier,
+        topology: room.topology,
+        screenMode: room.topology === 'living_room' ? 'LOOK_UP' : 'LOBBY',
+        message: room.topology === 'living_room'
+          ? 'LOOK UP! Waiting for Host to start the game.'
+          : 'Waiting in lobby for Host to start.',
+      };
+    }
+    const projected = GAME_REDUCERS[room.gameId].projectPrivate(room.gameState, seat.seatId);
+    return Object.assign({
+      roomCode: room.code,
+      status: 'PLAYING',
+      topology: room.topology,
+      name: seat.name,
+      emoji: seat.emoji,
+    }, projected);
+  }
+
+  function buildMcState(room) {
+    const seats = serializeSeatsPublic(room);
+    return {
+      roomCode: room.code,
+      status: room.gameState ? 'PLAYING' : 'LOBBY',
+      topology: room.topology,
+      tier: room.tier,
+      modifier: room.modifier,
+      spicyAllowed: canEnableSpicy(room.tier, seats),
+      gameId: room.gameId,
+      mode: room.mode,
+      totalRounds: room.totalRounds,
+      seatCount: seats.length,
+      canStart: seats.length >= 2 && !room.gameState,
+      game: room.gameState ? GAME_REDUCERS[room.gameId].projectMc(room.gameState) : null,
+    };
+  }
+
+  function getSocketById(socketId) {
+    if (!socketId || !namespace || !namespace.sockets) return null;
+    if (typeof namespace.sockets.get === 'function') {
+      return namespace.sockets.get(socketId) || null;
+    }
+    return namespace.sockets[socketId] || null;
+  }
+
+  function emitChannels(room) {
+    room.lastActivityAt = Date.now();
+    const publicPayload = buildPublicState(room);
+    const mcPayload = buildMcState(room);
+
+    // 1. Public board goes to host TV and (in airport / pass_around) players too
+    const hostSocket = getSocketById(room.hostSocketId);
+    if (hostSocket) {
+      hostSocket.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
+      hostSocket.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
+    }
+
+    // 2. Private player state goes ONLY to each individual player socket
+    const privateSnapshots = {};
+    for (const seat of room.seats.values()) {
+      const privatePayload = buildPrivateState(room, seat);
+      privateSnapshots[seat.seatId] = privatePayload;
+      const pSock = getSocketById(seat.socketId);
+      if (pSock) {
+        pSock.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
+        pSock.emit(ARCADE_EVENTS.PRIVATE_STATE, privatePayload);
+        if (seat.isHostController) {
+          pSock.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
+        }
+      }
+    }
+
+    if (typeof onChannelEmit === 'function') {
+      onChannelEmit({
+        roomCode: room.code,
+        timestamp: Date.now(),
+        publicBoardState: publicPayload,
+        privatePlayerStates: privateSnapshots,
+        mcControlState: mcPayload,
+      });
+    }
+  }
+
+  function createRoom({ hostSocket, hostUser, topology = 'living_room', tier = 'adult_standard', modifier = 'classic', gameId = 'would_you_rather', mode = 'split_vote', totalRounds = 5 }) {
+    pruneExpiredRooms();
+    if (rooms.size >= MAX_ROOMS) {
+      return { ok: false, code: 'MAX_ROOMS_REACHED', error: 'Server room capacity reached (25 active rooms).' };
+    }
+
+    const cleanTier = sanitizeTier(tier);
+    const cleanTopology = sanitizeTopology(topology);
+    const cleanModifier = sanitizeModifier(modifier, cleanTier, []);
+    const cleanGame = Object.prototype.hasOwnProperty.call(GAME_REDUCERS, gameId) ? gameId : 'would_you_rather';
+    const cleanRounds = Math.max(1, Math.min(12, Number(totalRounds) || 5));
+
+    const code = generateRoomCode();
+    const room = {
+      code,
+      hostId: hostUser ? hostUser.id : null,
+      hostName: hostUser ? hostUser.username : 'Host',
+      hostSocketId: hostSocket ? hostSocket.id : null,
+      topology: cleanTopology,
+      tier: cleanTier,
+      modifier: cleanModifier,
+      gameId: cleanGame,
+      mode: mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote',
+      totalRounds: cleanRounds,
+      seats: new Map(),
+      gameState: null,
+      timer: null,
+      createdAt: Date.now(),
+      lastActivityAt: Date.now(),
+    };
+
+    rooms.set(code, room);
+    if (hostSocket) {
+      socketToRoom.set(hostSocket.id, { roomCode: code, role: 'host' });
+    }
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function updateRoomConfig({ socketId, roomCode, topology, tier, modifier, mode, totalRounds }) {
+    const room = rooms.get(String(roomCode || '').toUpperCase());
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    if (room.hostSocketId !== socketId) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can update room settings.' };
+    }
+    if (room.gameState) {
+      return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Return to lobby before changing settings.' };
+    }
+
+    if (topology !== undefined) room.topology = sanitizeTopology(topology);
+    if (tier !== undefined) room.tier = sanitizeTier(tier);
+    if (mode !== undefined) room.mode = mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote';
+    if (totalRounds !== undefined) room.totalRounds = Math.max(1, Math.min(12, Number(totalRounds) || 5));
+
+    const seatsArr = Array.from(room.seats.values());
+    if (modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
+      return {
+        ok: false,
+        code: 'SPICY_BLOCKED_BY_YOUTH',
+        error: 'Spicy 18+ is locked while room tier is Youth or a Youth player is seated.',
+      };
+    }
+    if (modifier !== undefined) {
+      room.modifier = sanitizeModifier(modifier, room.tier, seatsArr);
+    } else if (room.modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
+      room.modifier = 'classic';
+    }
+
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function joinRoom({ socket, roomCode, name, emoji, tier = 'adult_standard', confirmed18Plus = false, isBot = false, clientIp = 'unknown' }) {
+    pruneExpiredRooms();
+    const code = String(roomCode || '').trim().toUpperCase();
+    const room = rooms.get(code);
+
+    if (!room) {
+      if (joinRateLimiter) {
+        const hit = joinRateLimiter.recordFailure(clientIp);
+        if (hit.blocked) {
+          return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid room codes. Wait 1 minute and try again.' };
+        }
+      }
+      return { ok: false, code: 'ROOM_NOT_FOUND', error: `Room "${code}" not found.` };
+    }
+
+    const cleanName = String(name || '').trim().slice(0, 20);
+    if (!cleanName) {
+      return { ok: false, code: 'INVALID_NAME', error: 'Please enter a player name.' };
+    }
+
+    if (room.seats.size >= 12) {
+      return { ok: false, code: 'ROOM_FULL', error: 'Room is full (max 12 players).' };
+    }
+
+    const cleanTier = sanitizeTier(tier);
+    const seatIsYouth = isYouthTier(cleanTier);
+
+    // Layer 8: Two-way server spicy_18 age gate on Guest join
+    if (room.modifier === 'spicy_18') {
+      if (seatIsYouth) {
+        return {
+          ok: false,
+          code: 'YOUTH_BLOCKED_FROM_SPICY',
+          error: 'Youth profiles (K–5 / 5–12) cannot join an active Spicy 18+ room.',
+        };
+      }
+      if (!confirmed18Plus) {
+        return {
+          ok: false,
+          code: 'AGE_GATE_18_REQUIRED',
+          error: 'This room uses Spicy 18+ prompts. Confirm you are 18+ to join.',
+        };
+      }
+    }
+
+    const cleanEmoji = AVATAR_CHOICES.includes(emoji) ? emoji : AVATAR_CHOICES[room.seats.size % AVATAR_CHOICES.length];
+    const seatId = `seat_${crypto.randomBytes(6).toString('hex')}`;
+    const reconnectToken = crypto.randomBytes(16).toString('hex'); // 128-bit seat token
+
+    const seat = {
+      seatId,
+      socketId: socket ? socket.id : null,
+      name: cleanName,
+      emoji: cleanEmoji,
+      tier: cleanTier,
+      isYouth: seatIsYouth,
+      confirmed18Plus: Boolean(confirmed18Plus),
+      reconnectToken,
+      connected: true,
+      isBot: Boolean(isBot),
+      isHostController: false,
+    };
+
+    room.seats.set(seatId, seat);
+
+    // Defensive double-check: if a youth seat joins a non-spicy room, spicy stays impossible
+    if (seat.isYouth && room.modifier === 'spicy_18') {
+      room.modifier = 'classic';
+    }
+
+    if (socket) {
+      socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
+      socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
+        roomCode: code,
+        seatId,
+        reconnectToken,
+        name: seat.name,
+        emoji: seat.emoji,
+        tier: seat.tier,
+      });
+    }
+
+    emitChannels(room);
+    return { ok: true, room, seat };
+  }
+
+  function rejoinRoom({ socket, roomCode, seatId, reconnectToken }) {
+    const code = String(roomCode || '').trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+
+    const seat = room.seats.get(seatId);
+    if (!seat || !reconnectToken || seat.reconnectToken !== reconnectToken) {
+      return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
+    }
+
+    seat.socketId = socket.id;
+    seat.connected = true;
+    socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
+    socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
+      roomCode: code,
+      seatId,
+      reconnectToken,
+      name: seat.name,
+      emoji: seat.emoji,
+      tier: seat.tier,
+      reconnected: true,
+    });
+    emitChannels(room);
+    return { ok: true, room, seat };
+  }
+
+  function startGame({ socketId, roomCode }) {
+    const room = rooms.get(String(roomCode || '').toUpperCase());
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    if (room.hostSocketId !== socketId) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can start the game.' };
+    }
+    const seatsArr = Array.from(room.seats.values());
+    if (seatsArr.length < 2) {
+      return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'At least 2 players are needed to start.' };
+    }
+
+    // Re-enforce spicy_18 safety right before game launch
+    room.modifier = sanitizeModifier(room.modifier, room.tier, seatsArr);
+
+    const reducer = GAME_REDUCERS[room.gameId];
+    const prompts = pickPromptsForRoom(room, room.totalRounds);
+    room.gameState = reducer.createInitialState({
+      seats: seatsArr,
+      prompts,
+      mode: room.mode,
+      topology: room.topology,
+      tier: room.tier,
+      modifier: room.modifier,
+      totalRounds: room.totalRounds,
+    });
+
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function applyPlayerAction({ socketId, seatIdOverride, roomCode, action }) {
+    const mapping = socketId ? socketToRoom.get(socketId) : null;
+    const code = String(roomCode || (mapping && mapping.roomCode) || '').toUpperCase();
+    const room = rooms.get(code);
+    if (!room || !room.gameState) {
+      return { ok: false, code: 'NO_ACTIVE_GAME', error: 'No active game in this room.' };
+    }
+
+    // Pass-around topology lets the Host submit votes for a chosen seat
+    let actingSeatId = null;
+    if (room.topology === 'pass_around' && room.hostSocketId === socketId && seatIdOverride) {
+      actingSeatId = seatIdOverride;
+    } else if (mapping && mapping.role === 'player' && mapping.roomCode === code) {
+      actingSeatId = mapping.seatId;
+    } else if (seatIdOverride && room.seats.has(seatIdOverride) && room.seats.get(seatIdOverride).isBot) {
+      actingSeatId = seatIdOverride;
+    }
+
+    if (!actingSeatId || !room.seats.has(actingSeatId)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
+    }
+
+    const reducer = GAME_REDUCERS[room.gameId];
+    room.gameState = reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function applyHostAction({ socketId, roomCode, action }) {
+    const mapping = socketToRoom.get(socketId);
+    const code = String(roomCode || (mapping && mapping.roomCode) || '').toUpperCase();
+    const room = rooms.get(code);
+    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    if (room.hostSocketId !== socketId) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can run MC controls.' };
+    }
+
+    if (action && action.type === 'RETURN_LOBBY') {
+      room.gameState = null;
+      emitChannels(room);
+      return { ok: true, room };
+    }
+
+    if (!room.gameState) {
+      return { ok: false, code: 'NO_ACTIVE_GAME', error: 'No active game.' };
+    }
+
+    const reducer = GAME_REDUCERS[room.gameId];
+    room.gameState = reducer.applyAction(room.gameState, action);
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
+  function handleDisconnect(socketId) {
+    const mapping = socketToRoom.get(socketId);
+    if (!mapping) return;
+    socketToRoom.delete(socketId);
+
+    const room = rooms.get(mapping.roomCode);
+    if (!room) return;
+
+    if (mapping.role === 'player' && mapping.seatId) {
+      const seat = room.seats.get(mapping.seatId);
+      if (seat && seat.socketId === socketId) {
+        seat.connected = false;
+        emitChannels(room);
+      }
+    } else if (mapping.role === 'host' && room.hostSocketId === socketId) {
+      room.hostSocketId = null;
+    }
+  }
+
+  function listActiveRoomsForHost(hostId) {
+    pruneExpiredRooms();
+    const list = [];
+    for (const room of rooms.values()) {
+      if (hostId != null && room.hostId === hostId) {
+        list.push({
+          roomCode: room.code,
+          status: room.gameState ? 'PLAYING' : 'LOBBY',
+          topology: room.topology,
+          tier: room.tier,
+          modifier: room.modifier,
+          seatCount: room.seats.size,
+        });
+      }
+    }
+    return list;
+  }
+
+  function getRoom(roomCode) {
+    return rooms.get(String(roomCode || '').toUpperCase()) || null;
+  }
+
+  return {
+    MAX_ROOMS,
+    createRoom,
+    updateRoomConfig,
+    joinRoom,
+    rejoinRoom,
+    startGame,
+    applyPlayerAction,
+    applyHostAction,
+    handleDisconnect,
+    listActiveRoomsForHost,
+    getRoom,
+    buildPublicState,
+    buildPrivateState,
+    buildMcState,
+    roomCount: () => rooms.size,
+  };
+}
+
+module.exports = {
+  createRoomManager,
+  MAX_ROOMS,
+};

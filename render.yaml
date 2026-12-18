@@ -1,0 +1,22 @@
+# render.yaml — 1-click Render Blueprint ($7/mo Starter + $0.25/mo 1GB disk)
+services:
+  - type: web
+    name: game-arcade
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: arcade-sqlite
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: HOST_INVITE_CODE
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PUBLIC_ORIGIN
+        sync: false

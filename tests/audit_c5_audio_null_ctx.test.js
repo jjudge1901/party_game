@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 test('C5: AudioManager.play*() methods do not throw when AudioContext is unavailable or constructor throws', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'host', 'host.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'host', 'host.js'), 'utf8').replace(/\r\n/g, '\n');
   const startIdx = src.indexOf('const AudioManager = {');
   const endIdx = src.indexOf('// ════════════════════════════════════════════════════════════\n  // CONFETTI EFFECT');
   assert.ok(startIdx > 0 && endIdx > startIdx, 'AudioManager block must be located in host.js');

@@ -3,10 +3,14 @@
   "version": "1.0.0",
   "description": "Double J's Arcade Wedge Wars - A locally-hosted multiplayer trivia party game",
   "main": "server/index.js",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "verify:packs": "node scripts/verify_packs.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",

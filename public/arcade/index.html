@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GameArcade — Multiplayer Party Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/arcade/arcade.css">
+</head>
+<body>
+  <div class="arcade-backdrop" aria-hidden="true">
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-pink"></div>
+    <div class="orb orb-gold"></div>
+  </div>
+
+  <div class="arcade-shell">
+    <header class="arcade-topbar glass-panel">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">🕹️</span>
+        <div>
+          <h1 class="brand-title">GameArcade</h1>
+          <p class="brand-sub">Eyes-Up Multiplayer Party Platform</p>
+        </div>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Primary actions">
+        <span id="connectionPill" class="status-pill status-connecting">Connecting...</span>
+        <a href="/wedge-wars/tv" class="btn-ghost" title="Launch Wedge Wars TV Display">Wedge Wars TV</a>
+        <button id="hostAccountBtn" type="button" class="btn-ghost hidden"></button>
+        <button id="logoutBtn" type="button" class="btn-ghost hidden">Sign Out</button>
+      </nav>
+    </header>
+
+    <div id="toastBanner" class="toast-banner hidden" role="alert"></div>
+
+    <!-- ─── Screen 1: Entry (Join Room or Host Setup) ─── -->
+    <main id="entryScreen" class="screen-section">
+      <div class="mode-tabs" role="tablist">
+        <button id="tabJoinBtn" type="button" class="mode-tab active" role="tab" aria-selected="true">Join Room (4-Letter Code)</button>
+        <button id="tabHostBtn" type="button" class="mode-tab" role="tab" aria-selected="false">Host a Room</button>
+      </div>
+
+      <!-- Guest 1-Tap Join Panel -->
+      <section id="joinPanel" class="glass-panel-strong panel-card join-card">
+        <div class="panel-header">
+          <h2>Jump Into a Room</h2>
+          <p class="muted">No account needed. Enter the 4-letter code from the host screen.</p>
+        </div>
+
+        <form id="joinRoomForm" class="arcade-form">
+          <div class="form-row-2">
+            <label class="field">
+              <span>Room Code</span>
+              <input id="joinCodeInput" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" required class="code-input">
+            </label>
+            <label class="field">
+              <span>Your Name</span>
+              <input id="joinNameInput" type="text" maxlength="20" placeholder="Alex" autocomplete="nickname" required>
+            </label>
+          </div>
+
+          <div class="field">
+            <span>Choose Avatar</span>
+            <div id="joinAvatarGrid" class="avatar-grid" role="radiogroup" aria-label="Choose avatar"></div>
+          </div>
+
+          <label class="field">
+            <span>Knowledge &amp; Age Tier</span>
+            <select id="joinTierSelect"></select>
+          </label>
+
+          <div id="ageGateBox" class="age-gate-box hidden">
+            <div class="age-gate-title">🔞 Spicy 18+ Room Confirmation</div>
+            <p class="muted">This room uses adults-only prompts. Confirm you are 18+ and using an Adult tier to enter.</p>
+            <label class="checkbox-row">
+              <input id="confirm18Checkbox" type="checkbox">
+              <span>I confirm I am 18 or older</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-primary btn-lg">Join Game →</button>
+        </form>
+      </section>
+
+      <!-- Host Auth + Room Launcher Panel -->
+      <section id="hostPanel" class="host-grid hidden">
+        <!-- Auth Card (shown when signed out in cloud or optional sign-in on LAN) -->
+        <div id="hostAuthCard" class="glass-panel-strong panel-card">
+          <div class="panel-header">
+            <h2 id="authCardTitle">Host Sign In</h2>
+            <p id="authCardSub" class="muted">Sign in to save family profiles and keep prompt history deduped.</p>
+          </div>
+
+          <div class="auth-switch">
+            <button id="authModeLoginBtn" type="button" class="pill-btn active">Sign In</button>
+            <button id="authModeRegisterBtn" type="button" class="pill-btn">Register Host</button>
+          </div>
+
+          <form id="hostAuthForm" class="arcade-form">
+            <label class="field">
+              <span>Username</span>
+              <input id="authUsernameInput" type="text" minlength="2" maxlength="32" placeholder="familyhost" required autocomplete="username">
+            </label>
+            <label class="field">
+              <span>Password or PIN (4+ chars)</span>
+              <input id="authPasswordInput" type="password" minlength="4" maxlength="128" placeholder="••••" required autocomplete="current-password">
+            </label>
+            <label id="authInviteField" class="field hidden">
+              <span>Host Invite Code</span>
+              <input id="authInviteInput" type="text" placeholder="Family secret invite code" autocomplete="off">
+            </label>
+            <button id="authSubmitBtn" type="submit" class="btn-primary">Sign In</button>
+          </form>
+        </div>
+
+        <!-- Room Creator Card -->
+        <div id="hostLaunchCard" class="glass-panel-strong panel-card">
+          <div class="panel-header">
+            <h2>Launch a GameArcade Room</h2>
+            <p class="muted">Pick your display setup and 2-Axis Knowledge Tier × Modifier.</p>
+          </div>
+
+          <form id="createRoomForm" class="arcade-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span>Game</span>
+                <select id="launchGameSelect">
+                  <option value="would_you_rather">Would You Rather (Ready)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Play Mode</span>
+                <select id="launchModeSelect">
+                  <option value="split_vote">Room Split Vote</option>
+                  <option value="predict_spotlight">Predict the Spotlight</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Display Topology</span>
+                <select id="launchTopologySelect"></select>
+              </label>
+              <label class="field">
+                <span>Rounds</span>
+                <select id="launchRoundsSelect">
+                  <option value="3">3 Rounds (Quick)</option>
+                  <option value="5" selected>5 Rounds (Standard)</option>
+                  <option value="8">8 Rounds (Party)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Knowledge Tier</span>
+                <select id="launchTierSelect"></select>
+              </label>
+              <label class="field">
+                <span>Content Modifier</span>
+                <select id="launchModifierSelect"></select>
+              </label>
+            </div>
+
+            <p id="spicyLockHint" class="hint-note hidden">🔒 Spicy 18+ is locked for Kids K–5 and Family 5–12 tiers.</p>
+
+            <button type="submit" class="btn-primary btn-lg">Create Live Room ✦</button>
+          </form>
+
+          <!-- Family Profiles (shown when Host signed in) -->
+          <div id="profilesSection" class="profiles-section hidden">
+            <div class="section-divider"></div>
+            <h3>Saved Family Profiles</h3>
+            <div id="profilesList" class="profile-chips"></div>
+            <form id="addProfileForm" class="inline-profile-form">
+              <input id="profileNameInput" type="text" maxlength="24" placeholder="Add family member..." required>
+              <select id="profileTierSelect" aria-label="Profile tier"></select>
+              <button type="submit" class="btn-secondary">Add</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ─── Screen 2: Host / Shared TV Board View ─── -->
+    <main id="hostRoomScreen" class="screen-section hidden">
+      <div class="room-banner glass-panel">
+        <div class="room-code-badge">
+          <span class="badge-label">ROOM CODE</span>
+          <strong id="hostRoomCode" class="room-code-text">----</strong>
+        </div>
+        <div class="room-meta-pills" id="hostMetaPills"></div>
+        <div class="room-banner-actions">
+          <button id="copyJoinLinkBtn" type="button" class="btn-secondary">Copy Join Link</button>
+          <button id="hostReturnLobbyBtn" type="button" class="btn-ghost hidden">Back to Lobby</button>
+        </div>
+      </div>
+
+      <!-- Host Lobby Stage -->
+      <section id="hostLobbyStage" class="host-lobby-grid">
+        <div class="glass-panel-strong panel-card qr-card">
+          <h3>Scan or Visit to Join</h3>
+          <img id="hostQrImg" class="qr-img hidden" alt="Room join QR code">
+          <p id="hostJoinUrlText" class="join-url-pill"></p>
+        </div>
+
+        <div class="glass-panel-strong panel-card roster-card">
+          <div class="roster-header">
+            <h3>Players Seated (<span id="hostSeatCount">0</span>)</h3>
+            <span class="muted">Need at least 2 players</span>
+          </div>
+          <div id="hostSeatsGrid" class="seats-grid"></div>
+          <div class="lobby-cta">
+            <button id="hostStartGameBtn" type="button" class="btn-primary btn-lg" disabled>Start Would You Rather ▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Host Active Game Stage (publicBoardState) -->
+      <section id="hostGameStage" class="hidden">
+        <div class="game-header-bar glass-panel">
+          <span id="boardCategoryBadge" class="category-pill">Dilemma</span>
+          <span id="boardRoundBadge" class="round-pill">Round 1 / 5</span>
+          <span id="boardProgressBadge" class="progress-pill">0 / 0 Voted</span>
+        </div>
+
+        <div id="boardSpotlightBanner" class="spotlight-banner hidden"></div>
+
+        <div class="dilemma-stage">
+          <div class="dilemma-card option-a glass-panel-strong">
+            <div class="option-tag tag-a">OPTION A</div>
+            <p id="boardOptionA" class="option-text"></p>
+            <div id="boardRevealBarA" class="reveal-meter hidden">
+              <div class="meter-track"><div id="meterFillA" class="meter-fill fill-a"></div></div>
+              <div class="meter-meta">
+                <span id="meterPctA" class="meter-pct">0%</span>
+                <div id="votersA" class="voter-chips"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="vs-medallion" aria-hidden="true">VS</div>
+
+          <div class="dilemma-card option-b glass-panel-strong">
+            <div class="option-tag tag-b">OPTION B</div>
+            <p id="boardOptionB" class="option-text"></p>
+            <div id="boardRevealBarB" class="reveal-meter hidden">
+              <div class="meter-track"><div id="meterFillB" class="meter-fill fill-b"></div></div>
+              <div class="meter-meta">
+                <span id="meterPctB" class="meter-pct">0%</span>
+                <div id="votersB" class="voter-chips"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="boardRevealCallout" class="reveal-callout glass-panel hidden">
+          <h2 id="revealHeadline"></h2>
+          <p id="revealDebateTip" class="muted"></p>
+        </div>
+
+        <!-- Pass-Around Single-Device Voter Bar -->
+        <div id="passAroundTray" class="pass-around-tray glass-panel hidden">
+          <div class="pass-around-header">
+            <strong>📱 Pass-Around Controls</strong>
+            <span id="passAroundPrompt" class="muted">Select a player and tap A or B privately.</span>
+          </div>
+          <div id="passAroundSeats" class="pass-around-seats"></div>
+          <div id="passAroundButtons" class="pass-around-actions hidden">
+            <button id="passVoteABtn" type="button" class="btn-choice btn-choice-a">Vote Option A</button>
+            <button id="passVoteBBtn" type="button" class="btn-choice btn-choice-b">Vote Option B</button>
+          </div>
+        </div>
+
+        <!-- MC Controls Bar (mcControlState) -->
+        <div id="mcControlBar" class="mc-bar glass-panel">
+          <span class="mc-label">MC Controls</span>
+          <div class="mc-buttons">
+            <button id="mcRevealNowBtn" type="button" class="btn-secondary hidden">Reveal Early</button>
+            <button id="mcNextRoundBtn" type="button" class="btn-primary hidden">Next Dilemma →</button>
+            <button id="mcEndGameBtn" type="button" class="btn-ghost">End Game</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Host Game Over Podium -->
+      <section id="hostGameOverStage" class="glass-panel-strong panel-card gameover-card hidden">
+        <div class="gameover-trophy" aria-hidden="true">🏆</div>
+        <h2>Final Standings</h2>
+        <div id="hostLeaderboardList" class="leaderboard-list"></div>
+        <div class="gameover-actions">
+          <button id="playAgainLobbyBtn" type="button" class="btn-primary btn-lg">Back to Room Lobby</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ─── Screen 3: Player Phone Controller (privatePlayerState) ─── -->
+    <main id="playerRoomScreen" class="screen-section hidden">
+      <div class="player-header glass-panel">
+        <div class="player-identity">
+          <span id="playerAvatarBadge" class="avatar-lg">🎮</span>
+          <div>
+            <strong id="playerNameBadge">Player</strong>
+            <div class="muted small">Room <span id="playerRoomCodeBadge">----</span></div>
+          </div>
+        </div>
+        <div id="playerScorePill" class="score-pill">0 pts</div>
+      </div>
+
+      <!-- Airport Compact Shared Strip (shown only when topology === 'airport') -->
+      <section id="airportTopStrip" class="airport-strip glass-panel hidden">
+        <div class="airport-strip-head">
+          <span id="airportRoundPill" class="round-pill">Round 1</span>
+          <span id="airportStatusText" class="muted small"></span>
+        </div>
+        <div id="airportBoardSummary" class="airport-summary"></div>
+      </section>
+
+      <!-- Active Voting Input Screen -->
+      <section id="playerInputCard" class="glass-panel-strong panel-card player-input-card hidden">
+        <p id="playerInstruction" class="player-instruction">Tap your choice!</p>
+        <div class="player-choice-stack">
+          <button id="playerVoteABtn" type="button" class="choice-tile choice-tile-a">
+            <span class="choice-letter">A</span>
+            <span id="playerOptionAText" class="choice-copy"></span>
+          </button>
+          <button id="playerVoteBBtn" type="button" class="choice-tile choice-tile-b">
+            <span class="choice-letter">B</span>
+            <span id="playerOptionBText" class="choice-copy"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Eyes-Up "LOOK UP!" Blackout Overlay (Living Room idle lock) -->
+      <section id="lookUpScreen" class="lookup-blackout hidden" aria-live="polite">
+        <div class="lookup-content">
+          <div class="lookup-eyes" aria-hidden="true">👀</div>
+          <h2 class="lookup-title">LOOK UP!</h2>
+          <p id="lookUpMessage" class="lookup-sub">Watch the big screen!</p>
+          <span id="lookUpBadge" class="lookup-badge hidden"></span>
+        </div>
+      </section>
+
+      <!-- Non-Living-Room Waiting / Reveal Summary Card -->
+      <section id="playerStatusCard" class="glass-panel-strong panel-card player-status-card hidden">
+        <h2 id="playerStatusHeading">Waiting for Host</h2>
+        <p id="playerStatusBody" class="muted"></p>
+      </section>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/arcade-config.js"></script>
+  <script src="/arcade/arcade.js"></script>
+</body>
+</html>

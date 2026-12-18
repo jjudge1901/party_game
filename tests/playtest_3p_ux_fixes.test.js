@@ -12,7 +12,7 @@ test('3-player playtest fixes: scoped N skip, phone pause overlay, compact 1280x
 
   // Bug #1: Compact Game Over media query so awards + Play Again / Back to Lobby fit 1280x800
   assert.ok(hostCss.includes('@media (max-height: 920px)'), 'host.css must include compact Game Over rules for 1280x800');
-  assert.ok(hostCss.includes('.gameover-actions {\n    margin-top: 4px;'), 'Compact Game Over must tighten gameover-actions margin');
+  assert.ok(/\.gameover-actions\s*\{\r?\n\s*margin-top:\s*4px;/.test(hostCss), 'Compact Game Over must tighten gameover-actions margin');
 
   // Bug #2: handleForceSkip scopes advanceFromServer to current screen state to prevent skipping Q1
   const skipStart = hostJs.indexOf('function handleForceSkip()');

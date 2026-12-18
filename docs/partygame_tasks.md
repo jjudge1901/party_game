@@ -5,9 +5,9 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-07
+updated: 2026-12-18
 tool:    antigravity
-r_id:    R38
+r_id:    R4
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -15,13 +15,15 @@ asana:   unlinked
 # party_game — Living Ticket Board
 
 ## Original Spec Tickets (T#)
-- [ ] **T1** — [2026-11-29] | Bug | Fix CRLF line-ending assumptions in `tests/audit_c5_audio_null_ctx.test.js:10` and `tests/playtest_3p_ux_fixes.test.js:15` (hardcoded `\n` string checks fail on Windows CRLF checkouts; normalize with `\r?\n`).
+- [x] **T1** — [2026-11-29] | Bug | Fix CRLF line-ending assumptions in `tests/audit_c5_audio_null_ctx.test.js:10` and `tests/playtest_3p_ux_fixes.test.js:15` (hardcoded `\n` string checks fail on Windows CRLF checkouts; normalize with `\r?\n`). *(Verified `150/150` passing alongside Wave 1 Slice 1.)*
 - [ ] **T2** — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs.
 - [ ] **T3** — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores.
 - [ ] **T4** — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
 
 ## Approved Mid-Build Additions (A#)
-- *(None yet — log approved mid-build scope additions here as `- [ ] **A1 [ADDED · YYYY-MM-DD]** ...` without derailing the active commit.)*
+- [ ] **A1 [ADDED · 2026-12-18]** — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).
+- [ ] **A2 [ADDED · 2026-12-18]** — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens.
+- [ ] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers).
 
 ## Parked Ideas
 - [2026-11-27] | TechDebt | G18 follow-up: Migrate deprecated `@google/generative-ai` SDK to `@google/genai` and run `npm audit --omit=dev` when online (package installs/CVE audit skipped offline).
@@ -60,3 +62,4 @@ asana:   unlinked
 - [2026-11-27] | Bug | Audit `X7` (security, Low): Prototype-chain lookup on `IMPOSTER_WORD_PACKS[id]` allows keys like `"constructor"` to pass validation and throw `TypeError` (`server/imposterManager.js:191-193`, `server/imposterWords.js:716-718, 728`).
 - [2026-11-27] | Bug | Audit `X8` (security, Low): `escapeHTML`/`escapeHtml` leaves `"` and `'` unescaped (latent attribute-injection risk); Express exposes `X-Powered-By` and sets no baseline security headers (`public/host/host.js:702-706`, `public/player/player.js:2692-2696`, `server/index.js:30-35`).
 - [2026-12-07] | TechDebt | `L5` doc drift: Update `README.md` (`Node.js >=24.0.0` vs `v18`, `party_game` path vs `cd wedge-wars`, and 5 shipped difficulty levels vs 2) and update `docs/partygame_game-arcade_plan.md:212` root `backlog.md` link to `docs/partygame_tasks.md` / `docs/archive/backlog.md`.
+- [2026-12-18] | Feature | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories before public portfolio launch).

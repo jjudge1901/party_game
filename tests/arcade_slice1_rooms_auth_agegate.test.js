@@ -1,0 +1,270 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { createArcadeDb } = require('../server/db');
+const auth = require('../server/auth');
+const { createRoomManager } = require('../server/engine/roomManager');
+const { ARCADE_EVENTS } = require('../public/shared/arcade-config');
+const wouldYouRather = require('../public/shared/games/wouldYouRather');
+const { runVerification, validateWouldYouRatherPack } = require('../scripts/verify_packs');
+
+function createFakeNamespace() {
+  const sockets = new Map();
+  function makeSocket(id) {
+    const emitted = [];
+    const sock = {
+      id,
+      emitted,
+      emit(event, payload) {
+        emitted.push({ event, payload });
+      },
+      latest(event) {
+        for (let i = emitted.length - 1; i >= 0; i -= 1) {
+          if (emitted[i].event === event) return emitted[i].payload;
+        }
+        return null;
+      },
+    };
+    sockets.set(id, sock);
+    return sock;
+  }
+  return { sockets, makeSocket };
+}
+
+test('Slice 1 DB: SQLite hosts, profiles, idempotent synced_games, prompt dedup, and daily token cap', () => {
+  const db = createArcadeDb(':memory:');
+  try {
+    const hash = auth.hashPassword('pin1234');
+    const host = db.createHost('FamilyHost', hash);
+    assert.equal(host.username, 'FamilyHost');
+
+    const fetched = db.getHostByUsername('familyhost'); // COLLATE NOCASE
+    assert.ok(fetched);
+    assert.equal(auth.verifyPassword('pin1234', fetched.password_hash), true);
+    assert.equal(auth.verifyPassword('wrong', fetched.password_hash), false);
+
+    // Profiles CRUD
+    const kid = db.createProfile(host.id, { displayName: 'Maya', emoji: '🦄', defaultTier: 'family_k5' });
+    assert.equal(kid.default_tier, 'family_k5');
+    assert.equal(db.listProfiles(host.id).length, 1);
+    assert.equal(db.deleteProfile(host.id, kid.id), true);
+    assert.equal(db.listProfiles(host.id).length, 0);
+
+    // Idempotent offline Car Mode sync
+    const firstSync = db.recordSyncedGame(host.id, {
+      clientGameUuid: 'car-game-uuid-001',
+      gameId: 'would_you_rather',
+      summary: { rounds: 5 },
+    });
+    const secondSync = db.recordSyncedGame(host.id, {
+      clientGameUuid: 'car-game-uuid-001',
+      gameId: 'would_you_rather',
+      summary: { rounds: 5 },
+    });
+    assert.equal(firstSync.duplicate, false);
+    assert.equal(secondSync.duplicate, true);
+
+    // Per-host used prompts dedup
+    db.markPromptsUsed(host.id, 'would_you_rather', ['wyr_k5_001', 'wyr_k5_002']);
+    const used = db.getUsedPromptIds(host.id, 'would_you_rather');
+    assert.equal(used.has('wyr_k5_001'), true);
+    assert.equal(used.has('wyr_k5_002'), true);
+
+    // Daily token circuit breaker
+    assert.equal(db.recordHostTokens(host.id, 400, 500).allowed, true);
+    assert.equal(db.recordHostTokens(host.id, 200, 500).allowed, false);
+  } finally {
+    db.close();
+  }
+});
+
+test('Slice 1 Auth: invite gate, HMAC session cookie tamper rejection, rate limits, and cloud mode', () => {
+  assert.equal(auth.verifyInviteCode('family2026', 'family2026'), true);
+  assert.equal(auth.verifyInviteCode('wrong', 'family2026'), false);
+  assert.equal(auth.verifyInviteCode('', 'family2026'), false);
+  assert.equal(auth.verifyInviteCode('', ''), true);
+
+  const secret = 'test-secret-key-at-least-32-chars-long';
+  const token = auth.signSessionToken({ hostId: 7, username: 'Coach' }, secret);
+  const verified = auth.verifySessionToken(token, secret);
+  assert.equal(verified.hostId, 7);
+  assert.equal(verified.username, 'Coach');
+  assert.equal(auth.verifySessionToken(token + 'x', secret), null);
+  assert.equal(auth.verifySessionToken(token, 'different-secret'), null);
+
+  const limiter = auth.createRateLimiter({ max: 2, windowMs: 60_000 });
+  assert.equal(limiter.isBlocked('1.2.3.4'), false);
+  limiter.recordFailure('1.2.3.4');
+  assert.equal(limiter.isBlocked('1.2.3.4'), false);
+  limiter.recordFailure('1.2.3.4');
+  assert.equal(limiter.isBlocked('1.2.3.4'), true);
+
+  // Cloud mode & strict origin
+  assert.equal(auth.isCloudMode({ PUBLIC_ORIGIN: 'https://arcade.onrender.com' }), true);
+  assert.equal(auth.isCloudMode({ TRUST_PROXY: '1' }), true);
+  assert.equal(auth.isCloudMode({}), false);
+
+  const localAllowed = new Set(['http://localhost:3000']);
+  assert.equal(
+    auth.isAllowedOrigin('https://arcade.onrender.com', localAllowed, { PUBLIC_ORIGIN: 'https://arcade.onrender.com' }),
+    true
+  );
+  assert.equal(
+    auth.isAllowedOrigin('https://evil.example', localAllowed, { PUBLIC_ORIGIN: 'https://arcade.onrender.com' }),
+    false
+  );
+});
+
+test('Slice 1 RoomManager: multi-room isolation, 3 channels, LOOK UP lock, and zero unrevealed vote leaks', () => {
+  const ns = createFakeNamespace();
+  const db = createArcadeDb(':memory:');
+  try {
+    const rm = createRoomManager({ namespace: ns, db });
+
+    const host1 = ns.makeSocket('host-1');
+    const host2 = ns.makeSocket('host-2');
+    const p1 = ns.makeSocket('p-1');
+    const p2 = ns.makeSocket('p-2');
+    const p3 = ns.makeSocket('p-3');
+
+    const r1 = rm.createRoom({ hostSocket: host1, hostUser: { id: null, username: 'Host1' }, topology: 'living_room', tier: 'family_k5', modifier: 'classic', totalRounds: 2 });
+    const r2 = rm.createRoom({ hostSocket: host2, hostUser: { id: null, username: 'Host2' }, topology: 'airport', tier: 'adult_standard', modifier: 'weird_wild', totalRounds: 2 });
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+    assert.notEqual(r1.room.code, r2.room.code);
+
+    const j1 = rm.joinRoom({ socket: p1, roomCode: r1.room.code, name: 'Maya', emoji: '🦄', tier: 'family_k5' });
+    const j2 = rm.joinRoom({ socket: p2, roomCode: r1.room.code, name: 'Leo', emoji: '🦖', tier: 'family_k5' });
+    const j3 = rm.joinRoom({ socket: p3, roomCode: r2.room.code, name: 'Sam', emoji: '🚀', tier: 'adult_standard' });
+    assert.equal(j1.ok && j2.ok && j3.ok, true);
+
+    // Room 1 starts — Room 2 must stay in LOBBY (strict multi-room isolation)
+    assert.equal(rm.startGame({ socketId: host1.id, roomCode: r1.room.code }).ok, true);
+    assert.equal(host1.latest(ARCADE_EVENTS.PUBLIC_STATE).status, 'PLAYING');
+    assert.equal(host2.latest(ARCADE_EVENTS.PUBLIC_STATE).status, 'LOBBY');
+
+    // Before voting: Player 1 gets INPUT screen
+    assert.equal(p1.latest(ARCADE_EVENTS.PRIVATE_STATE).screenMode, 'INPUT');
+
+    // Player 1 votes A: publicBoardState must NOT expose choice 'A', and Player 1 enters LOOK_UP lock
+    rm.applyPlayerAction({ socketId: p1.id, roomCode: r1.room.code, action: { type: 'VOTE', choice: 'A' } });
+    const pubMid = host1.latest(ARCADE_EVENTS.PUBLIC_STATE);
+    assert.equal(pubMid.game.lockedCount, 1);
+    assert.equal(pubMid.game.reveal, null);
+    assert.equal(JSON.stringify(pubMid).includes('"votes"'), false, 'publicBoardState must never leak raw votes before reveal');
+
+    const p1AfterVote = p1.latest(ARCADE_EVENTS.PRIVATE_STATE);
+    assert.equal(p1AfterVote.screenMode, 'LOOK_UP');
+    assert.equal(p1AfterVote.myVote, 'A');
+
+    // Player 2 votes B: auto-reveals 50/50 deadlock
+    rm.applyPlayerAction({ socketId: p2.id, roomCode: r1.room.code, action: { type: 'VOTE', choice: 'B' } });
+    const pubReveal = host1.latest(ARCADE_EVENTS.PUBLIC_STATE);
+    assert.equal(pubReveal.game.phase, 'REVEAL_DEBATE');
+    assert.equal(pubReveal.game.reveal.pctA, 50);
+    assert.equal(pubReveal.game.reveal.pctB, 50);
+
+    // Reconnect token validation
+    const p1Re = ns.makeSocket('p-1-reconnected');
+    const badRejoin = rm.rejoinRoom({ socket: p1Re, roomCode: r1.room.code, seatId: j1.seat.seatId, reconnectToken: 'bad-token' });
+    assert.equal(badRejoin.ok, false);
+    const goodRejoin = rm.rejoinRoom({ socket: p1Re, roomCode: r1.room.code, seatId: j1.seat.seatId, reconnectToken: j1.seat.reconnectToken });
+    assert.equal(goodRejoin.ok, true);
+  } finally {
+    db.close();
+  }
+});
+
+test('Slice 1 Two-Way Spicy 18+ Age Gate & Join Rate Limiting', () => {
+  const ns = createFakeNamespace();
+  const joinLimiter = auth.createRateLimiter({ max: 2, windowMs: 60_000 });
+  const rm = createRoomManager({ namespace: ns, joinRateLimiter: joinLimiter });
+
+  // 1. Youth room strips spicy_18 automatically on create
+  const hostKids = ns.makeSocket('host-kids');
+  const kidsRoom = rm.createRoom({ hostSocket: hostKids, topology: 'living_room', tier: 'family_5_12', modifier: 'spicy_18' });
+  assert.equal(kidsRoom.room.modifier, 'classic');
+
+  // 2. Adult room with spicy_18 enforces explicit 18+ confirmation AND blocks Youth joins
+  const hostAdult = ns.makeSocket('host-adult');
+  const adultRoom = rm.createRoom({ hostSocket: hostAdult, topology: 'living_room', tier: 'adult_standard', modifier: 'spicy_18' });
+  assert.equal(adultRoom.room.modifier, 'spicy_18');
+
+  const kidSocket = ns.makeSocket('kid-join');
+  const kidAttempt = rm.joinRoom({ socket: kidSocket, roomCode: adultRoom.room.code, name: 'Timmy', tier: 'family_k5', confirmed18Plus: true });
+  assert.equal(kidAttempt.ok, false);
+  assert.equal(kidAttempt.code, 'YOUTH_BLOCKED_FROM_SPICY');
+
+  const unconfirmedAdult = ns.makeSocket('adult-no-confirm');
+  const unconfirmedAttempt = rm.joinRoom({ socket: unconfirmedAdult, roomCode: adultRoom.room.code, name: 'Jordan', tier: 'adult_standard', confirmed18Plus: false });
+  assert.equal(unconfirmedAttempt.ok, false);
+  assert.equal(unconfirmedAttempt.code, 'AGE_GATE_18_REQUIRED');
+
+  const confirmedAdult = ns.makeSocket('adult-ok');
+  const confirmedAttempt = rm.joinRoom({ socket: confirmedAdult, roomCode: adultRoom.room.code, name: 'Jordan', tier: 'adult_standard', confirmed18Plus: true });
+  assert.equal(confirmedAttempt.ok, true);
+
+  // 3. Invalid room code rate-limiting
+  const brute = ns.makeSocket('brute');
+  const miss1 = rm.joinRoom({ socket: brute, roomCode: 'ZZZZ', name: 'Bot', clientIp: '10.0.0.5' });
+  const miss2 = rm.joinRoom({ socket: brute, roomCode: 'YYYY', name: 'Bot', clientIp: '10.0.0.5' });
+  assert.equal(miss1.code, 'ROOM_NOT_FOUND');
+  assert.equal(miss2.code, 'RATE_LIMITED');
+});
+
+test('Slice 1 Would You Rather Predict-the-Spotlight scoring & Pack Verifier', () => {
+  const verify = runVerification();
+  assert.equal(verify.ok, true, `verify_packs errors: ${verify.errors.join('; ')}`);
+
+  // Confirm pack verifier catches spicy_18 tagged with Youth tier
+  const badErrors = validateWouldYouRatherPack({
+    gameId: 'would_you_rather',
+    prompts: [{
+      id: 'bad_1',
+      tiers: ['family_k5'],
+      modifiers: ['spicy_18'],
+      optionA: 'Option A sample text',
+      optionB: 'Option B sample text',
+    }],
+  }, 'badPack.json');
+  assert.equal(badErrors.some((e) => e.includes('Youth tier')), true);
+
+  // Predict-the-Spotlight reducer scoring
+  let st = wouldYouRather.createInitialState({
+    seats: [
+      { seatId: 's1', name: 'Alice', emoji: '🦊' },
+      { seatId: 's2', name: 'Bob', emoji: '🚀' },
+      { seatId: 's3', name: 'Cara', emoji: '🦉' },
+    ],
+    prompts: [{ id: 'p1', category: 'Fun', optionA: 'Fly', optionB: 'Teleport' }],
+    mode: 'predict_spotlight',
+    topology: 'airport',
+    totalRounds: 1,
+  });
+
+  // s1 is spotlight (picks A); s2 predicts A (+100); s3 predicts B (0); s1 gets +50
+  st = wouldYouRather.applyAction(st, { type: 'VOTE', seatId: 's1', choice: 'A' });
+  st = wouldYouRather.applyAction(st, { type: 'VOTE', seatId: 's2', choice: 'A' });
+  st = wouldYouRather.applyAction(st, { type: 'VOTE', seatId: 's3', choice: 'B' });
+
+  assert.equal(st.phase, 'REVEAL_DEBATE');
+  assert.equal(st.scores.s2, 100);
+  assert.equal(st.scores.s1, 50);
+  assert.equal(st.scores.s3, 0);
+
+  st = wouldYouRather.applyAction(st, { type: 'NEXT_ROUND' });
+  assert.equal(st.phase, 'GAME_OVER');
+});
+
+test('Slice 1 Deploy Blueprints & Guardrails', () => {
+  const root = path.join(__dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.engines && pkg.engines.node, '>=24.0.0');
+  assert.equal(fs.existsSync(path.join(root, 'Dockerfile')), true);
+  assert.equal(fs.existsSync(path.join(root, 'render.yaml')), true);
+  assert.equal(fs.existsSync(path.join(root, 'fly.toml')), true);
+});
