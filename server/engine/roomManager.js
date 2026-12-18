@@ -340,6 +340,13 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
         error: 'Spicy 18+ is locked while room tier is Youth or a Youth player is seated.',
       };
     }
+    if (modifier === 'spicy_18' && seatsArr.some((seat) => !seat.isBot && !seat.confirmed18Plus)) {
+      return {
+        ok: false,
+        code: 'AGE_GATE_18_REQUIRED',
+        error: 'All seated players must confirm 18+ before switching to Spicy 18+.',
+      };
+    }
     if (modifier !== undefined) {
       room.modifier = sanitizeModifier(modifier, room.tier, seatsArr);
     } else if (room.modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
@@ -502,8 +509,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'At least 2 players are needed to start.' };
     }
 
-    // Re-enforce spicy_18 safety right before game launch
+    // Re-enforce spicy_18 safety (youth isolation + 18+ seat confirmation) right before game launch
     room.modifier = sanitizeModifier(room.modifier, room.tier, seatsArr);
+    if (room.modifier === 'spicy_18' && seatsArr.some((seat) => !seat.isBot && !seat.confirmed18Plus)) {
+      room.modifier = 'classic';
+    }
 
     const reducer = GAME_REDUCERS[room.gameId];
     const prompts = pickPromptsForRoom(room, room.totalRounds);

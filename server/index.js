@@ -20,7 +20,7 @@ const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
 const { EVENTS, IMPOSTER_EVENTS, GAME_STATES, IMPOSTER_STATES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
-const { ARCADE_EVENTS, KNOWLEDGE_TIERS, AVATAR_CHOICES, sanitizeTier } = require(path.join(__dirname, '..', 'public', 'shared', 'arcade-config.js'));
+const { ARCADE_EVENTS, KNOWLEDGE_TIERS, AVATAR_CHOICES, sanitizeTier, stripSpicyFromPack } = require(path.join(__dirname, '..', 'public', 'shared', 'arcade-config.js'));
 const { createArcadeDb } = require('./db');
 const auth = require('./auth');
 const { createRoomManager } = require('./engine/roomManager');
@@ -334,7 +334,7 @@ app.get('/api/rooms', requireHostApi, (req, res) => {
   res.json({ rooms: roomManager.listActiveRoomsForHost(req.arcadeHost.id) });
 });
 
-// Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite*)
+// Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
 app.get('/api/packs/:file', (req, res) => {
   const fileName = String(req.params.file || '');
   if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
@@ -344,8 +344,19 @@ app.get('/api/packs/:file', (req, res) => {
   if (!fs.existsSync(fullPath)) {
     return res.status(404).json({ error: 'Pack not found.' });
   }
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  return res.sendFile(fullPath);
+  const wantSpicy = req.query && req.query.includeSpicy === '1';
+  const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
+  if (allowSpicy) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.sendFile(fullPath);
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json(stripSpicyFromPack(parsed));
+  } catch {
+    return res.status(500).json({ error: 'Failed to load content pack.' });
+  }
 });
 
 // Idempotent offline Car Mode stats sync (keyed by clientGameUuid UNIQUE)

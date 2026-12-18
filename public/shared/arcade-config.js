@@ -216,6 +216,18 @@
     return valid;
   }
 
+  function stripSpicyFromPack(pack) {
+    if (!pack || typeof pack !== 'object') return pack;
+    const clean = Object.assign({}, pack);
+    const collectionKeys = ['prompts', 'questions', 'boards', 'responses', 'cards', 'roles', 'cases'];
+    for (const key of collectionKeys) {
+      if (Array.isArray(clean[key])) {
+        clean[key] = clean[key].filter((item) => !(item && Array.isArray(item.modifiers) && item.modifiers.includes('spicy_18')));
+      }
+    }
+    return clean;
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -239,6 +251,7 @@
     hasYouthSeat,
     canEnableSpicy,
     sanitizeModifier,
+    stripSpicyFromPack,
     escapeHtml,
   };
 }));

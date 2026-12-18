@@ -484,3 +484,46 @@ test('X6: rejoinRoom uses constant-time token compare & rate limits enumeration,
   const qrBlock = idxSrc.slice(idxSrc.indexOf("app.get('/api/rooms/:code/qr'"), idxSrc.indexOf("app.get('/api/rooms/:code/qr'") + 900);
   assert.equal(qrBlock.includes('joinRateLimiter'), true, '/api/rooms/:code/qr must enforce joinRateLimiter');
 });
+
+test('X7: blocks post-join spicy_18 lobby upgrade without 18+ confirmation, strips spicy_18 from public packs, and filters Car Mode fallback', () => {
+  const ns = createFakeNamespace();
+  const rm = createRoomManager({ namespace: ns });
+  const host = ns.makeSocket('x7-host');
+  const guestUnconfirmed = ns.makeSocket('x7-guest');
+
+  // 1. Classic adult room -> unconfirmed guest joins -> Host tries to upgrade lobby to spicy_18 -> MUST BLOCK
+  const created = rm.createRoom({ hostSocket: host, tier: 'adult_standard', modifier: 'classic' });
+  const joined = rm.joinRoom({ socket: guestUnconfirmed, roomCode: created.room.code, name: 'Jordan', tier: 'adult_standard', confirmed18Plus: false });
+  assert.equal(joined.ok, true);
+
+  const upgradeBlocked = rm.updateRoomConfig({ socketId: host.id, roomCode: created.room.code, modifier: 'spicy_18' });
+  assert.equal(upgradeBlocked.ok, false, 'Cannot upgrade lobby to spicy_18 while seated player has not confirmed 18+');
+  assert.equal(upgradeBlocked.code, 'AGE_GATE_18_REQUIRED');
+  assert.equal(rm.getRoom(created.room.code).modifier, 'classic');
+
+  // 2. Confirmed adult room allows upgrade cleanly
+  const host2 = ns.makeSocket('x7-host-2');
+  const guestConfirmed = ns.makeSocket('x7-guest-2');
+  const r2 = rm.createRoom({ hostSocket: host2, tier: 'adult_standard', modifier: 'classic' });
+  rm.joinRoom({ socket: guestConfirmed, roomCode: r2.room.code, name: 'Sam', tier: 'adult_standard', confirmed18Plus: true });
+  const upgradeOk = rm.updateRoomConfig({ socketId: host2.id, roomCode: r2.room.code, modifier: 'spicy_18' });
+  assert.equal(upgradeOk.ok, true);
+  assert.equal(rm.getRoom(r2.room.code).modifier, 'spicy_18');
+
+  // 3. /api/packs/:file strips spicy_18 via stripSpicyFromPack for unauthenticated requests; Car Mode fallback & sw.js stay clean
+  const { stripSpicyFromPack } = require('../public/shared/arcade-config');
+  const rawWyr = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'wouldYouRatherPack.json'), 'utf8'));
+  const strippedWyr = stripSpicyFromPack(rawWyr);
+  assert.ok(strippedWyr.prompts.length > 0 && strippedWyr.prompts.length < rawWyr.prompts.length);
+  assert.equal(strippedWyr.prompts.some((p) => p.modifiers.includes('spicy_18')), false);
+
+  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+  const packBlock = idxSrc.slice(idxSrc.indexOf("app.get('/api/packs/:file'"), idxSrc.indexOf("app.get('/api/packs/:file'") + 1200);
+  assert.equal(packBlock.includes('stripSpicyFromPack'), true, '/api/packs/:file must filter spicy_18 items by default');
+
+  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
+  assert.equal(runnerSrc.includes('pool.length > 0 ? pool : pack.questions'), false, 'carOfflineRunner trivia fallback must filter out spicy_18');
+
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+  assert.equal(swSrc.includes('includeSpicy'), true, 'sw.js must never cache includeSpicy responses');
+});

@@ -301,7 +301,8 @@
           if (isSpicy && modifier !== 'spicy_18') return false;
           return Array.isArray(q.tiers) && q.tiers.includes(tier);
         });
-        const chosen = shuffle(pool.length > 0 ? pool : pack.questions);
+        const safeFallback = (pack.questions || []).filter((q) => !(Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18')));
+        const chosen = shuffle(pool.length > 0 ? pool : safeFallback);
         appState.gameState = appState.reducer.createInitialState({ seats, questions: chosen, tier, modifier, totalRounds });
       } else {
         appState.reducer = window.ArcadeGames.would_you_rather;

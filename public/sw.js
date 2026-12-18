@@ -49,7 +49,9 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((resp) => {
-        if (resp && resp.status === 200 && (url.pathname.startsWith('/arcade') || url.pathname.startsWith('/shared') || url.pathname.startsWith('/api/packs/'))) {
+        const cacheControl = resp && resp.headers ? (resp.headers.get('cache-control') || '') : '';
+        const cacheable = resp && resp.status === 200 && !url.searchParams.has('includeSpicy') && !cacheControl.includes('no-store');
+        if (cacheable && (url.pathname.startsWith('/arcade') || url.pathname.startsWith('/shared') || url.pathname.startsWith('/api/packs/'))) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
