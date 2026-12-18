@@ -7,7 +7,7 @@ version: "01"
 created: 2026-12-06
 updated: 2026-12-18
 tool:    antigravity
-r_id:    R15
+r_id:    R17
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -22,8 +22,8 @@ asana:   unlinked
 
 ## Approved Mid-Build Additions (A#)
 - [x] **A1 [ADDED · 2026-12-18]** (`1c6b0fa`) — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).
-- [x] **A2 [ADDED · 2026-12-18]** — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens. *(Verified `166/166` tests; live browser visual check at `360px`/`1440px` unverified until local server opened in browser.)*
-- [ ] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers).
+- [x] **A2 [ADDED · 2026-12-18]** (`7135921`) — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens. *(Live browser visual check verified at `1440×900` & `360×780` with `0` console errors and `0` horizontal overflow during `A3`.)*
+- [x] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers). *(Verified `166/166` tests, live `1440×900`/`360×780` browser capture, `542 KB` 15-second `docs/assets/partygame_demo_preview.gif`, and `validate_pass.py`.)*
 
 ## Parked Ideas
 - [2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories).

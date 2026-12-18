@@ -209,7 +209,7 @@ flowchart TB
 - **Wave 3 Games:** Team Taboo and One-Night Werewolf.
 - **Imposter Changes:** `server/imposterManager.js` is untouched per user correction (`R20`).
 - **OAuth / Email Password Recovery / External Databases:** Deferred; `HOST_INVITE_CODE` + `Username/PIN` covers family/friends cloud cleanly.
-- **`@google/genai` SDK Migration:** Tracked separately in [backlog.md](backlog.md) (`Stage-3` uses native `fetch` with `thinkingBudget: 0` where needed).
+- **`@google/genai` SDK Migration:** Tracked separately in [partygame_tasks.md](docs/partygame_tasks.md) (originally archived in [backlog.md](docs/archive/backlog.md)); `Stage-3` uses native `fetch` with `thinkingBudget: 0` where needed.
 
 ---
 

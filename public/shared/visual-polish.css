@@ -176,12 +176,19 @@ body {
 
 /* ─── 4. Tactile Controls, Focus Rings, & >= 44px Tap Targets ─── */
 button,
+a.btn-ghost,
+a.btn-secondary,
+a.btn-primary,
 .choice-tile,
 .btn-primary,
 .btn-secondary,
 .btn-ghost,
 .mode-tab {
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   transition: transform 150ms var(--polish-ease), background-color 150ms var(--polish-ease), border-color 150ms var(--polish-ease);
 }
 
