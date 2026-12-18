@@ -236,7 +236,7 @@ app.get('/api/auth/me', (req, res) => {
   });
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const ip = auth.getClientIp(req);
   if (authRateLimiter.isBlocked(ip)) {
     return res.status(429).json({ error: 'Too many failed auth attempts. Wait 15 minutes and try again.' });
@@ -261,7 +261,7 @@ app.post('/api/auth/register', (req, res) => {
   }
 
   try {
-    const hash = auth.hashPassword(password);
+    const hash = await auth.hashPasswordAsync(password);
     const host = arcadeDb.createHost(cleanUser, hash);
     authRateLimiter.reset(ip);
     const token = auth.signSessionToken({ hostId: host.id, username: host.username }, SESSION_SECRET);
@@ -276,25 +276,29 @@ app.post('/api/auth/register', (req, res) => {
   }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const ip = auth.getClientIp(req);
   if (authRateLimiter.isBlocked(ip)) {
     return res.status(429).json({ error: 'Too many failed login attempts. Wait 15 minutes and try again.' });
   }
   const { username, password } = (req.body && typeof req.body === 'object') ? req.body : {};
-  const host = arcadeDb.getHostByUsername(username);
-  if (!host || !auth.verifyPassword(password, host.password_hash)) {
-    authRateLimiter.recordFailure(ip);
-    return res.status(401).json({ error: 'Invalid username or password/PIN.' });
+  try {
+    const host = arcadeDb.getHostByUsername(username);
+    if (!host || !(await auth.verifyPasswordAsync(password, host.password_hash))) {
+      authRateLimiter.recordFailure(ip);
+      return res.status(401).json({ error: 'Invalid username or password/PIN.' });
+    }
+    authRateLimiter.reset(ip);
+    const token = auth.signSessionToken({ hostId: host.id, username: host.username }, SESSION_SECRET);
+    res.setHeader('Set-Cookie', auth.buildSessionCookieHeader(token, { secure: auth.isCloudMode() }));
+    return res.json({
+      authenticated: true,
+      host: { id: host.id, username: host.username },
+      profiles: arcadeDb.listProfiles(host.id),
+    });
+  } catch {
+    return res.status(500).json({ error: 'Login failed.' });
   }
-  authRateLimiter.reset(ip);
-  const token = auth.signSessionToken({ hostId: host.id, username: host.username }, SESSION_SECRET);
-  res.setHeader('Set-Cookie', auth.buildSessionCookieHeader(token, { secure: auth.isCloudMode() }));
-  return res.json({
-    authenticated: true,
-    host: { id: host.id, username: host.username },
-    profiles: arcadeDb.listProfiles(host.id),
-  });
 });
 
 app.post('/api/auth/logout', (_req, res) => {

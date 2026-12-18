@@ -527,3 +527,18 @@ test('X7: blocks post-join spicy_18 lobby upgrade without 18+ confirmation, stri
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
   assert.equal(swSrc.includes('includeSpicy'), true, 'sw.js must never cache includeSpicy responses');
 });
+
+test('P2: auth provides async scrypt hashing/verification and Express auth routes use non-blocking async calls', async () => {
+  assert.equal(typeof auth.hashPasswordAsync, 'function');
+  assert.equal(typeof auth.verifyPasswordAsync, 'function');
+
+  const hash = await auth.hashPasswordAsync('secret-pin-42');
+  assert.equal(await auth.verifyPasswordAsync('secret-pin-42', hash), true);
+  assert.equal(await auth.verifyPasswordAsync('wrong-pin', hash), false);
+  // Cross-compatible with sync verifyPassword
+  assert.equal(auth.verifyPassword('secret-pin-42', hash), true);
+
+  const idxSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+  assert.equal(idxSrc.includes('hashPasswordAsync'), true, '/api/auth/register must use hashPasswordAsync');
+  assert.equal(idxSrc.includes('verifyPasswordAsync'), true, '/api/auth/login must use verifyPasswordAsync');
+});

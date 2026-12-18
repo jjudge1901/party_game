@@ -8,6 +8,9 @@
    ============================================================ */
 
 const crypto = require('node:crypto');
+const util = require('node:util');
+
+const scryptAsync = util.promisify(crypto.scrypt);
 
 const SESSION_COOKIE_NAME = 'arcade_session';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
@@ -82,6 +85,27 @@ function verifyPassword(password, storedHash) {
   const [, salt, expectedHex] = parts;
   if (!salt || !expectedHex) return false;
   const derived = crypto.scryptSync(String(password || ''), salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+async function hashPasswordAsync(password) {
+  const raw = String(password || '');
+  if (raw.length < 4 || raw.length > 128) {
+    throw new Error('Password or PIN must be between 4 and 128 characters.');
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(raw, salt, 64)).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+async function verifyPasswordAsync(password, storedHash) {
+  const parts = String(storedHash || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  const derived = await scryptAsync(String(password || ''), salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
@@ -278,6 +302,8 @@ module.exports = {
   verifyInviteCode,
   hashPassword,
   verifyPassword,
+  hashPasswordAsync,
+  verifyPasswordAsync,
   signSessionToken,
   verifySessionToken,
   parseCookies,
