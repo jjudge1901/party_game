@@ -480,10 +480,18 @@
     });
 
     $('logoutBtn').addEventListener('click', async () => {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-      await refreshAuthStatus();
-      connectSocket();
-      showToast('Signed out.', true);
+      try {
+        const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        if (!res.ok) {
+          showToast('Could not sign out. Please try again.');
+          return;
+        }
+        await refreshAuthStatus();
+        connectSocket();
+        showToast('Signed out.', true);
+      } catch {
+        showToast('Network error during sign-out.');
+      }
     });
 
     $('addProfileForm').addEventListener('submit', async (ev) => {
@@ -491,27 +499,40 @@
       const displayName = $('profileNameInput').value.trim();
       const defaultTier = $('profileTierSelect').value;
       const emoji = AVATAR_CHOICES[Math.floor(Math.random() * AVATAR_CHOICES.length)];
-      const res = await fetch('/api/profiles', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ displayName, emoji, defaultTier }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || 'Could not add profile.');
-        return;
+      try {
+        const res = await fetch('/api/profiles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ displayName, emoji, defaultTier }),
+        });
+        let data = {};
+        try { data = await res.json(); } catch { data = {}; }
+        if (!res.ok) {
+          showToast(data.error || 'Could not add profile.');
+          return;
+        }
+        $('profileNameInput').value = '';
+        await refreshAuthStatus();
+      } catch {
+        showToast('Network error while adding profile.');
       }
-      $('profileNameInput').value = '';
-      await refreshAuthStatus();
     });
 
     $('profilesList').addEventListener('click', async (ev) => {
       const btn = ev.target.closest('[data-delete-profile]');
       if (!btn) return;
       const id = btn.dataset.deleteProfile;
-      await fetch(`/api/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
-      await refreshAuthStatus();
+      try {
+        const res = await fetch(`/api/profiles/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
+        if (!res.ok) {
+          showToast('Could not remove profile.');
+          return;
+        }
+        await refreshAuthStatus();
+      } catch {
+        showToast('Network error while removing profile.');
+      }
     });
 
     $('createRoomForm').addEventListener('submit', (ev) => {
