@@ -1,0 +1,136 @@
+---
+project: partygame
+topic:   brand
+type:    spec
+status:  active
+version: "01"
+created: 2026-12-18
+updated: 2026-12-18
+tool:    antigravity
+r_id:    R31
+---
+
+# Double J's Arcade — Brand, Graphic & Audio Spec
+
+## 1. Brand Identity & Trademark-Safe Naming
+
+- **Platform Name:** `Double J's Arcade` (replaces working name `GameArcade`)
+- **Universal 2× Bonus Mechanic:** The **`JJ` gold coin stamp + synth stinger** across every game.
+- **Lineup (7 Cabinets across 3 Waves):**
+
+| Wave | Cabinet Title | Replaces | `JJ` 2× Signature Mechanic |
+|---|---|---|---|
+| **Wave 1** | **Wedge Wars** | *(kept)* | **Double J Pick** (replaces *Switchagories*) — drop your `JJ` token on any category for 2× points |
+| **Wave 1** | **Split Decision** | *Would You Rather* | **JJ 2× Majority / Spotlight** — glowing `JJ` stamp boosts majority or spotlight round payout |
+| **Wave 1** | **Buzzer Blitz** | *Jeopardy Buzz-In* | **Double J** (replaces *Daily Double*) — `JJ` gold logo flash + `"Wager up!"` (no extra mechanic name on screen) |
+| **Wave 2** | **The Sherlock File** | *221B Baker Street* | Back-aisle `"COMING SOON"` cabinet |
+| **Wave 2** | **Out of Context** | *Fill-in-the-Blank / CAH* | Back-aisle `"COMING SOON"` cabinet |
+| **Wave 3** | **Don't Say It!** | *Team Taboo* | Back-aisle `"COMING SOON"` cabinet |
+| **Wave 3** | **Midnight Howl** | *One-Night Werewolf* | Back-aisle `"COMING SOON"` cabinet |
+
+**Explicitly excluded trademarked terms:** `Jeopardy!`, `Daily Double`, `Switchagories`, `Scattergories`, `221B Baker Street`, `Taboo`, `One-Night Werewolf`, `Apples to Apples`, `Cards Against Humanity`.
+
+---
+
+## 2. Dual Visual Styles (User-Toggleable)
+
+Both styles share the exact same **spatial entrance → cabinet walk-up** flow, `JJ` gold coin identity, and Socket.IO DOM contract. Players/hosts can toggle between **Style A** (default) and **Style B** (or **`LITE MODE`** for low-GPU / high-accessibility devices).
+
+### Style A · Lo-Fi 1980s Analog 3D Diorama *(Primary)*
+Inspired by `felixrieseberg.com`'s moody analog CRT diorama and authentic 1980s strip-mall arcades.
+- **Mood & Texture:** Dimly lit dark walnut wood-paneled arcade room, warm amber tungsten lighting, scuffed woodgrain cabinets, curved glass CRT monitors with subtle phosphor bloom, faint scanlines (`rgba(0,0,0,0.18)` every 2–3px), subtle analog film grain, and worn speckled arcade carpet. Zero modern SaaS glassmorphism or blurry neon orbs.
+- **Color Tokens:**
+  - `--dj-a-bg`: `#0b0c10` (deep arcade shadow)
+  - `--dj-a-wood`: `#2b1d14` / `#3d281b` (walnut cabinet grain)
+  - `--dj-a-crt-bg`: `#10131a` (warm phosphor screen bed)
+  - `--dj-a-ink`: `#f8f1df` (warm ivory CRT text)
+  - `--dj-a-ink-muted`: `#a89f8c` (secondary labels)
+  - `--dj-a-gold`: `#f2b632` (brass `JJ` coin, marquee glow, winner highlight)
+  - `--dj-a-amber`: `#e58f24` (dot-matrix room code `CHET`, countdown timer, `SOUND ON` active border)
+  - `--dj-a-blue`: `#2574d8` (Option A / Cobalt trivia board)
+  - `--dj-a-red`: `#d93b34` (Option B / Cherry arcade button)
+  - `--dj-a-green`: `#38c96b` (`READY` / `LOCKED` / buzzed-in indicator)
+- **Chrome Budget:** 95% physical arcade scene / 5% minimal monospace overlay (`DOUBLE J'S ARCADE` top-left; `LOBBY · HOST · JOIN · DEMO` top-right; `SOUND ON` / `LITE MODE` + shortcut hint bottom-right; `← ARCADE FLOOR (ESC)` when zoomed into a cabinet).
+
+### Style B · Rough 16-Bit Pixel Arcade *(Alternate Theme)*
+Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
+- **Mood & Texture:** Crisp chunky pixels (`image-rendering: pixelated`), hand-dithered color panels, retro rainbow woodgrain cabinet stripes (`#d94b38`, `#e89c30`, `#f0d048`, `#2e8c7e`), dark speckled geometric arcade carpet, 16-bit character portrait frames, and a clean full-width 8-bit bottom HUD bar (`ESC: BACK TO FLOOR | <CONTEXT ACTION> | SOUND: ON`).
+- **Color Tokens:**
+  - `--dj-b-bg`: `#141226` (deep arcade navy-indigo)
+  - `--dj-b-wood`: `#5c3822` / `#3a2114` (pixel woodgrain)
+  - `--dj-b-crt-bg`: `#152442` (dithered CRT blue-slate)
+  - `--dj-b-ink`: `#fff9e8` (crisp pixel cream)
+  - `--dj-b-gold`: `#f5c23b` (`JJ` pixel coin, `PRESS START!`, cursor arrow)
+  - `--dj-b-blue`: `#2878e0` (stepped-pixel Option A)
+  - `--dj-b-red`: `#dc3e38` (stepped-pixel Option B)
+  - `--dj-b-green`: `#34d068` (`OK` ready lamp)
+
+### `LITE MODE` (Accessibility & Low-GPU Fallback)
+- Disables CRT scanlines, film grain, cursor parallax, and camera zoom animations.
+- Renders flat high-contrast matte surfaces using the active style's color tokens for older smart TVs, low-battery phones, and `prefers-reduced-motion: reduce`.
+
+---
+
+## 3. Typography Stack
+
+| Role | Style A (Analog Diorama) | Style B (16-Bit Pixel) | Sizing / Notes |
+|---|---|---|---|
+| **Wordmark & Marquee** | `Archivo` (700–800, wide uppercase) | `Press Start 2P` / `Silkscreen` | `letter-spacing: 0.06em` |
+| **CRT HUD, Codes & Timers** | `VT323` / `Courier Prime` (tabular-nums) | `Press Start 2P` / `VT323` | Dot-matrix glow on `CHET` & countdowns |
+| **Minimal Corner Nav** | `Courier Prime` (uppercase, `0.12em` tracking) | `Silkscreen` / `VT323` | `>= 12px` minimum |
+| **Question & Dilemma Body** | `Archivo` / `Inter` (700, high contrast) | `VT323` / `Archivo` (700) | Couch-readable from 10 ft (`>= 24px` on TV) |
+
+---
+
+## 4. Spatial Navigation & Camera Transitions
+
+1. **Entrance Floor (`/arcade`):**
+   - Full-viewport diorama showing the `DOUBLE J'S ARCADE` archway, `Wedge Wars`, `Split Decision`, and `Buzzer Blitz` cabinets in the foreground, plus dimmer `COMING SOON` Wave 2–3 cabinets and the `TOKENS` machine in the back aisle.
+   - Subtle pointer parallax (`±1.5%` pan) on desktop; tap-to-select cabinet on touch/TV remotes; `1`–`3` keyboard quick-jump.
+2. **Walk-Up & Zoom Transition (`~450–600ms`, `cubic-bezier(0.22, 1, 0.36, 1)`):**
+   - Clicking a cabinet pans and scales the camera smoothly toward that cabinet's CRT monitor, triggers a brief (`120ms`) CRT phosphor power-on flash, and mounts the live cabinet UI inside the CRT bezel.
+   - Pressing `ESC` or clicking `← ARCADE FLOOR` reverses the camera pull-back to the entrance floor.
+   - Under `prefers-reduced-motion: reduce` or `LITE MODE`, transitions snap cleanly (`0ms` crossfade).
+3. **Phone Controller & Eyes-Up `"LOOK UP!"` Lockout:**
+   - **Join:** Walnut/pixel bezel with big dot-matrix `ROOM CODE` (`CHET`), name input, and tactile `INSERT QUARTER & JOIN` button.
+   - **Active Play:** Oversized backlit physical-style push-buttons (`A` blue / `B` red, buzzer button, or category picker) plus the gleaming `JJ 2X` coin button when available.
+   - **Eyes-Up Lockout:** Calm dark blackout screen with the brass/pixel `JJ` coin, glowing upward arrow, and `LOOK UP! / VOTE LOCKED · WATCH THE CABINET` so eyes return to the TV.
+
+---
+
+## 5. Audio & `JJ` Stinger Spec (`SOUND ON` / `OFF`)
+
+Synthesized cleanly via Web Audio API (zero external audio file bloat; respects autoplay unlock on first click and `SOUND ON` toggle):
+- **Entrance Ambience (optional subtle low-volume bed):** Soft warm CRT/arcade room hum (`-28 dB`, muted by default until user enables `SOUND ON`).
+- **Join Room (`INSERT QUARTER`):** Crisp metallic coin-drop clink (`2.4 kHz` → `1.8 kHz` dual-tone ping).
+- **Cabinet Walk-Up:** Low CRT degauss thump + subtle relay click.
+- **Phone / Buzzer Press:** Tactile mechanical micro-switch clack + short arcade blip.
+- **Universal `JJ` 2× Stinger:** Punchy 4-note 1980s FM/square-wave brass fanfare (`C5 → E5 → G5 → C6` with warm octave shimmer) paired with the gold `JJ` logo flash (`"Wager up!"` in `Buzzer Blitz`, `Double J Pick` drop in `Wedge Wars`, and `JJ 2X` reveal in `Split Decision`).
+- **Match Complete (`HIGH SCORES`):** Short celebratory retro arpeggio + soft coin-tally tick.
+
+---
+
+## 6. Locked Wave 1 Visual Reference Manifest (20 Boards)
+
+All 20 reference boards are committed in `docs/assets/`:
+
+| Surface | Style A (Lo-Fi 1980s Analog Diorama) | Style B (Rough 16-Bit Pixel Arcade) |
+|---|---|---|
+| **Arcade Entrance / Lobby Floor** | `docs/assets/doublejs_style_a_entrance.jpg` | `docs/assets/doublejs_style_b_entrance.jpg` |
+| **Host Room Lobby (QR + `CHET`)** | `docs/assets/doublejs_lobby_style_a.jpg` | `docs/assets/doublejs_lobby_style_b.jpg` |
+| **`HIGH SCORES` Winner Podium** | `docs/assets/doublejs_highscores_style_a.jpg` | `docs/assets/doublejs_highscores_style_b.jpg` |
+| **Phone Kit (Join · Controller · `LOOK UP!`)** | `docs/assets/doublejs_phone_kit_style_a.jpg` | `docs/assets/doublejs_phone_kit_style_b.jpg` |
+| **`Split Decision` — Active Cabinet** | `docs/assets/doublejs_style_a_cabinet.jpg` | `docs/assets/doublejs_style_b_cabinet.jpg` |
+| **`Split Decision` — Vote-Split Reveal** | `docs/assets/doublejs_split_decision_reveal_style_a.jpg` | `docs/assets/doublejs_split_decision_reveal_style_b.jpg` |
+| **`Wedge Wars` — `Double J Pick` Wheel** | `docs/assets/doublejs_wedge_wars_style_a.jpg` | `docs/assets/doublejs_wedge_wars_style_b.jpg` |
+| **`Wedge Wars` — Live Trivia + Lifelines** | `docs/assets/doublejs_wedge_wars_action_style_a.jpg` | `docs/assets/doublejs_wedge_wars_action_style_b.jpg` |
+| **`Buzzer Blitz` — Grid + `JJ` `"Wager up!"`** | `docs/assets/doublejs_buzzer_blitz_style_a.jpg` | `docs/assets/doublejs_buzzer_blitz_style_b.jpg` |
+| **`Buzzer Blitz` — Live Clue + Buzzer Lock** | `docs/assets/doublejs_buzzer_blitz_action_style_a.jpg` | `docs/assets/doublejs_buzzer_blitz_action_style_b.jpg` |
+
+## Sources
+- `docs/partygame_handoff.md` (`R16` Locked Decision)
+- `docs/partygame_tasks.md` (`A4`)
+- Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
+
+## Changelog
+- **v01 (2026-12-18 · R31):** Initial locked brand, graphic, typography, spatial camera, audio/stinger spec, and 20-board Wave 1 reference manifest for `Double J's Arcade`.
