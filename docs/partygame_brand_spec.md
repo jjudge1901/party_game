@@ -3,11 +3,11 @@ project: partygame
 topic:   brand
 type:    spec
 status:  active
-version: "02"
+version: "03"
 created: 2026-12-18
 updated: 2026-12-19
 tool:    antigravity
-r_id:    R35
+r_id:    R42
 ---
 
 # Double J's Arcade — Brand, Graphic & Audio Spec
@@ -93,6 +93,12 @@ Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
      - **Left ~75% (`4:3` Curved CRT Tube):** Full-height game screen framed by a thin worn metal CRT bezel with subtle tube curvature, phosphor bloom, and faint scanlines.
      - **Right ~25% (Player Info Hardware Sidebar):** Brass `JJ` coin + dot-matrix `ROOM: CHET` readout above stacked recessed player cards (live scores, lock-in LED dots, and game-specific status).
    - **Wedge Wars Pie Rule:** In `Wedge Wars`, earned pie pieces are **ONLY ever shown in a 6-slice circle** (lit colored slices vs. dark empty slices) — never as a horizontal row of pips, bars, or triangles.
+   - **Host Lobby + Cabinet Settings (`2.1`):** Opening a cabinet enters the Host Lobby with defaults ready to launch (`ROOM: CHET` + QR + seated players + `PRESS START TO PLAY` inside the `4:3` CRT). The `25%` hardware sidebar acts as a tactile **Arcade Operator Settings Panel**:
+     - `ROUNDS`: **`3`, `5`, `7` (odd rounds only)** — never even round counts.
+     - `AUDIENCE`: `Kids K–5` · `Family 5–12` · `Adult` · `Hard`.
+     - `VIBE`: `Classic` · `Silly` · `18+` *(server-locked off for Kids/Family)*.
+     - `MODE`: `Live` · `Demo` (bot sandbox), plus game-specific hardware toggles (`FINAL WAGER: ON` for `Wedge Wars`, `HOST MC JUDGE: ON` for `Buzzer Blitz` via private `mcControlState` answer + `Correct`/`Wrong` view).
+   - **Split Decision Scoring + `JJ` 2×:** `split_vote` awards `+50` majority / `+25` minority / `+50` exact tie; `predict_spotlight` awards `+100` correct guesser / `+50` spotlight player. `JJ` 2× rounds double those round payouts.
    - Pressing `ESC` or clicking `← ARCADE FLOOR` reverses the camera pull-back to the entrance floor.
    - Under `prefers-reduced-motion: reduce` or `LITE MODE`, transitions snap cleanly (`0ms` crossfade).
 3. **Phone Controller & Eyes-Up `"LOOK UP!"` Lockout:**
@@ -114,9 +120,9 @@ Synthesized cleanly via Web Audio API (zero external audio file bloat; respects 
 
 ---
 
-## 6. Locked Wave 1 Visual Reference Manifest (23 Boards)
+## 6. Locked Wave 1 Visual Reference Manifest (28 Boards)
 
-All 23 reference boards are committed in `docs/assets/`:
+All 28 reference boards are committed in `docs/assets/`:
 
 | Surface | Style A (Lo-Fi 1980s Analog Diorama) | Style B (Rough 16-Bit Pixel Arcade) |
 |---|---|---|
@@ -133,6 +139,11 @@ All 23 reference boards are committed in `docs/assets/`:
 | **`Wedge Wars` 4.1 — Full-Screen TV Takeover (`Double J Pick` Wheel)** | `docs/assets/doublejs_ww_4_1_fullscreen_wheel.jpg` | *(Style B TBD)* |
 | **`Wedge Wars` 5.1 — Full-Screen TV Takeover (Live Trivia + Lifelines)** | `docs/assets/doublejs_ww_5_1_fullscreen_trivia.jpg` | *(Style B TBD)* |
 | **`Wedge Wars` 6.1 — Full-Screen TV Takeover (`HIGH SCORES` + Final Wedges)** | `docs/assets/doublejs_ww_6_1_fullscreen_highscores.jpg` | *(Style B TBD)* |
+| **Host Lobby 2.1 — Full-Screen TV Takeover + Cabinet Settings** *(code enforces `3, 5, 7` odd rounds only)* | `docs/assets/doublejs_lobby_2_1_settings_style_a.jpg` | *(Style B TBD)* |
+| **`Buzzer Blitz` 4.1 — Full-Screen TV Takeover (Grid + `JJ` `"Wager up!"`)** | `docs/assets/doublejs_bb_4_1_fullscreen_grid.jpg` | *(Style B TBD)* |
+| **`Buzzer Blitz` 5.1 — Full-Screen TV Takeover (Live Clue + Buzzer Lock)** | `docs/assets/doublejs_bb_5_1_fullscreen_clue.jpg` | *(Style B TBD)* |
+| **`Split Decision` 4.1 — Full-Screen TV Takeover (A vs. B Dilemma)** | `docs/assets/doublejs_sd_4_1_fullscreen_dilemma.jpg` | *(Style B TBD)* |
+| **`Split Decision` 5.1 — Full-Screen TV Takeover (Vote-Split Reveal)** | `docs/assets/doublejs_sd_5_1_fullscreen_reveal.jpg` | *(Style B TBD)* |
 
 ## Sources
 - `docs/partygame_handoff.md` (`R16` Locked Decision)
@@ -140,5 +151,6 @@ All 23 reference boards are committed in `docs/assets/`:
 - Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
 
 ## Changelog
+- **v03 (2026-12-19 · R42):** Added Host Lobby + Cabinet Settings (`2.1`, locking `3, 5, 7` odd rounds only), `Buzzer Blitz` Host MC Judge + `4.1`/`5.1` TV takeover boards, `Split Decision` scoring + `4.1`/`5.1` TV takeover boards (28 total boards).
 - **v02 (2026-12-19 · R35):** Added Two-Stage Zoom → Full-Screen TV Takeover (`4:3` curved CRT tube + `25%` Player Info Sidebar), locked the `Wedge Wars` circular-pie-only rule, and added `4.1`, `5.1`, and `6.1` reference boards (23 total).
 - **v01 (2026-12-18 · R31):** Initial locked brand, graphic, typography, spatial camera, audio/stinger spec, and 20-board Wave 1 reference manifest for `Double J's Arcade`.
