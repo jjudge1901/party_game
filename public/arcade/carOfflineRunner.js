@@ -236,7 +236,8 @@
 
     const remaining = [];
     let synced = 0;
-    for (const entry of queue) {
+    for (let i = 0; i < queue.length; i += 1) {
+      const entry = queue[i];
       try {
         const res = await fetch('/api/arcade/sync-stats', {
           method: 'POST',
@@ -247,10 +248,12 @@
         if (res.ok) {
           synced += 1;
         } else if (res.status === 401) {
-          remaining.push(entry); // Keep queued until Host signs in online
+          remaining.push(...queue.slice(i)); // Stop immediately until Host signs in online
+          break;
         }
       } catch {
-        remaining.push(entry); // Still offline
+        remaining.push(...queue.slice(i)); // Still offline — stop retrying remaining items
+        break;
       }
     }
     try {

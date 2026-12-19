@@ -114,3 +114,97 @@ test('P7: /api/rooms/:code/qr caches QR PNG generation and /api/packs/:file uses
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('P8: carOfflineRunner.flushSyncQueue stops immediately after first 401 or network error and preserves remaining queue', async () => {
+  const vm = require('node:vm');
+  const arcadeConfig = require('../public/shared/arcade-config');
+
+  const storage = new Map();
+  const initialQueue = [
+    { clientGameUuid: 'g1', gameId: 'trivia_car', summary: {} },
+    { clientGameUuid: 'g2', gameId: 'trivia_car', summary: {} },
+    { clientGameUuid: 'g3', gameId: 'trivia_car', summary: {} },
+    { clientGameUuid: 'g4', gameId: 'trivia_car', summary: {} },
+  ];
+  storage.set('arcade_offline_sync_queue', JSON.stringify(initialQueue));
+
+  let fetchCalls = 0;
+  let fetchMode = '401';
+  const fetchMock = async () => {
+    fetchCalls += 1;
+    if (fetchMode === '401') return { ok: false, status: 401 };
+    throw new Error('Offline network error');
+  };
+
+  const windowListeners = new Map();
+  const makeEl = () => ({
+    value: 'trivia_car',
+    innerHTML: '',
+    textContent: '',
+    className: '',
+    classList: { toggle() {}, add() {}, remove() {} },
+    querySelector() { return { disabled: false }; },
+    addEventListener() {},
+    appendChild() {},
+  });
+  const elCache = new Map();
+  const getEl = (id) => {
+    if (!elCache.has(id)) elCache.set(id, makeEl());
+    return elCache.get(id);
+  };
+
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
+  const win = {
+    ArcadeConfig: arcadeConfig,
+    CarAudioEngine: {
+      createCarAudioEngine: () => ({
+        playRadioCue() {},
+        requestWakeLock: async () => ({ active: false }),
+        releaseWakeLock() {},
+        cancel() {},
+        isMuted: () => false,
+        setMuted() {},
+      }),
+    },
+    ArcadeGames: {},
+    addEventListener(ev, fn) { windowListeners.set(ev, fn); },
+    crypto: {},
+  };
+
+  vm.runInNewContext(src, {
+    window: win,
+    document: { getElementById: getEl, createElement: makeEl },
+    navigator: {},
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+    },
+    fetch: fetchMock,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console,
+    Date,
+    Math,
+    JSON,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+  });
+
+  // Allow boot flushSyncQueue() microtasks to settle
+  await new Promise((r) => setTimeout(r, 30));
+
+  assert.equal(fetchCalls, 1, `Expected flushSyncQueue to stop after first 401 (got ${fetchCalls} fetch calls)`);
+  assert.deepEqual(JSON.parse(storage.get('arcade_offline_sync_queue')), initialQueue);
+
+  // Now simulate network failure on online retry
+  fetchCalls = 0;
+  fetchMode = 'offline';
+  windowListeners.get('online')();
+  await new Promise((r) => setTimeout(r, 30));
+
+  assert.equal(fetchCalls, 1, `Expected flushSyncQueue to stop after first network error (got ${fetchCalls} fetch calls)`);
+  assert.deepEqual(JSON.parse(storage.get('arcade_offline_sync_queue')), initialQueue);
+});
