@@ -27,6 +27,8 @@ function registerArcadeRoutes(app, {
   getLocalOrigin,
 }) {
   const arcadePublicDir = path.join(__dirname, '..', '..', 'public', 'arcade');
+  const qrCache = new Map();
+  const MAX_QR_CACHE = 64;
 
   // GameArcade HTML page routes
   app.get('/arcade', (_req, res) => res.sendFile(path.join(arcadePublicDir, 'index.html')));
@@ -193,23 +195,30 @@ function registerArcadeRoutes(app, {
   });
 
   // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
-  app.get('/api/packs/:file', (req, res) => {
+  app.get('/api/packs/:file', async (req, res) => {
     const fileName = String(req.params.file || '');
     if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
       return res.status(400).json({ error: 'Invalid pack filename.' });
     }
     const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
-    if (!fs.existsSync(fullPath)) {
-      return res.status(404).json({ error: 'Pack not found.' });
+    let raw;
+    try {
+      raw = await fs.promises.readFile(fullPath, 'utf8');
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        return res.status(404).json({ error: 'Pack not found.' });
+      }
+      return res.status(500).json({ error: 'Failed to load content pack.' });
     }
     const wantSpicy = req.query && req.query.includeSpicy === '1';
     const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
     if (allowSpicy) {
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.sendFile(fullPath);
+      res.type('application/json');
+      return res.send(raw);
     }
     try {
-      const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const parsed = JSON.parse(raw);
       res.setHeader('Cache-Control', 'public, max-age=300');
       return res.json(stripSpicyFromPack(parsed));
     } catch {
@@ -254,12 +263,20 @@ function registerArcadeRoutes(app, {
     }
     const baseOrigin = auth.getPublicOrigin() || getLocalOrigin();
     const joinUrl = `${baseOrigin}/join/${code}`;
+    if (qrCache.has(joinUrl)) {
+      return res.json({ roomCode: code, joinUrl, qrDataUrl: qrCache.get(joinUrl) });
+    }
     try {
       const dataUrl = await QRCode.toDataURL(joinUrl, {
         width: 360,
         margin: 2,
         color: { dark: '#0a0e1a', light: '#ffffff' },
       });
+      if (qrCache.size >= MAX_QR_CACHE) {
+        const oldestKey = qrCache.keys().next().value;
+        if (oldestKey !== undefined) qrCache.delete(oldestKey);
+      }
+      qrCache.set(joinUrl, dataUrl);
       return res.json({ roomCode: code, joinUrl, qrDataUrl: dataUrl });
     } catch {
       return res.status(500).json({ error: 'Failed to generate room QR code.' });

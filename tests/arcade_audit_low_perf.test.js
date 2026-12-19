@@ -47,3 +47,70 @@ test('P6: db.markPromptsUsed batches inserts inside a single atomic SQLite trans
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('P7: /api/rooms/:code/qr caches QR PNG generation and /api/packs/:file uses non-blocking fs.promises', async () => {
+  const http = require('node:http');
+  const express = require('express');
+  const QRCode = require('qrcode');
+  const auth = require('../server/auth');
+  const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
+
+  let qrCalls = 0;
+  const origToDataURL = QRCode.toDataURL;
+  QRCode.toDataURL = async (...args) => {
+    qrCalls += 1;
+    return origToDataURL.apply(QRCode, args);
+  };
+
+  let syncFsCalls = 0;
+  const origExistsSync = fs.existsSync;
+  const origReadFileSync = fs.readFileSync;
+
+  const app = express();
+  registerArcadeRoutes(app, {
+    auth,
+    arcadeDb: { getHostById: () => null },
+    roomManager: {
+      roomCount: () => 1,
+      getRoom: (code) => (code === 'ABCD' ? { code: 'ABCD' } : null),
+      listActiveRoomsForHost: () => [],
+    },
+    sessionSecret: 'p7_secret_at_least_32_characters_long',
+    authRateLimiter: auth.createRateLimiter({ max: 50, windowMs: 60000 }),
+    joinRateLimiter: auth.createRateLimiter({ max: 50, windowMs: 60000 }),
+    getLocalOrigin: () => 'http://127.0.0.1:3000',
+  });
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address();
+
+    // Call /api/rooms/ABCD/qr twice — should only generate QR once
+    const qr1 = await (await fetch(`http://127.0.0.1:${port}/api/rooms/ABCD/qr`)).json();
+    const qr2 = await (await fetch(`http://127.0.0.1:${port}/api/rooms/ABCD/qr`)).json();
+    assert.equal(qr1.qrDataUrl, qr2.qrDataUrl);
+    assert.equal(qrCalls, 1, `Expected QRCode.toDataURL to be cached after first call (got ${qrCalls} calls)`);
+
+    // Call /api/packs/wouldYouRatherPack.json — must not invoke synchronous fs.existsSync / fs.readFileSync
+    fs.existsSync = (...args) => { syncFsCalls += 1; return origExistsSync.apply(fs, args); };
+    fs.readFileSync = (...args) => { syncFsCalls += 1; return origReadFileSync.apply(fs, args); };
+    try {
+      const packRes = await fetch(`http://127.0.0.1:${port}/api/packs/wouldYouRatherPack.json`);
+      assert.equal(packRes.status, 200);
+      const packBody = await packRes.json();
+      assert.ok(Array.isArray(packBody.prompts) && packBody.prompts.length > 0);
+      assert.equal(syncFsCalls, 0, `/api/packs/:file must use async fs.promises, not blocking sync fs calls (got ${syncFsCalls})`);
+    } finally {
+      fs.existsSync = origExistsSync;
+      fs.readFileSync = origReadFileSync;
+    }
+
+    // Missing pack still returns 404
+    const missingRes = await fetch(`http://127.0.0.1:${port}/api/packs/nonexistentPack.json`);
+    assert.equal(missingRes.status, 404);
+  } finally {
+    QRCode.toDataURL = origToDataURL;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
