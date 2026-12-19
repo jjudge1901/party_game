@@ -5,9 +5,9 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-18
+updated: 2026-12-19
 tool:    antigravity
-r_id:    R17
+r_id:    R51
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -19,14 +19,25 @@ asana:   unlinked
 - [x] **T2** (`709c3fe`) — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs.
 - [x] **T3** (`266feef`) — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores.
 - [x] **T4** (`66a55b8`) — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
+- [ ] **T5** — [2026-12-19] | Feature | Wave 1 — **`Buzzer Blitz`** (`public/shared/games/jeopardy.js`, Slice 3): 5×4 / 5×5 trivia grid, `Double J` (`JJ` logo flash + `"Wager up!"`), eyes-up buzzer gating, private `mcControlState` Host MC Judge view (`Correct`/`Wrong`), and `hybridJudge` auto-judge fallback.
+- [ ] **T6** — [2026-12-19] | Feature | Wave 2 — **`The Sherlock File`**: deterministic mystery game plugin with classroom "jigsaw" split clues across players/pods (`Range #3`) and `JJ` 2× bonus mechanic.
+- [ ] **T7** — [2026-12-19] | Feature | Wave 2 — **`Out of Context`**: fill-in-the-blank party game plugin (family `weird_wild` + server-gated `spicy_18` curated packs) with `JJ` 2× bonus mechanic.
+- [ ] **T8** — [2026-12-19] | Feature | Wave 3 — **`Don't Say It!`**: team forbidden-word party game plugin with buzzer/skip controls and `JJ` 2× bonus mechanic.
+- [ ] **T9** — [2026-12-19] | Feature | Wave 3 — **`Midnight Howl`**: social-deduction party game plugin with private role cards (`privatePlayerState`), night-phase audio pacing, and `JJ` 2× bonus mechanic.
 
 ## Approved Mid-Build Additions (A#)
 - [x] **A1 [ADDED · 2026-12-18]** (`1c6b0fa`) — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).
 - [x] **A2 [ADDED · 2026-12-18]** (`7135921`) — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens. *(Live browser visual check verified at `1440×900` & `360×780` with `0` console errors and `0` horizontal overflow during `A3`.)*
 - [x] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers). *(Verified `166/166` tests, live `1440×900`/`360×780` browser capture, `542 KB` 15-second `docs/assets/partygame_demo_preview.gif`, and `validate_pass.py`.)*
+- [~] **A4 [ADDED · 2026-12-18]** — Brand & UI | **Double J's Arcade** Rebrand & Spatial Arcade UI (`docs/partygame_doublejs-arcade-ui_plan.md` approved `R51`): **Done (`afb700f`)** — brand identity, trademark-safe 7-game lineup, `docs/partygame_brand_spec.md` `v03`, and all 28 Style A & Style B visual boards in `docs/assets/doublejs_*.jpg`. **Code Build Slices:**
+  - [ ] **A4.1** — Core Theme (`Style A / Style B / LITE MODE`), Entrance Floor + per-theme `16:9` SVG walk-up, `2.1` Host Lobby (`4:3` CRT + `25%` Operator Settings Sidebar with `3, 5, 7` odd rounds), Web Audio synth, `/join/:code` + reconnect bypass, `320px` `#hostAuthCard` fix, and `public/sw.js` cache bump.
+  - [ ] **A4.2** — `/demo` full-screen `4:3` CRT + `25%` Player Sidebar TV takeover, Style A/B handheld Phone Controller (`PRESS A OR B!` → `LOOK UP!`), corner `INSPECTOR` pill, and `JJ` 2× reveal cue.
+  - [ ] **A4.3** — Wedge Wars Style A/B skin, `Double J Pick` copy (keeping internal `switchagories` key), `3, 5, 7` odd rounds, and circular-only 6-slice pie wedges (reusing `host.js`'s `createWedgePie()`, zero engine rewrite).
+  - [ ] **A4.4** — Fold shipped `A4` changes from `docs/partygame_doublejs-arcade-ui_plan.md` into `docs/partygame_spec.md`, `git mv` plan to `docs/archive/` (`status: superseded`), and mark `A4` `[x]`.
 
 ## Parked Ideas
-- [2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories).
+- [2026-12-19] | P2 | Research/UI | Technical teardown & study of `https://felixrieseberg.com/` (and his write-up *"Made by mechanical means"*: AI-scripted headless Blender Python rendering + WebGL/camera-swoop navigation, live CRT/Teletext screens, cursor parallax, ambient audio, and `?reading=1` LO-FI fallback) — understand how it is built and evaluate a future post-Wave-1 3D entrance upgrade for **Double J's Arcade** Style A.
+- [2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories). `[LOCKED in R16 → promoted to A4]`
 - [2026-11-27] | P0 | Bug | Audit `X2` (security, Medium): Unvalidated `optionIndex` in `submitGrabBagPick` is broadcast verbatim and interpolated into `querySelector`, causing CSS selector injection / client `DOMException` (`server/gameManager.js:1551-1604`, `public/host/host.js:1973`, `public/player/player.js:1734`).
 - [2026-11-27] | P0 | Bug | Audit `X4` (security, Medium): Free-Text `judgeAnswer` omits `this.difficulty` (disabling Kids/Family safety policy), XML delimiters lack `<`/`>` neutralization, and question/word generators pass `systemInstruction = undefined` (`server/gameManager.js:745-749`, `server/geminiClient.js:386-405, 504-527, 537-600`).
 - [2026-11-27] | P0 | Bug | Audit `X5` (security, Medium): Missing type/range validation on `submitStealAnswer` and missing server-side length cap before storing/broadcasting `handleImposterGuess` (`server/gameManager.js:1533-1545`, `server/imposterManager.js:952-998`). `[Imposter half blocked by R20 — Imposter frozen]`
