@@ -61,3 +61,46 @@ test('X8-L: Wedge Wars host escapeHTML and player escapeHtml escape quotes, apos
   assert.equal(escapeHtml(undefined), '');
   assert.equal(domCalls, 0, `escapeHTML/escapeHtml must not allocate detached DOM elements (got ${domCalls} createElement calls)`);
 });
+
+test('P6-L: questionGenerator preloads triviaBank.json asynchronously without blocking fs.readFileSync on first fallback', async () => {
+  const qgPath = require.resolve('../server/questionGenerator');
+  const gemPath = require.resolve('../server/geminiClient');
+  const origQgCache = require.cache[qgPath];
+  const origReadFileSync = fs.readFileSync;
+  const geminiClient = require(gemPath);
+  const origGen = geminiClient.generateQuestions;
+
+  let syncBankReads = 0;
+  fs.readFileSync = function (filePath, ...rest) {
+    if (String(filePath).endsWith('triviaBank.json')) {
+      syncBankReads += 1;
+    }
+    return origReadFileSync.call(fs, filePath, ...rest);
+  };
+
+  try {
+    delete require.cache[qgPath];
+    const qg = require(qgPath);
+    if (typeof qg.preloadTriviaBank === 'function') {
+      await qg.preloadTriviaBank();
+    } else {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+
+    geminiClient.generateQuestions = async () => { throw new Error('Simulated offline'); };
+    const round = await qg.generateSingleRound(
+      { roundType: 'standard', category: 'geo' },
+      'standard',
+      { allowOfflineFallback: true }
+    );
+
+    assert.equal(round.fallbackUsed, true);
+    assert.ok(Array.isArray(round.questions) && round.questions.length > 0);
+    assert.equal(syncBankReads, 0, `First runtime fallback must not block on fs.readFileSync(triviaBank.json) (got ${syncBankReads})`);
+  } finally {
+    fs.readFileSync = origReadFileSync;
+    geminiClient.generateQuestions = origGen;
+    if (origQgCache) require.cache[qgPath] = origQgCache;
+    else delete require.cache[qgPath];
+  }
+});

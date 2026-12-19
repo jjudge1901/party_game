@@ -7,11 +7,34 @@ const fs = require('fs');
 const geminiClient = require('./geminiClient');
 const { CATEGORIES, ROUND_TYPES } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
+const TRIVIA_BANK_PATH = path.join(__dirname, '..', 'data', 'triviaBank.json');
 let cachedTriviaBank = null;
+let triviaBankLoadPromise = null;
+
+function preloadTriviaBank() {
+  if (cachedTriviaBank) return Promise.resolve(cachedTriviaBank);
+  if (!triviaBankLoadPromise) {
+    triviaBankLoadPromise = fs.promises
+      .readFile(TRIVIA_BANK_PATH, 'utf8')
+      .then((raw) => {
+        cachedTriviaBank = JSON.parse(raw);
+        return cachedTriviaBank;
+      })
+      .catch((err) => {
+        triviaBankLoadPromise = null;
+        throw err;
+      });
+  }
+  return triviaBankLoadPromise;
+}
+
+preloadTriviaBank().catch((err) => {
+  console.warn('[QuestionGen] Background trivia bank preload failed:', err && err.message ? err.message : err);
+});
+
 function loadTriviaBank() {
   if (!cachedTriviaBank) {
-    const bankPath = path.join(__dirname, '..', 'data', 'triviaBank.json');
-    cachedTriviaBank = JSON.parse(fs.readFileSync(bankPath, 'utf8'));
+    cachedTriviaBank = JSON.parse(fs.readFileSync(TRIVIA_BANK_PATH, 'utf8'));
   }
   return cachedTriviaBank;
 }
@@ -311,6 +334,7 @@ async function generateSingleRound(roundDef, difficulty, options = {}) {
       throw err;
     }
     console.warn(`[QuestionGen] Falling back to offline trivia bank for ${roundDef.roundType}: ${err.message}`);
+    await preloadTriviaBank();
     const offlineQs = pickOfflineRoundQuestions(
       roundDef.roundType,
       roundDef.category,
@@ -609,6 +633,7 @@ module.exports = {
   pickOfflineRoundQuestions,
   pickOfflineFinalWagerQuestion,
   loadTriviaBank,
+  preloadTriviaBank,
   getCategoryName,
   validateQuestions,
   ROUND_QUESTION_COUNTS,
