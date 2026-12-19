@@ -7,6 +7,7 @@
    helper bonus, zero point tax on trailing/youth seats).
    ============================================================ */
 
+const crypto = require('node:crypto');
 const {
   KNOWLEDGE_TIERS,
   LIFELINE_CONFIG,
@@ -22,18 +23,22 @@ function resolveTier(tierOrDifficulty) {
   return 'adult_standard';
 }
 
-function buildFallbackHint(questionData, step) {
+function buildFallbackHint(questionData, step, { alreadyEliminated = null, randomInt = null } = {}) {
   if (!questionData || typeof questionData !== 'object') {
     return { hintText: 'Think carefully about the category clues!', eliminatedOptionIndex: null };
   }
 
-  // Multiple-choice fallback: eliminate a wrong option on each step
+  // Multiple-choice fallback: eliminate a random wrong option not already eliminated (M9)
   if (Array.isArray(questionData.options) && Number.isInteger(questionData.correctIndex)) {
+    const excluded = alreadyEliminated instanceof Set ? alreadyEliminated : new Set();
     const wrongIndices = [];
     for (let i = 0; i < questionData.options.length; i += 1) {
-      if (i !== questionData.correctIndex) wrongIndices.push(i);
+      if (i !== questionData.correctIndex && !excluded.has(i)) wrongIndices.push(i);
     }
-    const elimIdx = wrongIndices[step - 1] !== undefined ? wrongIndices[step - 1] : null;
+    const pickIdx = wrongIndices.length > 0
+      ? (typeof randomInt === 'function' ? randomInt(wrongIndices.length) : crypto.randomInt(0, wrongIndices.length))
+      : -1;
+    const elimIdx = pickIdx >= 0 && pickIdx < wrongIndices.length ? wrongIndices[pickIdx] : null;
     if (elimIdx !== null) {
       const letter = String.fromCharCode(65 + elimIdx);
       return {
@@ -74,6 +79,7 @@ class LifelineManager {
   constructor() {
     this.wallets = new Map();       // playerId -> { hints, phoneAFriend, tier, isYouth, usedHintsTotal, usedPhoneTotal, helperBonusEarned }
     this.hintStepsUsed = new Map(); // playerId -> 0 | 1 | 2 for current question
+    this.eliminatedOptions = new Map(); // playerId -> Set<number> eliminated on current question
     this.activeConsults = new Map(); // callerId -> { callerId, helperId, startedAt, expiresAt }
   }
 
@@ -100,6 +106,7 @@ class LifelineManager {
 
   resetQuestion() {
     this.hintStepsUsed.clear();
+    this.eliminatedOptions.clear();
     this.activeConsults.clear();
   }
 
@@ -131,9 +138,14 @@ class LifelineManager {
     let eliminatedOptionIndex = null;
 
     if (typeof hintText !== 'string' || !hintText.trim()) {
-      const fallback = buildFallbackHint(questionData, step);
+      const seenElim = this.eliminatedOptions.get(playerId) || new Set();
+      const fallback = buildFallbackHint(questionData, step, { alreadyEliminated: seenElim });
       hintText = fallback.hintText;
       eliminatedOptionIndex = fallback.eliminatedOptionIndex;
+      if (eliminatedOptionIndex !== null) {
+        seenElim.add(eliminatedOptionIndex);
+        this.eliminatedOptions.set(playerId, seenElim);
+      }
     }
 
     wallet.hints -= 1;
@@ -308,6 +320,11 @@ class LifelineManager {
       const step = this.hintStepsUsed.get(oldId);
       this.hintStepsUsed.delete(oldId);
       this.hintStepsUsed.set(newId, step);
+    }
+    if (this.eliminatedOptions.has(oldId)) {
+      const elim = this.eliminatedOptions.get(oldId);
+      this.eliminatedOptions.delete(oldId);
+      this.eliminatedOptions.set(newId, elim);
     }
     if (this.activeConsults.has(oldId)) {
       const consult = this.activeConsults.get(oldId);

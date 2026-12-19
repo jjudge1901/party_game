@@ -71,12 +71,13 @@ test('T3 Lifelines: tier-seeded starting wallets, 2-step Graduated Hints, and ze
   assert.equal(h3.ok, false);
   assert.equal(h3.code, 'MAX_HINTS_PER_QUESTION');
 
-  // Fallback MC elimination when question lacks hint1/hint2
+  // Fallback MC elimination when question lacks hint1/hint2 (randomized wrong option per M9)
   lm.resetQuestion();
   const legacyQ = { question: 'Test?', options: ['WrongA', 'Right', 'WrongC', 'WrongD'], correctIndex: 1 };
   const fb = lm.useHint({ playerId: 'adult1', questionData: legacyQ });
   assert.equal(fb.ok, true);
-  assert.equal(fb.eliminatedOptionIndex, 0);
+  assert.notEqual(fb.eliminatedOptionIndex, legacyQ.correctIndex);
+  assert.equal([0, 2, 3].includes(fb.eliminatedOptionIndex), true);
 });
 
 test('T3 Co-op Phone-a-Friend: awards +50% helper bonus with zero tax on caller', () => {
