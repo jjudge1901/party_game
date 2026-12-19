@@ -231,6 +231,7 @@
         <div class="game-header-bar glass-panel">
           <span id="boardCategoryBadge" class="category-pill">Dilemma</span>
           <span id="boardRoundBadge" class="round-pill">Round 1 / 5</span>
+          <span id="boardTimerBadge" class="timer-pill hidden" aria-live="off"></span>
           <span id="boardProgressBadge" class="progress-pill">0 / 0 Voted</span>
         </div>
 
@@ -328,7 +329,10 @@
 
       <!-- Active Voting Input Screen -->
       <section id="playerInputCard" class="glass-panel-strong panel-card player-input-card hidden">
-        <p id="playerInstruction" class="player-instruction">Tap your choice!</p>
+        <div class="player-input-head">
+          <p id="playerInstruction" class="player-instruction">Tap your choice!</p>
+          <span id="playerTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+        </div>
         <div class="player-choice-stack">
           <button id="playerVoteABtn" type="button" class="choice-tile choice-tile-a">
             <span class="choice-letter">A</span>

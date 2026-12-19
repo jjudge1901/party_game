@@ -19,6 +19,13 @@
     GAME_OVER: 'GAME_OVER',
   });
 
+  const VOTE_DURATION_MS = 30 * 1000;
+
+  function computeVoteDeadline(topology, voteDurationMs, now) {
+    if (topology === 'car_mode' || topology === 'pass_around') return null;
+    return now + voteDurationMs;
+  }
+
   function cloneScores(seats) {
     const scores = {};
     for (const seat of seats) {
@@ -35,12 +42,16 @@
     tier = 'adult_standard',
     modifier = 'classic',
     totalRounds = 5,
+    voteDurationMs = VOTE_DURATION_MS,
     now = Date.now(),
   }) {
     if (!Array.isArray(prompts) || prompts.length === 0) {
       throw new Error('Would You Rather requires at least 1 prompt.');
     }
     const cleanMode = mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote';
+    const cleanVoteMs = (typeof voteDurationMs === 'number' && Number.isFinite(voteDurationMs) && voteDurationMs > 0)
+      ? voteDurationMs
+      : VOTE_DURATION_MS;
     const roundLimit = Math.max(1, Math.min(Number(totalRounds) || 5, prompts.length));
     const selectedPrompts = prompts.slice(0, roundLimit);
     const activeSeats = seats.map((s) => ({
@@ -65,7 +76,9 @@
       votes: {}, // { [seatId]: 'A' | 'B' }
       scores: cloneScores(activeSeats),
       roundSummary: null,
+      voteDurationMs: cleanVoteMs,
       phaseStartedAt: now,
+      phaseEndsAt: computeVoteDeadline(topology, cleanVoteMs, now),
       history: [],
     };
   }
@@ -167,6 +180,7 @@
       scores,
       roundSummary: summary,
       phaseStartedAt: now,
+      phaseEndsAt: null,
       history: state.history.concat([summary]),
     });
   }
@@ -205,8 +219,10 @@
         return Object.assign({}, state, {
           phase: PHASES.GAME_OVER,
           phaseStartedAt: now,
+          phaseEndsAt: null,
         });
       }
+      const voteMs = state.voteDurationMs || VOTE_DURATION_MS;
       return Object.assign({}, state, {
         phase: PHASES.PROMPT_VOTE,
         roundIndex: nextIdx,
@@ -214,6 +230,7 @@
         votes: {},
         roundSummary: null,
         phaseStartedAt: now,
+        phaseEndsAt: computeVoteDeadline(state.topology, voteMs, now),
       });
     }
 
@@ -221,6 +238,7 @@
       return Object.assign({}, state, {
         phase: PHASES.GAME_OVER,
         phaseStartedAt: now,
+        phaseEndsAt: null,
       });
     }
 
@@ -265,6 +283,7 @@
       lockedCount: lockedSeatIds.length,
       totalSeats: state.seats.length,
       lockedSeatIds,
+      phaseEndsAt: state.phaseEndsAt || null,
       reveal: state.phase === PHASES.REVEAL_DEBATE ? state.roundSummary : null,
       leaderboard: buildLeaderboard(state),
     };
@@ -312,6 +331,7 @@
         screenMode: isLivingRoom ? 'LOOK_UP' : 'WAITING',
         message: 'LOOK UP! Vote locked in — waiting for the rest of the room.',
         myVote,
+        phaseEndsAt: state.phaseEndsAt || null,
       };
     }
 
@@ -333,6 +353,7 @@
       optionA: prompt ? prompt.optionA : '',
       optionB: prompt ? prompt.optionB : '',
       myVote: null,
+      phaseEndsAt: state.phaseEndsAt || null,
     };
   }
 
@@ -352,6 +373,7 @@
       canRevealNow,
       canAdvance,
       canEndGame: state.phase !== PHASES.GAME_OVER,
+      phaseEndsAt: state.phaseEndsAt || null,
       nextLabel: state.roundIndex + 1 >= state.totalRounds ? 'Show Final Results' : 'Next Dilemma',
     };
   }
@@ -379,6 +401,7 @@
     id: 'would_you_rather',
     name: 'Would You Rather',
     PHASES,
+    VOTE_DURATION_MS,
     createInitialState,
     applyAction,
     projectPublic,

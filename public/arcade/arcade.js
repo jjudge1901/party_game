@@ -158,6 +158,37 @@
   }
 
   let renderScheduled = false;
+  let countdownInterval = null;
+
+  function syncCountdownLoop() {
+    const endsAt = state.role === 'host'
+      ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
+      : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
+    if (typeof endsAt !== 'number') {
+      if (countdownInterval && typeof clearInterval === 'function') {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      return;
+    }
+    if (!countdownInterval && typeof setInterval === 'function') {
+      countdownInterval = setInterval(() => {
+        const activeEndsAt = state.role === 'host'
+          ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
+          : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
+        if (typeof activeEndsAt !== 'number') {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          return;
+        }
+        const el = state.role === 'host' ? $('boardTimerBadge') : $('playerTimerBadge');
+        if (typeof renderer.renderCountdownBadge === 'function') {
+          renderer.renderCountdownBadge(el, activeEndsAt);
+        }
+      }, 250);
+    }
+  }
+
   function scheduleRender() {
     if (renderScheduled) return;
     renderScheduled = true;
@@ -168,6 +199,7 @@
       } else if (state.role === 'player') {
         renderPlayerRoom();
       }
+      syncCountdownLoop();
     });
   }
 
@@ -405,6 +437,7 @@
         els: {
           categoryBadge: $('boardCategoryBadge'),
           roundBadge: $('boardRoundBadge'),
+          timerBadge: $('boardTimerBadge'),
           progressBadge: $('boardProgressBadge'),
           progressSuffix: 'Locked In',
           spotlightBanner: $('boardSpotlightBanner'),
@@ -456,6 +489,7 @@
         lookUpWrap: $('lookUpScreen'),
         statusWrap: $('playerStatusCard'),
         instruction: $('playerInstruction'),
+        timerBadge: $('playerTimerBadge'),
         optA: $('playerOptionAText'),
         optB: $('playerOptionBText'),
         lookUpMsg: $('lookUpMessage'),

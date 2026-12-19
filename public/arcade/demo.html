@@ -66,6 +66,7 @@
           <div class="tv-room-meta">
             <span>ROOM <strong id="demoRoomCode" class="code-accent">----</strong></span>
             <span id="demoRoundPill" class="round-pill">Round 1 / 5</span>
+            <span id="demoTimerPill" class="timer-pill hidden" aria-live="off"></span>
             <span id="demoLockPill" class="progress-pill">0 / 4 Locked</span>
           </div>
         </div>
@@ -156,7 +157,10 @@
 
           <!-- Active Input State -->
           <div id="demoPhoneInput" class="phone-input-wrap hidden">
-            <p id="demoPhonePrompt" class="player-instruction">Tap your choice!</p>
+            <div class="player-input-head">
+              <p id="demoPhonePrompt" class="player-instruction">Tap your choice!</p>
+              <span id="demoPhoneTimer" class="timer-pill hidden" aria-live="off"></span>
+            </div>
             <div class="player-choice-stack">
               <button id="demoVoteABtn" type="button" class="choice-tile choice-tile-a">
                 <span class="choice-letter">A</span>

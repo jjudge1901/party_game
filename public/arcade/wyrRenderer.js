@@ -18,6 +18,20 @@
     )).join('');
   }
 
+  function renderCountdownBadge(el, phaseEndsAt, now = Date.now()) {
+    if (!el) return;
+    if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
+      el.classList.add('hidden');
+      el.classList.remove('timer-urgent');
+      el.textContent = '';
+      return;
+    }
+    const sec = Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
+    el.textContent = `⏱ ${sec}s`;
+    el.classList.remove('hidden');
+    el.classList.toggle('timer-urgent', sec <= 5);
+  }
+
   function renderWyrBoard({ pub, mc, els, escapeHtml }) {
     const g = pub && pub.game;
     if (!g) return;
@@ -29,6 +43,7 @@
         ? `${g.lockedCount} / ${g.totalSeats} ${els.progressSuffix}`
         : `${g.lockedCount} / ${g.totalSeats} Locked`;
     }
+    renderCountdownBadge(els.timerBadge, g.phaseEndsAt);
 
     if (els.spotlightBanner) {
       if (g.mode === 'predict_spotlight' && g.spotlightSeat) {
@@ -110,10 +125,12 @@
 
     if (isInput) {
       if (els.instruction) els.instruction.textContent = priv.instruction || 'Tap your choice!';
+      renderCountdownBadge(els.timerBadge, priv.phaseEndsAt);
       if (els.optA) els.optA.textContent = priv.optionA || '';
       if (els.optB) els.optB.textContent = priv.optionB || '';
       return;
     }
+    renderCountdownBadge(els.timerBadge, null);
 
     if (isLookUp) {
       if (els.lookUpMsg) els.lookUpMsg.textContent = priv.message || 'Watch the shared screen!';
@@ -146,6 +163,7 @@
 
   return {
     renderLeaderboardHtml,
+    renderCountdownBadge,
     renderWyrBoard,
     renderWyrPhone,
   };

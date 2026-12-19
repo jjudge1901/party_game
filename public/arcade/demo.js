@@ -28,6 +28,33 @@
   let pendingTvRender = false;
   let pendingPhoneRender = false;
   let demoRenderQueued = false;
+  let demoCountdownInterval = null;
+
+  function syncDemoCountdownLoop() {
+    const endsAt = state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt;
+    if (typeof endsAt !== 'number') {
+      if (demoCountdownInterval && typeof clearInterval === 'function') {
+        clearInterval(demoCountdownInterval);
+        demoCountdownInterval = null;
+      }
+      return;
+    }
+    if (!demoCountdownInterval && typeof setInterval === 'function') {
+      demoCountdownInterval = setInterval(() => {
+        const activeEndsAt = state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt;
+        if (typeof activeEndsAt !== 'number') {
+          clearInterval(demoCountdownInterval);
+          demoCountdownInterval = null;
+          return;
+        }
+        if (typeof renderer.renderCountdownBadge === 'function') {
+          renderer.renderCountdownBadge($('demoTimerPill'), activeEndsAt);
+          const phoneEndsAt = state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null;
+          renderer.renderCountdownBadge($('demoPhoneTimer'), phoneEndsAt);
+        }
+      }, 250);
+    }
+  }
 
   function scheduleDemoRender(tvDirty, phoneDirty) {
     if (tvDirty) pendingTvRender = true;
@@ -42,6 +69,7 @@
       pendingPhoneRender = false;
       if (runTv) renderTv();
       if (runPhone) renderPhone();
+      syncDemoCountdownLoop();
     });
   }
 
@@ -103,6 +131,7 @@
       els: {
         categoryBadge: $('tvCategoryBadge'),
         roundBadge: $('demoRoundPill'),
+        timerBadge: $('demoTimerPill'),
         progressBadge: $('demoLockPill'),
         progressSuffix: 'Locked',
         spotlightBanner: $('tvSpotlightBanner'),
@@ -140,6 +169,7 @@
         lookUpWrap: $('demoPhoneLookUp'),
         statusWrap: $('demoPhoneStatus'),
         instruction: $('demoPhonePrompt'),
+        timerBadge: $('demoPhoneTimer'),
         optA: $('demoPhoneOptA'),
         optB: $('demoPhoneOptB'),
         lookUpMsg: $('demoLookUpMsg'),

@@ -84,7 +84,7 @@ function createWouldYouRatherPlugin(packPath) {
       }
       return selected;
     },
-    createGameState({ seats, items, room }) {
+    createGameState({ seats, items, room, voteDurationMs }) {
       return wouldYouRather.createInitialState({
         seats,
         prompts: items,
@@ -93,6 +93,7 @@ function createWouldYouRatherPlugin(packPath) {
         tier: room.tier,
         modifier: room.modifier,
         totalRounds: room.totalRounds,
+        voteDurationMs,
       });
     },
   };
@@ -111,8 +112,9 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
   const rooms = new Map(); // roomCode -> RoomSession
+  const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
   const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 8, windowMs: 60 * 1000 });
   const channelListeners = new Set();
@@ -147,10 +149,43 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     throw new Error('Unable to allocate unique 4-letter room code.');
   }
 
+  function clearRoomTimer(roomCode) {
+    const code = normalizeRoomCode(roomCode);
+    const existing = roomTimers.get(code);
+    if (existing) {
+      clearTimeout(existing);
+      roomTimers.delete(code);
+    }
+  }
+
+  function syncRoomTimer(room) {
+    if (!room) return;
+    clearRoomTimer(room.code);
+    const endsAt = room.gameState && typeof room.gameState.phaseEndsAt === 'number' ? room.gameState.phaseEndsAt : null;
+    if (!endsAt) return;
+
+    const expectedPhase = room.gameState.phase;
+    const delayMs = Math.max(0, endsAt - Date.now());
+    const timer = setTimeout(() => {
+      if (roomTimers.get(room.code) !== timer) return;
+      roomTimers.delete(room.code);
+      const current = rooms.get(room.code);
+      if (!current || !current.gameState) return;
+      if (current.gameState.phase !== expectedPhase || current.gameState.phaseEndsAt !== endsAt) return;
+      const plugin = getPlugin(current.gameId);
+      current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
+      syncRoomTimer(current);
+      emitChannels(current);
+    }, delayMs);
+    if (typeof timer.unref === 'function') timer.unref();
+    roomTimers.set(room.code, timer);
+  }
+
   function deleteRoom(roomCode) {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) return false;
+    clearRoomTimer(code);
     rooms.delete(code);
     for (const [sockId, mapping] of socketToRoom.entries()) {
       if (mapping && mapping.roomCode === code) {
@@ -676,8 +711,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
     const plugin = getPlugin(room.gameId);
     const items = selectItemsForRoom(room, room.totalRounds);
-    room.gameState = plugin.createGameState({ seats: seatsArr, items, room });
+    room.gameState = plugin.createGameState({ seats: seatsArr, items, room, voteDurationMs });
 
+    syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
   }
@@ -710,6 +746,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
   }
@@ -730,6 +767,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
+    syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
   }
@@ -772,6 +810,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     if (action && action.type === 'RETURN_LOBBY') {
+      clearRoomTimer(room.code);
       room.gameState = null;
       for (const [sid, s] of Array.from(room.seats.entries())) {
         if (!s.connected && !s.isBot) room.seats.delete(sid);
@@ -786,6 +825,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
     const plugin = getPlugin(room.gameId);
     room.gameState = plugin.reducer.applyAction(room.gameState, action);
+    syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
   }

@@ -48,7 +48,7 @@ test('S8: dead Arcade exports, fields, imports, and unused profile stat columns 
 
   assert.equal(rm.startGame({ socketId: host.id, roomCode: created.room.code }).ok, true);
   const pub = rm.buildPublicState(created.room);
-  assert.equal('phaseEndsAt' in pub.game, false, 'Dead unenforced phaseEndsAt must be removed from wouldYouRather');
+  assert.equal(typeof pub.game.phaseEndsAt, 'number', 'M5: live server-enforced phaseEndsAt must be exposed during PROMPT_VOTE');
 
   // Characterization: WYR vote -> reveal -> next works cleanly
   const wyrState = wouldYouRather.createInitialState({
