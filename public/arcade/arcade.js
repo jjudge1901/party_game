@@ -150,8 +150,8 @@
       if (!res.ok) return;
       state.authInfo = await res.json();
       renderAuthState();
-    } catch {
-      // Offline or startup race
+    } catch (err) {
+      console.warn('[Arcade] Auth status refresh failed:', err && err.message ? err.message : err);
     }
   }
 
@@ -243,14 +243,17 @@
   function saveSeat(seat) {
     try {
       sessionStorage.setItem('arcade_seat', JSON.stringify(seat));
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[Arcade] Could not persist seat token:', err && err.message ? err.message : err);
+    }
   }
 
   function loadSavedSeat() {
     try {
       const raw = sessionStorage.getItem('arcade_seat');
       return raw ? JSON.parse(raw) : null;
-    } catch {
+    } catch (err) {
+      console.warn('[Arcade] Could not read saved seat token:', err && err.message ? err.message : err);
       return null;
     }
   }
@@ -264,7 +267,9 @@
       img.src = data.qrDataUrl;
       img.classList.remove('hidden');
       $('hostJoinUrlText').textContent = data.joinUrl;
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[Arcade] Could not load room QR code:', err && err.message ? err.message : err);
+    }
   }
 
   function renderHostRoom() {

@@ -72,7 +72,8 @@
       await navigator.serviceWorker.register('/sw.js');
       pill.textContent = 'Offline Ready (PWA)';
       pill.className = 'status-pill status-online';
-    } catch {
+    } catch (err) {
+      console.warn('[CarMode] Service Worker registration failed:', err && err.message ? err.message : err);
       pill.textContent = 'Online Only';
       pill.className = 'status-pill status-connecting';
     }
@@ -218,7 +219,8 @@
     let queue = [];
     try {
       queue = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
-    } catch {
+    } catch (err) {
+      console.warn('[CarMode] Failed to parse offline sync queue:', err && err.message ? err.message : err);
       queue = [];
     }
     if (!Array.isArray(queue) || queue.length === 0) return { synced: 0, remaining: 0 };
@@ -236,18 +238,24 @@
         });
         if (res.ok) {
           synced += 1;
-        } else if (res.status === 401) {
-          remaining.push(...queue.slice(i)); // Stop immediately until Host signs in online
+        } else if (res.status === 400) {
+          console.warn('[CarMode] Dropped invalid offline sync record (HTTP 400):', entry && entry.clientGameUuid);
+        } else {
+          console.warn(`[CarMode] Deferring offline sync queue (HTTP ${res.status})`);
+          remaining.push(...queue.slice(i));
           break;
         }
-      } catch {
-        remaining.push(...queue.slice(i)); // Still offline — stop retrying remaining items
+      } catch (err) {
+        console.warn('[CarMode] Offline sync deferred (network error):', err && err.message ? err.message : err);
+        remaining.push(...queue.slice(i));
         break;
       }
     }
     try {
       localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(remaining));
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[CarMode] Failed to persist offline sync queue:', err && err.message ? err.message : err);
+    }
     return { synced, remaining: remaining.length };
   }
 
@@ -265,7 +273,9 @@
       const existing = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
       existing.push(record);
       localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(existing));
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[CarMode] Failed to queue completed game locally:', err && err.message ? err.message : err);
+    }
 
     const status = await flushSyncQueue();
     $('carSyncStatus').textContent = status.synced > 0

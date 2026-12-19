@@ -110,3 +110,95 @@ test('S9: single-sources shuffleArray, getSocketById, demo event constants, and 
   const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
   assert.equal(routesSrc.includes('KNOWLEDGE_TIERS'), false, 'arcadeRoutes.js must not duplicate sanitizeTier check with KNOWLEDGE_TIERS');
 });
+
+test('S10: carOfflineRunner preserves queued games on 5xx/429 sync failures and S10 catch blocks log diagnostics instead of swallowing silently', async () => {
+  const vm = require('node:vm');
+  const carAudio = require('../public/arcade/carAudioEngine');
+
+  // 1. carOfflineRunner must NOT drop queued games when sync returns 503 / 500 / 429
+  const storage = new Map();
+  const initialQueue = [
+    { clientGameUuid: 's10-g1', gameId: 'trivia_car', summary: {} },
+    { clientGameUuid: 's10-g2', gameId: 'trivia_car', summary: {} },
+  ];
+  storage.set('arcade_offline_sync_queue', JSON.stringify(initialQueue));
+  const runnerWarnings = [];
+  const makeEl = () => ({
+    value: 'trivia_car',
+    innerHTML: '',
+    textContent: '',
+    className: '',
+    classList: { toggle() {}, add() {}, remove() {} },
+    querySelector() { return { disabled: false }; },
+    addEventListener() {},
+    appendChild() {},
+  });
+  const elMap = new Map();
+  const getEl = (id) => {
+    if (!elMap.has(id)) elMap.set(id, makeEl());
+    return elMap.get(id);
+  };
+  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'carOfflineRunner.js'), 'utf8');
+  vm.runInNewContext(runnerSrc, {
+    window: {
+      ArcadeConfig: arcadeConfig,
+      CarAudioEngine: {
+        createCarAudioEngine: () => ({
+          playRadioCue() {},
+          requestWakeLock: async () => ({ active: false }),
+          releaseWakeLock() {},
+          cancel() {},
+          isMuted: () => false,
+          setMuted() {},
+        }),
+      },
+      ArcadeGames: {},
+      addEventListener() {},
+      crypto: {},
+    },
+    document: { getElementById: getEl, createElement: makeEl },
+    navigator: {},
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+    },
+    fetch: async () => ({ ok: false, status: 503 }),
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console: { warn: (...a) => runnerWarnings.push(a.join(' ')), error: (...a) => runnerWarnings.push(a.join(' ')), log() {} },
+    Date, Math, JSON, Array, Object, String, Number, Boolean,
+  });
+  await new Promise((r) => setTimeout(r, 30));
+
+  const remaining = JSON.parse(storage.get('arcade_offline_sync_queue'));
+  assert.deepEqual(remaining, initialQueue, '503 sync failure must preserve queued offline games instead of dropping them');
+  assert.ok(runnerWarnings.length > 0, 'carOfflineRunner must log warning on sync failure');
+
+  // 2. carAudioEngine logs caught AudioContext errors instead of silently swallowing them
+  const origWarn = console.warn;
+  const audioWarnings = [];
+  console.warn = (...a) => audioWarnings.push(a.join(' '));
+  try {
+    const engine = carAudio.createCarAudioEngine({
+      windowObj: {
+        AudioContext: function BrokenAudioContext() { throw new Error('Audio blocked by policy'); },
+      },
+    });
+    const ok = await engine.playStinger('roundStart');
+    assert.equal(ok, false);
+    assert.ok(
+      audioWarnings.some((m) => m.includes('Audio blocked by policy')),
+      `carAudioEngine must log caught AudioContext error (warnings: ${JSON.stringify(audioWarnings)})`
+    );
+  } finally {
+    console.warn = origWarn;
+  }
+
+  // 3. No bare silent `catch {` remains in carAudioEngine.js, carOfflineRunner.js, server/index.js, or arcade.js helper blocks
+  for (const rel of ['public/arcade/carAudioEngine.js', 'public/arcade/carOfflineRunner.js', 'server/index.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+    assert.equal(/catch\s*\{/.test(src), false, `${rel} must not contain bare silent catch { ... } blocks`);
+  }
+  const arcadeJsSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  assert.equal(/catch\s*\{\s*\/\*\s*ignore\s*\*\//.test(arcadeJsSrc), false, 'arcade.js must not silently ignore caught errors');
+});

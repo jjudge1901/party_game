@@ -517,7 +517,7 @@ function gracefulShutdown() {
   const finalize = () => {
     if (!dbClosed) {
       dbClosed = true;
-      try { arcadeDb.close(); } catch { /* ignore on shutdown */ }
+      try { arcadeDb.close(); } catch (err) { console.error('[Server] DB close error on shutdown:', err && err.message ? err.message : err); }
     }
     process.exit(0);
   };

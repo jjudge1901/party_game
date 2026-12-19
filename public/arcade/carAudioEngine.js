@@ -45,6 +45,13 @@
     let spokenCount = 0;
     let droppedCount = 0;
 
+    function warnAudio(context, err) {
+      const msg = err && typeof err === 'object' && 'message' in err ? err.message : String(err);
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn(`[CarAudio] ${context}:`, msg);
+      }
+    }
+
     function getAudioContext() {
       if (audioCtx) return audioCtx;
       const Ctor = win.AudioContext || win.webkitAudioContext;
@@ -52,7 +59,8 @@
       try {
         audioCtx = new Ctor();
         return audioCtx;
-      } catch {
+      } catch (err) {
+        warnAudio('AudioContext init failed', err);
         return null;
       }
     }
@@ -89,7 +97,8 @@
         const totalMs = Math.round((notes.length * stepSec + 0.1) * 1000);
         await sleepFn(totalMs);
         return true;
-      } catch {
+      } catch (err) {
+        warnAudio(`Stinger "${name}" failed`, err);
         return false;
       }
     }
@@ -145,7 +154,8 @@
             if (timeoutId && typeof timeoutId.unref === 'function') timeoutId.unref();
           }
           synth.speak(utt);
-        } catch {
+        } catch (err) {
+          warnAudio('Speech synthesis failed', err);
           if (!settled) {
             settled = true;
             cleanup();
@@ -181,7 +191,7 @@
       }
       const synth = win.speechSynthesis;
       if (synth && typeof synth.cancel === 'function') {
-        try { synth.cancel(); } catch { /* ignore */ }
+        try { synth.cancel(); } catch (err) { warnAudio('Speech cancel failed', err); }
       }
     }
 
@@ -230,14 +240,15 @@
       try {
         wakeLockSentinel = await nav.wakeLock.request('screen');
         return { active: true, supported: true };
-      } catch {
+      } catch (err) {
+        warnAudio('WakeLock request failed', err);
         return { active: false, supported: true };
       }
     }
 
     async function releaseWakeLock() {
       if (wakeLockSentinel && typeof wakeLockSentinel.release === 'function') {
-        try { await wakeLockSentinel.release(); } catch { /* ignore */ }
+        try { await wakeLockSentinel.release(); } catch (err) { warnAudio('WakeLock release failed', err); }
       }
       wakeLockSentinel = null;
     }
