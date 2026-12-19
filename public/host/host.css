@@ -3569,3 +3569,48 @@ body.theme-imposter .start-btn:not(:disabled) {
     gap: 6px;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════
+   M11 LOBBY FIT (keeps Game Settings card & difficulty labels clean
+   on 720p–1440x900 TVs with zero clipping or overlap)
+   ════════════════════════════════════════════════════════════════ */
+.lobby-body {
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(300px, 340px);
+}
+
+.lobby-settings {
+  gap: 10px;
+}
+
+.difficulty-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.difficulty-grid .setting-btn {
+  padding: 8px 4px !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.estimated-duration {
+  margin-top: 0;
+  padding: 6px 10px;
+}
+
+@media (max-height: 1100px) {
+  .lobby-header { margin-bottom: 10px; }
+  .game-selector { margin-bottom: 8px; }
+  .game-title { font-size: 2.3rem; }
+  .title-accent { font-size: 3.2rem; }
+  .setting-hint { min-height: 1em; margin-top: 2px; }
+}
+
+@media (max-width: 700px) {
+  .sound-toggle-btn {
+    top: auto;
+    bottom: 14px;
+    right: 14px;
+    padding: 8px 12px;
+  }
+}

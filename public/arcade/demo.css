@@ -35,6 +35,8 @@
   padding: 0.5rem 0.75rem;
   font-size: 0.85rem;
   font-weight: 600;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .btn-inspector {
@@ -390,11 +392,17 @@
   color: #93c5fd;
 }
 
+.demo-stage-grid > *,
+.inspector-grid > *,
+.demo-dilemma-grid > * {
+  min-width: 0;
+}
+
 @media (max-width: 980px) {
   .demo-stage-grid,
   .inspector-grid,
   .demo-dilemma-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .phone-frame {
