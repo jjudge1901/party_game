@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { KNOWLEDGE_TIERS, CONTENT_MODIFIERS, isYouthTier } = require('../public/shared/arcade-config');
+const { countPackItems } = require('./pack_catalog');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const VALID_TIERS = new Set(Object.keys(KNOWLEDGE_TIERS));
@@ -28,6 +29,16 @@ const TRIVIA_CATEGORIES = new Set([
   'Sports & Leisure',
 ]);
 const WEREWOLF_TEAMS = new Set(['village', 'werewolf', 'tanner']);
+
+function validateUniqueId(item, label, seenIds, errors, entityName = 'item') {
+  if (typeof item.id !== 'string' || !item.id.trim()) {
+    errors.push(`${label}: missing non-empty ${entityName} id.`);
+  } else if (seenIds.has(item.id)) {
+    errors.push(`${label}: duplicate ${entityName} id "${item.id}".`);
+  } else {
+    seenIds.add(item.id);
+  }
+}
 
 function validateTiersAndModifiers(item, label, errors, tierCounts, modifierCounts) {
   if (!Array.isArray(item.tiers) || item.tiers.length === 0) {
@@ -76,13 +87,7 @@ function validateWouldYouRatherPack(pack, fileName) {
       errors.push(`${label}: prompt must be an object.`);
       continue;
     }
-    if (typeof item.id !== 'string' || !item.id.trim()) {
-      errors.push(`${label}: missing non-empty string id.`);
-    } else if (seenIds.has(item.id)) {
-      errors.push(`${label}: duplicate prompt id "${item.id}".`);
-    } else {
-      seenIds.add(item.id);
-    }
+    validateUniqueId(item, label, seenIds, errors, 'prompt');
 
     if (typeof item.optionA !== 'string' || item.optionA.trim().length < 5) {
       errors.push(`${label}: optionA must be at least 5 characters.`);
@@ -131,13 +136,7 @@ function validateTriviaPack(pack, fileName) {
       errors.push(`${label}: question must be an object.`);
       continue;
     }
-    if (typeof item.id !== 'string' || !item.id.trim()) {
-      errors.push(`${label}: missing non-empty string id.`);
-    } else if (seenIds.has(item.id)) {
-      errors.push(`${label}: duplicate id "${item.id}".`);
-    } else {
-      seenIds.add(item.id);
-    }
+    validateUniqueId(item, label, seenIds, errors, 'question');
 
     if (!TRIVIA_CATEGORIES.has(item.category)) {
       errors.push(`${label}: invalid category "${item.category}".`);
@@ -199,13 +198,7 @@ function validateJeopardyPack(pack, fileName) {
       errors.push(`${bLabel}: board must be an object.`);
       continue;
     }
-    if (typeof board.id !== 'string' || !board.id.trim()) {
-      errors.push(`${bLabel}: missing board id.`);
-    } else if (seenBoardIds.has(board.id)) {
-      errors.push(`${bLabel}: duplicate board id "${board.id}".`);
-    } else {
-      seenBoardIds.add(board.id);
-    }
+    validateUniqueId(board, bLabel, seenBoardIds, errors, 'board');
 
     if (typeof board.title !== 'string' || board.title.trim().length < 3) {
       errors.push(`${bLabel}: board title must be at least 3 characters.`);
@@ -236,13 +229,7 @@ function validateJeopardyPack(pack, fileName) {
           errors.push(`${rLabel}: clue must be an object.`);
           continue;
         }
-        if (typeof clue.id !== 'string' || !clue.id.trim()) {
-          errors.push(`${rLabel}: missing clue id.`);
-        } else if (seenClueIds.has(clue.id)) {
-          errors.push(`${rLabel}: duplicate clue id "${clue.id}".`);
-        } else {
-          seenClueIds.add(clue.id);
-        }
+        validateUniqueId(clue, rLabel, seenClueIds, errors, 'clue');
 
         if (!Number.isInteger(clue.value) || clue.value <= prevValue) {
           errors.push(`${rLabel}: clue value must strictly increase (${clue.value} after ${prevValue}).`);
@@ -288,13 +275,7 @@ function validateFillInBlankPack(pack, fileName) {
       errors.push(`${label}: prompt must be an object.`);
       continue;
     }
-    if (typeof item.id !== 'string' || !item.id.trim()) {
-      errors.push(`${label}: missing prompt id.`);
-    } else if (seenIds.has(item.id)) {
-      errors.push(`${label}: duplicate id "${item.id}".`);
-    } else {
-      seenIds.add(item.id);
-    }
+    validateUniqueId(item, label, seenIds, errors, 'prompt');
     if (typeof item.text !== 'string' || !item.text.includes('___')) {
       errors.push(`${label}: prompt text must include "___" blank placeholder.`);
     }
@@ -310,13 +291,7 @@ function validateFillInBlankPack(pack, fileName) {
       errors.push(`${label}: response must be an object.`);
       continue;
     }
-    if (typeof item.id !== 'string' || !item.id.trim()) {
-      errors.push(`${label}: missing response id.`);
-    } else if (seenIds.has(item.id)) {
-      errors.push(`${label}: duplicate id "${item.id}".`);
-    } else {
-      seenIds.add(item.id);
-    }
+    validateUniqueId(item, label, seenIds, errors, 'response');
     if (typeof item.text !== 'string' || item.text.trim().length < 2) {
       errors.push(`${label}: response text required.`);
     }
@@ -342,13 +317,7 @@ function validateTabooPack(pack, fileName) {
       errors.push(`${label}: card must be an object.`);
       continue;
     }
-    if (typeof card.id !== 'string' || !card.id.trim()) {
-      errors.push(`${label}: missing card id.`);
-    } else if (seenIds.has(card.id)) {
-      errors.push(`${label}: duplicate id "${card.id}".`);
-    } else {
-      seenIds.add(card.id);
-    }
+    validateUniqueId(card, label, seenIds, errors, 'card');
 
     const targetNorm = typeof card.targetWord === 'string' ? card.targetWord.trim().toLowerCase() : '';
     if (!targetNorm) {
@@ -396,13 +365,7 @@ function validateWerewolfPack(pack, fileName) {
       errors.push(`${label}: role must be an object.`);
       continue;
     }
-    if (typeof role.id !== 'string' || !role.id.trim()) {
-      errors.push(`${label}: missing role id.`);
-    } else if (roleIds.has(role.id)) {
-      errors.push(`${label}: duplicate role id "${role.id}".`);
-    } else {
-      roleIds.add(role.id);
-    }
+    validateUniqueId(role, label, roleIds, errors, 'role');
     if (typeof role.name !== 'string' || !role.name.trim()) {
       errors.push(`${label}: role name required.`);
     }
@@ -498,13 +461,7 @@ function validateMystery221bPack(pack, fileName) {
       errors.push(`${label}: case must be an object.`);
       continue;
     }
-    if (typeof c.id !== 'string' || !c.id.trim()) {
-      errors.push(`${label}: missing case id.`);
-    } else if (seenIds.has(c.id)) {
-      errors.push(`${label}: duplicate case id "${c.id}".`);
-    } else {
-      seenIds.add(c.id);
-    }
+    validateUniqueId(c, label, seenIds, errors, 'case');
 
     if (typeof c.title !== 'string' || c.title.trim().length < 3) {
       errors.push(`${label}: case title required.`);
@@ -540,13 +497,13 @@ function validateMystery221bPack(pack, fileName) {
 }
 
 const VALIDATORS = {
-  would_you_rather: { fn: validateWouldYouRatherPack, count: (p) => (Array.isArray(p.prompts) ? p.prompts.length : 0) },
-  trivia: { fn: validateTriviaPack, count: (p) => (Array.isArray(p.questions) ? p.questions.length : 0) },
-  jeopardy: { fn: validateJeopardyPack, count: (p) => (Array.isArray(p.boards) ? p.boards.length : 0) },
-  fill_in_blank: { fn: validateFillInBlankPack, count: (p) => ((Array.isArray(p.prompts) ? p.prompts.length : 0) + (Array.isArray(p.responses) ? p.responses.length : 0)) },
-  taboo: { fn: validateTabooPack, count: (p) => (Array.isArray(p.cards) ? p.cards.length : 0) },
-  werewolf: { fn: validateWerewolfPack, count: (p) => (Array.isArray(p.roles) ? p.roles.length : 0) },
-  mystery_221b: { fn: validateMystery221bPack, count: (p) => (Array.isArray(p.cases) ? p.cases.length : 0) },
+  would_you_rather: { fn: validateWouldYouRatherPack, count: (p) => countPackItems(p, 'would_you_rather') },
+  trivia: { fn: validateTriviaPack, count: (p) => countPackItems(p, 'trivia') },
+  jeopardy: { fn: validateJeopardyPack, count: (p) => countPackItems(p, 'jeopardy') },
+  fill_in_blank: { fn: validateFillInBlankPack, count: (p) => countPackItems(p, 'fill_in_blank', { includeSecondary: true }) },
+  taboo: { fn: validateTabooPack, count: (p) => countPackItems(p, 'taboo') },
+  werewolf: { fn: validateWerewolfPack, count: (p) => countPackItems(p, 'werewolf') },
+  mystery_221b: { fn: validateMystery221bPack, count: (p) => countPackItems(p, 'mystery_221b') },
 };
 
 function getValidatorSpec(gameId) {

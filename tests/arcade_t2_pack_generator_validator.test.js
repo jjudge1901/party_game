@@ -247,3 +247,20 @@ test('C7: verify_packs handles null elements, prototype keys, & bad JSON; genera
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('S7: verify_packs and generate_packs share one PACK_CATALOG, deduplicated ID validator, and shared HTTP transport helper', () => {
+  const catalogPath = path.join(__dirname, '..', 'scripts', 'pack_catalog.js');
+  assert.equal(fs.existsSync(catalogPath), true, 'scripts/pack_catalog.js must exist as single source of truth');
+  const { PACK_CATALOG } = require(catalogPath);
+  assert.equal(gen.PACK_CATALOG, PACK_CATALOG, 'generate_packs.js must reuse shared PACK_CATALOG');
+
+  const verifySrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'verify_packs.js'), 'utf8');
+  assert.equal(verifySrc.includes("require('./pack_catalog')"), true, 'verify_packs.js must import shared pack_catalog');
+  assert.equal(verifySrc.includes('function validateUniqueId('), true, 'verify_packs.js must extract validateUniqueId helper');
+  const dupIdMatches = verifySrc.match(/seen(?:Board|Clue)?Ids\.add\(/g) || [];
+  assert.ok(dupIdMatches.length <= 1, `Expected <= 1 seenIds.add call after deduplication, found ${dupIdMatches.length}`);
+
+  const genSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'generate_packs.js'), 'utf8');
+  assert.equal(genSrc.includes("require('./pack_catalog')"), true, 'generate_packs.js must import shared pack_catalog');
+  assert.equal(genSrc.includes('async function postProviderJson('), true, 'generate_packs.js must extract shared postProviderJson helper');
+});

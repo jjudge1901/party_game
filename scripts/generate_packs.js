@@ -19,56 +19,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const { KNOWLEDGE_TIERS, CONTENT_MODIFIERS, isYouthTier } = require('../public/shared/arcade-config');
+const { PACK_CATALOG } = require('./pack_catalog');
 const { validatePackObject } = require('./verify_packs');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
-
-const PACK_CATALOG = Object.freeze({
-  would_you_rather: {
-    fileName: 'wouldYouRatherPack.json',
-    collectionKey: 'prompts',
-    dedupeKey: (item) => `${String(item.optionA || '').trim().toLowerCase()}||${String(item.optionB || '').trim().toLowerCase()}`,
-    schemaHint: '{ "prompts": [{ "id": "wyr_...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "category": "Topic", "optionA": "...", "optionB": "...", "debateTip": "..." }] }',
-  },
-  trivia: {
-    fileName: 'triviaPack.json',
-    collectionKey: 'questions',
-    dedupeKey: (item) => String(item.question || '').trim().toLowerCase(),
-    schemaHint: '{ "questions": [{ "id": "trv_...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "category": "Geography|Entertainment|History|Art & Literature|Science & Nature|Sports & Leisure", "question": "...", "options": ["A","B","C","D"], "correctIndex": 0, "acceptableAnswers": ["..."], "hint1": "...", "hint2": "..." }] }',
-  },
-  jeopardy: {
-    fileName: 'jeopardyPack.json',
-    collectionKey: 'boards',
-    dedupeKey: (item) => String(item.title || '').trim().toLowerCase(),
-    schemaHint: '{ "boards": [{ "id": "jep_...", "title": "...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "categories": [{ "name": "...", "clues": [{ "id": "c1", "value": 100, "clue": "...", "answer": "...", "acceptableAnswers": ["..."], "hint1": "...", "hint2": "...", "isDailyDouble": false }] }] }] }',
-  },
-  fill_in_blank: {
-    fileName: 'fillInBlankPack.json',
-    collectionKey: 'prompts',
-    secondaryKey: 'responses',
-    dedupeKey: (item) => String(item.text || '').trim().toLowerCase(),
-    schemaHint: '{ "prompts": [{ "id": "fib_p_...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "text": "The secret ingredient was ___.", "pickCount": 1 }], "responses": [{ "id": "fib_r_...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "text": "an overly confident raccoon" }] }',
-  },
-  taboo: {
-    fileName: 'tabooPack.json',
-    collectionKey: 'cards',
-    dedupeKey: (item) => String(item.targetWord || '').trim().toLowerCase(),
-    schemaHint: '{ "cards": [{ "id": "tab_...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "targetWord": "Volcano", "forbiddenWords": ["Lava", "Erupt", "Mountain", "Ash", "Magma"] }] }',
-  },
-  werewolf: {
-    fileName: 'werewolfPack.json',
-    collectionKey: 'roles',
-    secondaryKey: 'presets',
-    dedupeKey: (item) => String(item.id || item.name || '').trim().toLowerCase(),
-    schemaHint: '{ "roles": [{ "id": "seer", "name": "Seer", "team": "village", "wakeOrder": 2, "narrationScript": "Seer, wake up and inspect one player or two center cards.", "tiers": ["family_5_12","adult_standard"], "modifiers": ["classic"] }], "presets": [{ "id": "p3", "playerCount": 3, "roleIds": ["werewolf","werewolf","seer","robber","troublemaker","villager"] }] }',
-  },
-  mystery_221b: {
-    fileName: 'mystery221bPack.json',
-    collectionKey: 'cases',
-    dedupeKey: (item) => String(item.title || '').trim().toLowerCase(),
-    schemaHint: '{ "cases": [{ "id": "case_...", "title": "...", "tiers": ["<tier>"], "modifiers": ["<mod>"], "suspects": ["A","B","C"], "locations": ["L1","L2","L3"], "motives": ["M1","M2","M3"], "solution": { "suspect": "A", "location": "L1", "motive": "M1" }, "clues": [{ "id": "cl1", "location": "L2", "text": "...", "eliminates": { "suspect": "B" } }] }] }',
-  },
-});
 
 function parseArgs(argv) {
   const opts = {
@@ -329,6 +283,20 @@ function parseJsonFromLlmText(rawText) {
   return JSON.parse(stripped);
 }
 
+async function postProviderJson({ url, headers, payload, fetchFn, timeoutMs, label }) {
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined;
+  const res = await fetchFn(url, {
+    method: 'POST',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
+    signal,
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`${label} HTTP ${res.status}`);
+  return res.json();
+}
+
 async function callProviderJson({ prompt, provider = 'auto', env = process.env, fetchFn = globalThis.fetch, timeoutMs = 30000 }) {
   const hasGeminiKey = typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim().length > 0;
   const hasOpenAiKey = typeof env.OPENAI_API_KEY === 'string' && env.OPENAI_API_KEY.trim().length > 0;
@@ -353,45 +321,37 @@ async function callProviderJson({ prompt, provider = 'auto', env = process.env, 
     throw new Error('Global fetch is unavailable; Node.js >=24.0.0 required.');
   }
 
-  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-    ? AbortSignal.timeout(timeoutMs)
-    : undefined;
-
   if (useGemini) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-    const res = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: JSON.stringify({
+    const body = await postProviderJson({
+      url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+      headers: {},
+      payload: {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
           thinkingConfig: { thinkingBudget: 0 },
         },
-      }),
+      },
+      fetchFn,
+      timeoutMs,
+      label: 'Gemini',
     });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-    const body = await res.json();
     const text = body && body.candidates && body.candidates[0] && body.candidates[0].content && body.candidates[0].content.parts && body.candidates[0].content.parts[0] && body.candidates[0].content.parts[0].text;
     return parseJsonFromLlmText(text);
   }
 
-  const res = await fetchFn('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-    },
-    signal,
-    body: JSON.stringify({
+  const body = await postProviderJson({
+    url: 'https://api.openai.com/v1/chat/completions',
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+    payload: {
       model: 'gpt-4o-mini',
       response_format: { type: 'json_object' },
       messages: [{ role: 'user', content: prompt }],
-    }),
+    },
+    fetchFn,
+    timeoutMs,
+    label: 'OpenAI',
   });
-  if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`);
-  const body = await res.json();
   const text = body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
   return parseJsonFromLlmText(text);
 }
