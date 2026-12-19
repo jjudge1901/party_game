@@ -30,6 +30,7 @@ const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
 const DEMO_ROOM_TTL_MS = 10 * 60 * 1000; // 10 minutes idle TTL for /demo rooms
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
 const PLAYER_ACTION_TYPES = new Set(['VOTE']);
+const HOST_ACTION_TYPES = new Set(['REVEAL_NOW', 'NEXT_ROUND', 'END_GAME', 'TIMER_EXPIRED']);
 
 function loadWouldYouRatherPack(packPath) {
   const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
@@ -51,6 +52,7 @@ function createWouldYouRatherPlugin(packPath) {
     id: 'would_you_rather',
     reducer: wouldYouRather,
     allowedPlayerActions: PLAYER_ACTION_TYPES,
+    allowedHostActions: HOST_ACTION_TYPES,
     sanitizeMode: (mode) => (mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote'),
     selectItems({ room, count, usedIds, db }) {
       const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
@@ -596,43 +598,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     return { ok: true, room, seat };
   }
 
-  function reclaimHost({ socket, roomCode, hostToken, hostUser = null, requireHostSession = false, clientIp = 'unknown' }) {
-    if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-    }
-    const code = normalizeRoomCode(roomCode);
-    const room = rooms.get(code);
-    if (!room || room.isDemo) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' };
-    }
-
-    const ownerOk = Boolean(hostUser && room.hostId != null && hostUser.id === room.hostId);
-    const wrongHostSession = Boolean(room.hostId != null && hostUser && hostUser.id !== room.hostId);
-    const tokenOk = typeof hostToken === 'string' && hostToken.length > 0 && constantTimeEquals(hostToken, room.hostReconnectToken);
-    const missingRequiredSession = Boolean(requireHostSession && room.hostId != null && !ownerOk);
-
-    if (wrongHostSession || missingRequiredSession || (!tokenOk && !ownerOk)) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
-    }
-
-    if (room.hostSocketId && room.hostSocketId !== socket.id) {
-      socketToRoom.delete(room.hostSocketId);
-      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
-    }
-    room.hostSocketId = socket.id;
-    room.lastActivityAt = Date.now();
-    joinSocketRoom(socket, room.code);
-    socketToRoom.set(socket.id, { roomCode: room.code, role: 'host' });
-    emitChannels(room);
-    return { ok: true, room };
-  }
-
   function rejoinRoom({ socket, roomCode, seatId, reconnectToken, clientIp = 'unknown' }) {
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
       return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
@@ -660,6 +625,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
     }
 
+    // L6: Evict stale socket control and room membership before rebinding seat to new socket
+    if (seat.socketId && seat.socketId !== socket.id) {
+      socketToRoom.delete(seat.socketId);
+      leaveSocketRoom(getSocketById(namespace, seat.socketId), code);
+    }
     seat.socketId = socket.id;
     seat.connected = true;
     joinSocketRoom(socket, code);
@@ -849,7 +819,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     const plugin = getPlugin(room.gameId);
-    room.gameState = plugin.reducer.applyAction(room.gameState, action);
+    const allowedHostActions = plugin.allowedHostActions || HOST_ACTION_TYPES;
+    if (!action || typeof action !== 'object' || !allowedHostActions.has(action.type)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for Host MC controls.' };
+    }
+    room.gameState = plugin.reducer.applyAction(room.gameState, { type: action.type });
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
