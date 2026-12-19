@@ -152,7 +152,7 @@
   function sanitizeTier(tierId) {
     return typeof tierId === 'string' && Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, tierId)
       ? tierId
-      : 'adult_standard';
+      : 'family_5_12';
   }
 
   function sanitizeTopology(topologyId) {

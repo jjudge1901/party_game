@@ -49,11 +49,11 @@
     const tierOptions = Object.values(KNOWLEDGE_TIERS)
       .map((t) => `<option value="${t.id}">${escapeHtml(t.label)} (${escapeHtml(t.ageHint)})</option>`)
       .join('');
-    $('joinTierSelect').innerHTML = tierOptions;
+    $('joinTierSelect').innerHTML = `<option value="" selected disabled>Choose your age &amp; knowledge tier…</option>${tierOptions}`;
     $('launchTierSelect').innerHTML = tierOptions;
     $('profileTierSelect').innerHTML = tierOptions;
-    $('joinTierSelect').value = 'adult_standard';
-    $('launchTierSelect').value = 'adult_standard';
+    $('joinTierSelect').value = '';
+    $('launchTierSelect').value = 'family_5_12';
     $('profileTierSelect').value = 'family_5_12';
 
     $('launchTopologySelect').innerHTML = Object.values(TOPOLOGIES)
@@ -628,6 +628,10 @@
       const name = $('joinNameInput').value.trim();
       const tier = $('joinTierSelect').value;
       const confirmed18Plus = $('confirm18Checkbox').checked;
+      if (!tier) {
+        showToast('Please choose your Knowledge & Age Tier.');
+        return;
+      }
 
       state.socket.emit(ARCADE_EVENTS.JOIN_ROOM, {
         roomCode,

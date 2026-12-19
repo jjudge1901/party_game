@@ -230,7 +230,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
   function buildPublicState(room, shared) {
     const seats = (shared && shared.seats) || serializeSeatsPublic(room);
-    const spicyAllowed = shared ? shared.spicyAllowed : canEnableSpicy(room.tier, seats);
+    const spicyAllowed = shared ? shared.spicyAllowed : (!room.isDemo && canEnableSpicy(room.tier, seats));
     return {
       roomCode: room.code,
       status: room.gameState ? 'PLAYING' : 'LOBBY',
@@ -275,7 +275,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
   function buildMcState(room, shared) {
     const seats = (shared && shared.seats) || serializeSeatsPublic(room);
-    const spicyAllowed = shared ? shared.spicyAllowed : canEnableSpicy(room.tier, seats);
+    const spicyAllowed = shared ? shared.spicyAllowed : (!room.isDemo && canEnableSpicy(room.tier, seats));
     return {
       roomCode: room.code,
       status: room.gameState ? 'PLAYING' : 'LOBBY',
@@ -307,7 +307,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   function emitChannels(room) {
     room.lastActivityAt = Date.now();
     const seats = serializeSeatsPublic(room);
-    const shared = { seats, spicyAllowed: canEnableSpicy(room.tier, seats) };
+    const shared = { seats, spicyAllowed: !room.isDemo && canEnableSpicy(room.tier, seats) };
     const publicPayload = buildPublicState(room, shared);
     const mcPayload = buildMcState(room, shared);
     const precomputedBoard = publicPayload.game && publicPayload.game.leaderboard ? publicPayload.game.leaderboard : null;
@@ -390,7 +390,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
     const cleanTier = sanitizeTier(tier);
     const cleanTopology = sanitizeTopology(topology);
-    const cleanModifier = sanitizeModifier(modifier, cleanTier, []);
+    const cleanModifier = isDemo && modifier === 'spicy_18'
+      ? 'weird_wild'
+      : sanitizeModifier(modifier, cleanTier, []);
     const cleanGame = typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(pluginRegistry, gameId)
       ? gameId
       : 'would_you_rather';
@@ -438,13 +440,24 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     const plugin = getPlugin(room.gameId);
-    if (topology !== undefined) room.topology = sanitizeTopology(topology);
-    if (tier !== undefined) room.tier = sanitizeTier(tier);
-    if (mode !== undefined && typeof plugin.sanitizeMode === 'function') room.mode = plugin.sanitizeMode(mode);
-    if (totalRounds !== undefined) room.totalRounds = Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5));
+    const nextTopology = topology !== undefined ? sanitizeTopology(topology) : room.topology;
+    const nextTier = tier !== undefined ? sanitizeTier(tier) : room.tier;
+    const nextMode = (mode !== undefined && typeof plugin.sanitizeMode === 'function')
+      ? plugin.sanitizeMode(mode)
+      : room.mode;
+    const nextTotalRounds = totalRounds !== undefined
+      ? Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5))
+      : room.totalRounds;
 
     const seatsArr = Array.from(room.seats.values());
-    if (modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
+    if (modifier === 'spicy_18' && room.isDemo) {
+      return {
+        ok: false,
+        code: 'DEMO_SPICY_FORBIDDEN',
+        error: 'Spicy 18+ prompts are disabled in the public /demo sandbox.',
+      };
+    }
+    if (modifier === 'spicy_18' && !canEnableSpicy(nextTier, seatsArr)) {
       return {
         ok: false,
         code: 'SPICY_BLOCKED_BY_YOUTH',
@@ -458,17 +471,26 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         error: 'All seated players must confirm 18+ before switching to Spicy 18+.',
       };
     }
+
+    let nextModifier = room.modifier;
     if (modifier !== undefined) {
-      room.modifier = sanitizeModifier(modifier, room.tier, seatsArr);
-    } else if (room.modifier === 'spicy_18' && !canEnableSpicy(room.tier, seatsArr)) {
-      room.modifier = 'classic';
+      nextModifier = sanitizeModifier(modifier, nextTier, seatsArr);
+    } else if (nextModifier === 'spicy_18' && (room.isDemo || !canEnableSpicy(nextTier, seatsArr))) {
+      nextModifier = room.isDemo ? 'weird_wild' : 'classic';
     }
+
+    // Commit atomically only after every validation check succeeds
+    room.topology = nextTopology;
+    room.tier = nextTier;
+    room.mode = nextMode;
+    room.totalRounds = nextTotalRounds;
+    room.modifier = nextModifier;
 
     emitChannels(room);
     return { ok: true, room };
   }
 
-  function joinRoom({ socket, roomCode, name, emoji, tier = 'adult_standard', confirmed18Plus = false, isBot = false, clientIp = 'unknown' }) {
+  function joinRoom({ socket, roomCode, name, emoji, tier = 'family_5_12', confirmed18Plus = false, isBot = false, clientIp = 'unknown' }) {
     pruneExpiredRooms();
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
@@ -703,7 +725,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'At least 2 players are needed to start.' };
     }
 
-    // Re-enforce spicy_18 safety (youth isolation + 18+ seat confirmation) right before game launch
+    // Re-enforce spicy_18 safety (demo lock + youth isolation + 18+ seat confirmation) right before game launch
+    if (room.isDemo && room.modifier === 'spicy_18') {
+      room.modifier = 'weird_wild';
+    }
     room.modifier = sanitizeModifier(room.modifier, room.tier, seatsArr);
     if (room.modifier === 'spicy_18' && seatsArr.some((seat) => !seat.isBot && !seat.confirmed18Plus)) {
       room.modifier = 'classic';
