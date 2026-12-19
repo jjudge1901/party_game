@@ -323,8 +323,8 @@ async function callProviderJson({ prompt, provider = 'auto', env = process.env, 
 
   if (useGemini) {
     const body = await postProviderJson({
-      url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
-      headers: {},
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      headers: { 'x-goog-api-key': env.GEMINI_API_KEY },
       payload: {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {

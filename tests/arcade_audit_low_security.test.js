@@ -159,3 +159,73 @@ test('X9: /api/server-info omits internal container IP in cloud mode and Arcade 
     await new Promise((resolve) => routeServer.close(resolve));
   }
 });
+
+test('X10: generate_packs sends GEMINI_API_KEY via x-goog-api-key header instead of URL query string', async () => {
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { generateWithLlm } = require('../scripts/generate_packs');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'x10-pack-'));
+  fs.copyFileSync(
+    path.join(__dirname, '..', 'data', 'wouldYouRatherPack.json'),
+    path.join(tmpDir, 'wouldYouRatherPack.json')
+  );
+  let capturedUrl = null;
+  let capturedHeaders = null;
+  const fakeKey = 'AIza_FAKE_TEST_KEY_12345';
+
+  const mockFetch = async (url, opts) => {
+    capturedUrl = url;
+    capturedHeaders = opts && opts.headers ? opts.headers : {};
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      prompts: [
+                        {
+                          id: 'wyr_x10_1',
+                          tiers: ['adult_standard'],
+                          modifiers: ['classic'],
+                          optionA: 'Speak every language fluently',
+                          optionB: 'Play every musical instrument fluently',
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      },
+    };
+  };
+
+  try {
+    await generateWithLlm({
+      game: 'would_you_rather',
+      tier: 'adult_standard',
+      modifier: 'classic',
+      count: 1,
+      provider: 'gemini',
+      outDir: tmpDir,
+      env: { GEMINI_API_KEY: fakeKey },
+      fetchFn: mockFetch,
+    });
+
+    assert.ok(capturedUrl, 'fetchFn must have been called');
+    assert.equal(capturedUrl.includes('key='), false, `Gemini URL must not expose API key in query string (got: ${capturedUrl})`);
+    assert.equal(capturedUrl.includes(fakeKey), false, 'Gemini URL must not contain raw API key');
+    assert.equal(capturedHeaders['x-goog-api-key'], fakeKey, 'Gemini request must send API key in x-goog-api-key header');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
