@@ -21,7 +21,6 @@ const PRECACHE_URLS = [
   '/manifest.json',
   '/api/packs/wouldYouRatherPack.json',
   '/api/packs/triviaPack.json',
-  '/api/packs/jeopardyPack.json',
 ];
 
 self.addEventListener('install', (event) => {

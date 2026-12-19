@@ -9,24 +9,13 @@
 
 const crypto = require('node:crypto');
 const util = require('node:util');
+const httpSecurity = require('./httpSecurity');
+const { isCloudMode } = httpSecurity;
 
 const scryptAsync = util.promisify(crypto.scrypt);
 
 const SESSION_COOKIE_NAME = 'arcade_session';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
-
-function isCloudMode(env = process.env) {
-  return Boolean(
-    (env.PUBLIC_ORIGIN && String(env.PUBLIC_ORIGIN).trim().length > 0) ||
-    String(env.TRUST_PROXY || '').trim() === '1' ||
-    String(env.TRUST_PROXY || '').trim().toLowerCase() === 'true'
-  );
-}
-
-function getPublicOrigin(env = process.env) {
-  const raw = env.PUBLIC_ORIGIN ? String(env.PUBLIC_ORIGIN).trim() : '';
-  return raw.replace(/\/+$/, '');
-}
 
 const PLACEHOLDER_SESSION_SECRETS = new Set([
   'change_me_in_production_32_chars',
@@ -210,150 +199,21 @@ function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
   };
 }
 
-function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {
-  const hits = new Map();
-  let lastSweepAt = 0;
-
-  function prune(key, now) {
-    const list = hits.get(key);
-    if (!list) return [];
-    const kept = list.filter((ts) => now - ts < windowMs);
-    if (kept.length === 0) hits.delete(key);
-    else hits.set(key, kept);
-    return kept;
-  }
-
-  function sweep(now = Date.now()) {
-    for (const [key, list] of hits.entries()) {
-      const kept = list.filter((ts) => now - ts < windowMs);
-      if (kept.length === 0) hits.delete(key);
-      else if (kept.length !== list.length) hits.set(key, kept);
-    }
-    lastSweepAt = now;
-  }
-
-  return {
-    isBlocked(key, now = Date.now()) {
-      if (now - lastSweepAt >= windowMs) sweep(now);
-      return prune(String(key || 'unknown'), now).length >= max;
-    },
-    recordFailure(key, now = Date.now()) {
-      if (now - lastSweepAt >= windowMs || hits.size >= maxKeys) {
-        sweep(now);
-      }
-      const k = String(key || 'unknown');
-      const list = prune(k, now);
-      list.push(now);
-      hits.delete(k);
-      hits.set(k, list);
-      while (hits.size > maxKeys) {
-        const oldestKey = hits.keys().next().value;
-        if (oldestKey === undefined) break;
-        hits.delete(oldestKey);
-      }
-      return { count: list.length, blocked: list.length >= max };
-    },
-    reset(key) {
-      hits.delete(String(key || 'unknown'));
-    },
-    sweep,
-    size() {
-      return hits.size;
-    },
-  };
-}
-
-function getTrustedProxyHops(env = process.env) {
-  const raw = env && env.TRUST_PROXY !== undefined ? String(env.TRUST_PROXY).trim() : '';
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  return 1;
-}
-
-function getClientIp(reqOrSocket, env = process.env) {
-  if (!reqOrSocket) return 'unknown';
-  if (reqOrSocket.ip) return String(reqOrSocket.ip);
-  const headers = (reqOrSocket.headers || (reqOrSocket.handshake && reqOrSocket.handshake.headers) || {});
-  if (isCloudMode(env)) {
-    const flyIp = typeof headers['fly-client-ip'] === 'string' ? headers['fly-client-ip'].trim() : '';
-    if (flyIp) return flyIp;
-    const xff = typeof headers['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'] : '';
-    if (xff) {
-      const parts = xff.split(',').map((part) => part.trim()).filter(Boolean);
-      if (parts.length > 0) {
-        const hops = getTrustedProxyHops(env);
-        return parts[Math.max(0, parts.length - hops)];
-      }
-    }
-  }
-  if (reqOrSocket.socket && reqOrSocket.socket.remoteAddress) {
-    return String(reqOrSocket.socket.remoteAddress);
-  }
-  if (reqOrSocket.handshake && reqOrSocket.handshake.address) {
-    return String(reqOrSocket.handshake.address);
-  }
-  return 'unknown';
-}
-
-function isAllowedOrigin(origin, allowedOrigins, env = process.env) {
-  const publicOrigin = getPublicOrigin(env);
-  if (publicOrigin) {
-    if (!origin) return true; // Same-origin navigations / non-browser health checks
-    return origin.replace(/\/+$/, '') === publicOrigin;
-  }
-  if (!origin) return true;
-  return allowedOrigins.has(origin.replace(/\/+$/, ''));
-}
-
-function securityHeadersMiddleware(env = process.env) {
-  const cloud = isCloudMode(env);
-  return function applySecurityHeaders(_req, res, next) {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
-    );
-    if (cloud) {
-      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    }
-    next();
-  };
-}
-
-function verifyPostOriginMiddleware(allowedOrigins, env = process.env) {
-  return function checkPostOrigin(req, res, next) {
-    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
-      return next();
-    }
-    const origin = req.headers && req.headers.origin;
-    if (origin && !isAllowedOrigin(origin, allowedOrigins, env)) {
-      return res.status(403).json({ error: 'Origin not allowed' });
-    }
-    return next();
-  };
-}
-
-module.exports = {
-  SESSION_COOKIE_NAME,
-  isCloudMode,
-  getPublicOrigin,
-  getSessionSecret,
-  constantTimeEquals,
-  verifyInviteCode,
-  hashPassword,
-  verifyPassword,
-  hashPasswordAsync,
-  verifyPasswordAsync,
-  signSessionToken,
-  verifySessionToken,
-  parseCookies,
-  buildSessionCookieHeader,
-  createSessionRevocationStore,
-  createRateLimiter,
-  getClientIp,
-  isAllowedOrigin,
-  securityHeadersMiddleware,
-  verifyPostOriginMiddleware,
-};
+module.exports = Object.assign(
+  {
+    SESSION_COOKIE_NAME,
+    getSessionSecret,
+    constantTimeEquals,
+    verifyInviteCode,
+    hashPassword,
+    verifyPassword,
+    hashPasswordAsync,
+    verifyPasswordAsync,
+    signSessionToken,
+    verifySessionToken,
+    parseCookies,
+    buildSessionCookieHeader,
+    createSessionRevocationStore,
+  },
+  httpSecurity
+);

@@ -202,3 +202,24 @@ test('S10: carOfflineRunner preserves queued games on 5xx/429 sync failures and 
   const arcadeJsSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
   assert.equal(/catch\s*\{\s*\/\*\s*ignore\s*\*\//.test(arcadeJsSrc), false, 'arcade.js must not silently ignore caught errors');
 });
+
+test('S11: HTTP security middleware/rate-limiters split into server/httpSecurity.js and sw.js drops speculative jeopardyPack.json precache', () => {
+  const httpSecPath = path.join(__dirname, '..', 'server', 'httpSecurity.js');
+  assert.equal(fs.existsSync(httpSecPath), true, 'server/httpSecurity.js must exist to separate HTTP middleware/rate limiting from auth.js');
+
+  const httpSec = require(httpSecPath);
+  const auth = require('../server/auth');
+  for (const fn of ['isCloudMode', 'getPublicOrigin', 'createRateLimiter', 'getClientIp', 'isAllowedOrigin', 'securityHeadersMiddleware', 'verifyPostOriginMiddleware']) {
+    assert.equal(typeof httpSec[fn], 'function', `httpSecurity.js must export ${fn}`);
+    assert.equal(auth[fn], httpSec[fn], `auth.js must re-export ${fn} from httpSecurity.js`);
+  }
+
+  const authSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'auth.js'), 'utf8');
+  assert.equal(authSrc.includes('Content-Security-Policy'), false, 'CSP header middleware must live in server/httpSecurity.js, not server/auth.js');
+  assert.equal(authSrc.includes('function createRateLimiter'), false, 'createRateLimiter must live in server/httpSecurity.js, not server/auth.js');
+
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+  assert.equal(swSrc.includes('jeopardyPack.json'), false, 'sw.js must not speculatively precache unshipped jeopardyPack.json');
+  assert.equal(swSrc.includes('/api/packs/triviaPack.json'), true);
+  assert.equal(swSrc.includes('/api/packs/wouldYouRatherPack.json'), true);
+});
