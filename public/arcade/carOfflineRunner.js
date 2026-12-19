@@ -39,17 +39,6 @@
     $('carDoneScreen').classList.toggle('hidden', name !== 'done');
   }
 
-  function shuffle(list) {
-    const copy = list.slice();
-    for (let i = copy.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = copy[i];
-      copy[i] = copy[j];
-      copy[j] = tmp;
-    }
-    return copy;
-  }
-
   function populateSetupSelects() {
     $('carTierSelect').innerHTML = Object.values(cfg.KNOWLEDGE_TIERS)
       .map((t) => `<option value="${t.id}">${cfg.escapeHtml(t.label)}</option>`)
@@ -100,7 +89,7 @@
           return Array.isArray(q.tiers) && q.tiers.includes(tier);
         });
         const safeFallback = (pack.questions || []).filter((q) => !(Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18')));
-        const chosen = shuffle(pool.length > 0 ? pool : safeFallback);
+        const chosen = cfg.shuffleArray(pool.length > 0 ? pool : safeFallback);
         return window.ArcadeGames.trivia_car.createInitialState({ seats, questions: chosen, tier, modifier, totalRounds });
       },
       renderGame({ pub, mc, stack }) {
@@ -153,7 +142,7 @@
           if (modifier === 'spicy_18') return isSpicy;
           return Array.isArray(p.tiers) && p.tiers.includes(tier);
         });
-        const chosen = shuffle(pool.length > 0 ? pool : (pack.prompts || []).filter((p) => !(Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18'))));
+        const chosen = cfg.shuffleArray(pool.length > 0 ? pool : (pack.prompts || []).filter((p) => !(Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18'))));
         return window.ArcadeGames.would_you_rather.createInitialState({
           seats,
           prompts: chosen,

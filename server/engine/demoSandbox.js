@@ -7,14 +7,17 @@
    the Hood" inspector without weakening /arcade Host Auth.
    ============================================================ */
 
+const { ARCADE_EVENTS } = require('../../public/shared/arcade-config');
+const { getSocketById } = require('./roomManager');
+
 const DEMO_BOTS = Object.freeze([
   { name: 'Nova (Bot)', emoji: '🦊', tier: 'adult_standard', delayMs: 650 },
   { name: 'Kai (Bot)', emoji: '🚀', tier: 'adult_standard', delayMs: 1250 },
   { name: 'Luna (Bot)', emoji: '🦉', tier: 'family_5_12', delayMs: 1850 },
 ]);
 
-const INSPECTOR_EVENT = 'arcade:inspectorEvent';
-const START_DEMO_EVENT = 'arcade:startDemo';
+const INSPECTOR_EVENT = ARCADE_EVENTS.INSPECTOR_EVENT;
+const START_DEMO_EVENT = ARCADE_EVENTS.START_DEMO;
 const DEFAULT_MAX_DEMO_ROOMS = 10;
 
 function normalizeCode(value) {
@@ -70,12 +73,6 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
     }
   }
 
-  function getSocketById(socketId) {
-    if (!socketId || !namespace || !namespace.sockets) return null;
-    if (typeof namespace.sockets.get === 'function') return namespace.sockets.get(socketId) || null;
-    return namespace.sockets[socketId] || null;
-  }
-
   function scheduleBotVotes(roomCode) {
     const meta = demoRooms.get(roomCode);
     const room = roomManager.getRoom(roomCode);
@@ -111,7 +108,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
     const meta = demoRooms.get(snapshot.roomCode);
     if (!meta) return;
 
-    const hostSocket = getSocketById(meta.hostSocketId);
+    const hostSocket = getSocketById(namespace, meta.hostSocketId);
     const pub = snapshot.publicBoardState;
     const privMap = snapshot.privatePlayerStates || {};
     const humanPriv = (meta.humanSeatId && privMap[meta.humanSeatId]) || null;

@@ -217,7 +217,7 @@
       scheduleDemoRender(true, false);
     });
 
-    tvSocket.on('arcade:inspectorEvent', (ev) => {
+    tvSocket.on(ARCADE_EVENTS.INSPECTOR_EVENT, (ev) => {
       if (seq !== state.sessionSeq) return;
       renderInspector(ev);
     });
@@ -229,7 +229,7 @@
 
     tvSocket.once('connect', () => {
       if (seq !== state.sessionSeq) return;
-      tvSocket.emit('arcade:startDemo', { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
+      tvSocket.emit(ARCADE_EVENTS.START_DEMO, { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
         if (seq !== state.sessionSeq) return;
         if (!ack || !ack.ok) {
           showDemoError((ack && ack.error) || 'Could not start demo room.');

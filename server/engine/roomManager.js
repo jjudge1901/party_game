@@ -19,6 +19,7 @@ const {
   sanitizeTopology,
   canEnableSpicy,
   sanitizeModifier,
+  shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
 const { constantTimeEquals } = require('../auth');
@@ -35,15 +36,12 @@ function loadWouldYouRatherPack(packPath) {
   return Array.isArray(parsed.prompts) ? parsed.prompts : [];
 }
 
-function shuffleArray(items) {
-  const copy = items.slice();
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
+function getSocketById(namespace, socketId) {
+  if (!socketId || !namespace || !namespace.sockets) return null;
+  if (typeof namespace.sockets.get === 'function') {
+    return namespace.sockets.get(socketId) || null;
   }
-  return copy;
+  return namespace.sockets[socketId] || null;
 }
 
 function createWouldYouRatherPlugin(packPath) {
@@ -257,14 +255,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     };
   }
 
-  function getSocketById(socketId) {
-    if (!socketId || !namespace || !namespace.sockets) return null;
-    if (typeof namespace.sockets.get === 'function') {
-      return namespace.sockets.get(socketId) || null;
-    }
-    return namespace.sockets[socketId] || null;
-  }
-
   function joinSocketRoom(socket, code) {
     if (socket && typeof socket.join === 'function') {
       socket.join(`arcade:${code}`);
@@ -284,7 +274,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     if (useRoomBroadcast) {
       namespace.to(`arcade:${room.code}`).emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
     }
-    const hostSocket = getSocketById(room.hostSocketId);
+    const hostSocket = getSocketById(namespace, room.hostSocketId);
     if (hostSocket) {
       if (!useRoomBroadcast) hostSocket.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
       hostSocket.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
@@ -294,7 +284,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     const hasObserver = channelListeners.size > 0;
     const privateSnapshots = hasObserver ? {} : null;
     for (const seat of room.seats.values()) {
-      const pSock = getSocketById(seat.socketId);
+      const pSock = getSocketById(namespace, seat.socketId);
       if (!pSock && (!hasObserver || seat.isBot)) continue;
       const privatePayload = buildPrivateState(room, seat, precomputedBoard);
       if (hasObserver) privateSnapshots[seat.seatId] = privatePayload;
@@ -693,5 +683,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
 module.exports = {
   createRoomManager,
+  getSocketById,
   MAX_ROOMS,
 };

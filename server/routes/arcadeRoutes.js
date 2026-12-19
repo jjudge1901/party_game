@@ -10,7 +10,6 @@ const path = require('node:path');
 const QRCode = require('qrcode');
 
 const {
-  KNOWLEDGE_TIERS,
   AVATAR_CHOICES,
   sanitizeTier,
   stripSpicyFromPack,
@@ -163,9 +162,7 @@ function registerArcadeRoutes(app, {
 
   app.post('/api/profiles', requireHostApi, (req, res) => {
     const { displayName, emoji, defaultTier } = (req.body && typeof req.body === 'object') ? req.body : {};
-    const safeTier = Object.prototype.hasOwnProperty.call(KNOWLEDGE_TIERS, defaultTier)
-      ? defaultTier
-      : sanitizeTier(defaultTier);
+    const safeTier = sanitizeTier(defaultTier);
     const safeEmoji = AVATAR_CHOICES.includes(emoji) ? emoji : '🎮';
     const cleanName = typeof displayName === 'string' ? displayName.trim() : '';
     if (cleanName.length < 1 || cleanName.length > 24) {

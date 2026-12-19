@@ -133,6 +133,8 @@
     PRIVATE_STATE: 'arcade:privateState',
     MC_STATE: 'arcade:mcState',
     ROOM_JOINED: 'arcade:roomJoined',
+    START_DEMO: 'arcade:startDemo',
+    INSPECTOR_EVENT: 'arcade:inspectorEvent',
     ERROR: 'arcade:error',
   });
 
@@ -191,6 +193,17 @@
     return clean;
   }
 
+  function shuffleArray(items) {
+    const copy = Array.isArray(items) ? items.slice() : [];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -214,6 +227,7 @@
     canEnableSpicy,
     sanitizeModifier,
     stripSpicyFromPack,
+    shuffleArray,
     escapeHtml,
   };
 }));
