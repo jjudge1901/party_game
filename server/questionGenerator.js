@@ -167,19 +167,34 @@ function savePersistedHistory(usedQuestions, usedAnswerKeys, usedQuestionHints) 
 
 function pickFromPool(pool, count, usedQuestions, preferredCategoryName = null) {
   const used = usedQuestions instanceof Set ? usedQuestions : new Set();
-  const matchesCat = (item) => preferredCategoryName && item.category && item.category.toLowerCase() === preferredCategoryName.toLowerCase();
+  const preferredLower = typeof preferredCategoryName === 'string' && preferredCategoryName
+    ? preferredCategoryName.toLowerCase()
+    : null;
 
-  // Priority: 1) unused + matching category, 2) unused any category, 3) used matching, 4) used any
-  const tier1 = shuffleCopy(pool.filter((q) => !used.has(normalizeQuestionKey(q)) && matchesCat(q)));
-  const tier2 = shuffleCopy(pool.filter((q) => !used.has(normalizeQuestionKey(q)) && !matchesCat(q)));
-  const tier3 = shuffleCopy(pool.filter((q) => used.has(normalizeQuestionKey(q)) && matchesCat(q)));
-  const tier4 = shuffleCopy(pool.filter((q) => used.has(normalizeQuestionKey(q)) && !matchesCat(q)));
+  // Single-pass priority partition: 1) unused + matching cat, 2) unused any, 3) used matching, 4) used any
+  const tier1 = [];
+  const tier2 = [];
+  const tier3 = [];
+  const tier4 = [];
+  for (const q of pool) {
+    const isUsed = used.has(normalizeQuestionKey(q));
+    const isCatMatch = Boolean(preferredLower && q.category && q.category.toLowerCase() === preferredLower);
+    if (!isUsed && isCatMatch) tier1.push(q);
+    else if (!isUsed) tier2.push(q);
+    else if (isCatMatch) tier3.push(q);
+    else tier4.push(q);
+  }
 
-  const ordered = [...tier1, ...tier2, ...tier3, ...tier4];
+  const ordered = [
+    ...shuffleCopy(tier1),
+    ...shuffleCopy(tier2),
+    ...shuffleCopy(tier3),
+    ...shuffleCopy(tier4),
+  ];
   const picked = [];
   for (let i = 0; i < count && ordered.length > 0; i++) {
     const item = ordered[i % ordered.length];
-    picked.push(JSON.parse(JSON.stringify(item)));
+    picked.push(structuredClone(item));
   }
   return picked;
 }

@@ -104,3 +104,38 @@ test('P6-L: questionGenerator preloads triviaBank.json asynchronously without bl
     else delete require.cache[qgPath];
   }
 });
+
+test('P10-L: pickFromPool partitions in a single pass and clones via structuredClone instead of JSON.parse/stringify', () => {
+  const qg = require('../server/questionGenerator');
+  const qgSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'questionGenerator.js'), 'utf8');
+
+  // Verify 0 JSON.stringify calls during pickOfflineRoundQuestions
+  const origStringify = JSON.stringify;
+  let stringifyCalls = 0;
+  JSON.stringify = (...args) => {
+    stringifyCalls += 1;
+    return origStringify.apply(JSON, args);
+  };
+  let picked;
+  try {
+    picked = qg.pickOfflineRoundQuestions('standard', 'geo', 'standard', 5, new Set());
+  } finally {
+    JSON.stringify = origStringify;
+  }
+
+  assert.equal(picked.length, 5);
+  assert.equal(stringifyCalls, 0, `pickFromPool must use structuredClone instead of JSON.parse(JSON.stringify) (got ${stringifyCalls} JSON.stringify calls)`);
+
+  // Verify deep clone safety (mutating returned option does not mutate cached bank)
+  const originalFirst = picked[0].options[0];
+  picked[0].options[0] = '__MUTATED__';
+  const bank = qg.loadTriviaBank();
+  const stillClean = bank.mc.standard.every((q) => !q.options.includes('__MUTATED__'));
+  assert.equal(stillClean, true, 'Returned questions must be deep-cloned independently from cached trivia bank');
+  assert.notEqual(originalFirst, '__MUTATED__');
+
+  // Verify single-pass bucket partition (not 4x pool.filter scans)
+  const fnSrc = extractFunction(qgSrc, 'pickFromPool');
+  const filterMatches = fnSrc.match(/pool\.filter\(/g) || [];
+  assert.equal(filterMatches.length, 0, `pickFromPool must partition in a single pass instead of ${filterMatches.length} pool.filter scans`);
+});
