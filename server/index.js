@@ -515,13 +515,24 @@ async function start() {
   });
 }
 
+let shuttingDown = false;
 function gracefulShutdown() {
-  try { arcadeDb.close(); } catch { /* ignore on shutdown */ }
-  if (typeof server.close === 'function') {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 1500).unref();
-  } else {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  let dbClosed = false;
+  const finalize = () => {
+    if (!dbClosed) {
+      dbClosed = true;
+      try { arcadeDb.close(); } catch { /* ignore on shutdown */ }
+    }
     process.exit(0);
+  };
+  const closeTarget = typeof io.close === 'function' ? io : (typeof server.close === 'function' ? server : null);
+  if (closeTarget) {
+    setTimeout(finalize, 1500).unref();
+    closeTarget.close(finalize);
+  } else {
+    finalize();
   }
 }
 
