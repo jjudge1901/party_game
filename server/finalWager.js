@@ -218,7 +218,9 @@ class FinalWagerController {
       ? this.maxWagers.get(playerId)
       : Math.max(Math.max(0, Number(player.score) || 0), FINAL_WAGER_CONFIG.comebackFloor);
 
-    const parsed = Number(rawAmount);
+    const parsed = typeof rawAmount === 'number'
+      ? rawAmount
+      : (typeof rawAmount === 'string' && rawAmount.trim() !== '' ? Number(rawAmount) : NaN);
     let amount = Number.isFinite(parsed) ? Math.floor(parsed) : 0;
     if (amount < 0) amount = 0;
     if (amount > maxWager) amount = maxWager;
@@ -316,7 +318,7 @@ class FinalWagerController {
     if (this.inputMode === 'mc') {
       if (rawAnswer === null || rawAnswer === undefined) {
         sanitizedAnswer = null;
-      } else {
+      } else if (typeof rawAnswer === 'number' || (typeof rawAnswer === 'string' && rawAnswer.trim() !== '')) {
         const idx = Number(rawAnswer);
         const optionCount = (this.question && Array.isArray(this.question.options))
           ? this.question.options.length
@@ -325,11 +327,17 @@ class FinalWagerController {
           return;
         }
         sanitizedAnswer = idx;
+      } else {
+        return;
       }
     } else {
-      sanitizedAnswer = rawAnswer == null
-        ? ''
-        : String(rawAnswer).trim().slice(0, 200);
+      if (rawAnswer === null || rawAnswer === undefined) {
+        sanitizedAnswer = '';
+      } else if (typeof rawAnswer === 'string' || typeof rawAnswer === 'number' || typeof rawAnswer === 'boolean') {
+        sanitizedAnswer = String(rawAnswer).trim().slice(0, 200);
+      } else {
+        return;
+      }
     }
 
     this.answers.set(playerId, {
@@ -407,7 +415,9 @@ class FinalWagerController {
       }
 
       // Free-Text judging
-      const rawText = ansObj && ansObj.answer != null ? String(ansObj.answer).trim() : '';
+      const rawText = ansObj && (typeof ansObj.answer === 'string' || typeof ansObj.answer === 'number')
+        ? String(ansObj.answer).trim()
+        : '';
       if (!rawText) {
         return {
           player,

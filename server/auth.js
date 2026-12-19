@@ -24,7 +24,8 @@ const PLACEHOLDER_SESSION_SECRETS = new Set([
 ]);
 
 function isPlaceholderSessionSecret(secret) {
-  const lower = String(secret || '').trim().toLowerCase();
+  if (typeof secret !== 'string') return false;
+  const lower = secret.trim().toLowerCase();
   if (!lower) return false;
   return PLACEHOLDER_SESSION_SECRETS.has(lower) || /^change[_-]?me/.test(lower);
 }
@@ -45,8 +46,9 @@ function getSessionSecret(env = process.env, fallbackSecret) {
 }
 
 function constantTimeEquals(a, b) {
-  const hashA = crypto.createHash('sha256').update(String(a || ''), 'utf8').digest();
-  const hashB = crypto.createHash('sha256').update(String(b || ''), 'utf8').digest();
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
@@ -59,7 +61,7 @@ function verifyInviteCode(supplied, expected, { cloudMode = false } = {}) {
 }
 
 function hashPassword(password) {
-  const raw = String(password || '');
+  const raw = typeof password === 'string' ? password : '';
   if (raw.length < 4 || raw.length > 128) {
     throw new Error('Password or PIN must be between 4 and 128 characters.');
   }
@@ -69,18 +71,19 @@ function hashPassword(password) {
 }
 
 function verifyPassword(password, storedHash) {
-  const parts = String(storedHash || '').split('$');
+  if (typeof password !== 'string' || typeof storedHash !== 'string') return false;
+  const parts = storedHash.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   const [, salt, expectedHex] = parts;
   if (!salt || !expectedHex) return false;
-  const derived = crypto.scryptSync(String(password || ''), salt, 64);
+  const derived = crypto.scryptSync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
 }
 
 async function hashPasswordAsync(password) {
-  const raw = String(password || '');
+  const raw = typeof password === 'string' ? password : '';
   if (raw.length < 4 || raw.length > 128) {
     throw new Error('Password or PIN must be between 4 and 128 characters.');
   }
@@ -90,11 +93,12 @@ async function hashPasswordAsync(password) {
 }
 
 async function verifyPasswordAsync(password, storedHash) {
-  const parts = String(storedHash || '').split('$');
+  if (typeof password !== 'string' || typeof storedHash !== 'string') return false;
+  const parts = storedHash.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   const [, salt, expectedHex] = parts;
   if (!salt || !expectedHex) return false;
-  const derived = await scryptAsync(String(password || ''), salt, 64);
+  const derived = await scryptAsync(password, salt, 64);
   const expected = Buffer.from(expectedHex, 'hex');
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
@@ -160,7 +164,7 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
 
 function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
   const revoked = new Map();
-  const hashToken = (token) => crypto.createHash('sha256').update(String(token || ''), 'utf8').digest('hex');
+  const hashToken = (token) => crypto.createHash('sha256').update(typeof token === 'string' ? token : '', 'utf8').digest('hex');
 
   function prune(now = Date.now()) {
     for (const [digest, exp] of revoked.entries()) {

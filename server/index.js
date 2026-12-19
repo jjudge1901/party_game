@@ -142,8 +142,8 @@ function isLoopbackAddress(addr) {
 }
 
 function isAuthorizedHostSocket(socket, suppliedToken) {
-  const token = suppliedToken || (socket.handshake && socket.handshake.query && socket.handshake.query.hostToken);
-  if (token && auth.constantTimeEquals(token, HOST_TOKEN)) return true;
+  const token = suppliedToken !== undefined ? suppliedToken : (socket.handshake && socket.handshake.query && socket.handshake.query.hostToken);
+  if (typeof token === 'string' && token.length > 0 && auth.constantTimeEquals(token, HOST_TOKEN)) return true;
   // Layer 4: Cloud Loopback Kill-Switch disables auto-host elevation behind reverse proxies
   if (auth.isCloudMode()) return false;
   const addr = socket.handshake && socket.handshake.address;
@@ -228,6 +228,19 @@ function registerHostSocket(socket, mode, suppliedToken) {
   }
 }
 
+function safeSocketOn(socket, event, handler) {
+  socket.on(event, (...args) => {
+    try {
+      return handler(...args);
+    } catch (err) {
+      const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
+      console.error(`[Server] Socket handler error on ${event}:`, msg);
+      if (event !== 'disconnect') socket.emit(EVENTS.GAME_ERROR, { message: 'Invalid request payload' });
+      return undefined;
+    }
+  });
+}
+
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);
 
@@ -235,17 +248,22 @@ io.on('connection', (socket) => {
   socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
 
   // ── Auto-identify host from query param (authorized localhost or token only) ──
-  if (socket.handshake.query && socket.handshake.query.role === 'host') {
-    registerHostSocket(socket, 'auto');
+  if (socket.handshake && socket.handshake.query && socket.handshake.query.role === 'host') {
+    try {
+      registerHostSocket(socket, 'auto');
+    } catch (err) {
+      console.error('[Server] Auto host registration error:', err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error');
+    }
   }
 
   // ── Player Events ──
-  socket.on(EVENTS.PLAYER_JOIN, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_JOIN, (payload) => {
     const { name, emoji, reconnectId, reconnectToken } = (payload && typeof payload === 'object') ? payload : {};
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
       socket.emit(EVENTS.JOIN_ERROR, { message: 'Please enter a valid name' });
       return;
     }
+    const safeEmoji = typeof emoji === 'string' && emoji.trim() ? emoji : '🎮';
     if (imposterManager.isActive()) {
       if (imposterManager.reconnectPlayer(socket, name.trim(), reconnectId, reconnectToken)) {
         return;
@@ -255,13 +273,13 @@ io.on('connection', (socket) => {
     }
     // Allow up to 12 players in lobby so large Imposter groups can scan before host switches tabs
     const maxPlayers = 12;
-    gameManager.addPlayer(socket, name.trim(), emoji || '🎮', reconnectId, false, maxPlayers, reconnectToken);
+    gameManager.addPlayer(socket, name.trim(), safeEmoji, reconnectId, false, maxPlayers, reconnectToken);
     if (gameManager.players.has(socket.id)) {
       socket.emit(EVENTS.LOBBY_GAME_SELECTED, { gameType: selectedGame });
     }
   });
 
-  socket.on(EVENTS.PLAYER_ANSWER, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_ANSWER, (payload) => {
     if (imposterManager.isActive()) return;
     const { answer, timestamp } = (payload && typeof payload === 'object') ? payload : {};
     // Route to appropriate handler based on round type
@@ -277,77 +295,77 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on(EVENTS.PLAYER_BUZZ, () => {
+  safeSocketOn(socket, EVENTS.PLAYER_BUZZ, () => {
     if (imposterManager.isActive()) return;
     gameManager.handleBuzz(socket.id);
   });
 
-  socket.on(EVENTS.PLAYER_CATEGORY_PICK, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_CATEGORY_PICK, (payload) => {
     if (imposterManager.isActive()) return;
     const { categoryId } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.handleCategoryPick(socket.id, categoryId);
   });
 
-  socket.on(EVENTS.PLAYER_WEDGE_PICK, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_WEDGE_PICK, (payload) => {
     if (imposterManager.isActive()) return;
     const { categoryId } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.handleWedgePick(socket.id, categoryId);
   });
 
   // Steal answer (player submits after buzzing)
-  socket.on(EVENTS.PLAYER_STEAL_ANSWER, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_STEAL_ANSWER, (payload) => {
     if (imposterManager.isActive()) return;
     const { answer } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.submitStealAnswer(socket.id, answer);
   });
 
   // Final Wager player actions
-  socket.on(EVENTS.PLAYER_WAGER, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_WAGER, (payload) => {
     if (imposterManager.isActive()) return;
     const amount = (payload && typeof payload === 'object') ? payload.amount : payload;
     gameManager.submitFinalWager(socket.id, amount);
   });
 
-  socket.on(EVENTS.PLAYER_FINAL_ANSWER, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_FINAL_ANSWER, (payload) => {
     if (imposterManager.isActive()) return;
     const answer = (payload && typeof payload === 'object') ? payload.answer : payload;
     gameManager.submitFinalAnswer(socket.id, answer);
   });
 
   // Rubber-band Lifelines (Hint & Co-op Phone-a-Friend)
-  socket.on(EVENTS.PLAYER_USE_HINT, () => {
+  safeSocketOn(socket, EVENTS.PLAYER_USE_HINT, () => {
     if (imposterManager.isActive()) return;
     gameManager.handleUseHint(socket.id);
   });
 
-  socket.on(EVENTS.PLAYER_PHONE_FRIEND, (payload) => {
+  safeSocketOn(socket, EVENTS.PLAYER_PHONE_FRIEND, (payload) => {
     if (imposterManager.isActive()) return;
     const helperId = (payload && typeof payload === 'object') ? payload.helperId : payload;
     gameManager.handlePhoneAFriend(socket.id, helperId);
   });
 
   // ── Imposter Player Events ──
-  socket.on(IMPOSTER_EVENTS.PLAYER_READY, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.PLAYER_READY, () => {
     imposterManager.handlePlayerReady(socket.id);
   });
 
-  socket.on(IMPOSTER_EVENTS.INTERMISSION_SUBMIT, (payload) => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.INTERMISSION_SUBMIT, (payload) => {
     const data = (payload && typeof payload === 'object') ? payload : {};
     imposterManager.handleIntermissionSubmit(socket.id, data);
   });
 
-  socket.on(IMPOSTER_EVENTS.PLAYER_VOTE, (payload) => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.PLAYER_VOTE, (payload) => {
     const { targetId } = (payload && typeof payload === 'object') ? payload : {};
     imposterManager.handlePlayerVote(socket.id, targetId);
   });
 
-  socket.on(IMPOSTER_EVENTS.PLAYER_GUESS, (payload) => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.PLAYER_GUESS, (payload) => {
     const { guess } = (payload && typeof payload === 'object') ? payload : {};
     imposterManager.handleImposterGuess(socket.id, guess);
   });
 
   // ── Host Events ──
-  socket.on(EVENTS.HOST_SELECT_GAME, (payload) => {
+  safeSocketOn(socket, EVENTS.HOST_SELECT_GAME, (payload) => {
     if (socket !== gameManager.hostSocket) return;
     const { gameType } = (payload && typeof payload === 'object') ? payload : {};
     if (gameType !== 'wedgeWars' && gameType !== 'imposter') return;
@@ -356,7 +374,7 @@ io.on('connection', (socket) => {
     console.log(`Lobby game selected: ${selectedGame}`);
   });
 
-  socket.on(EVENTS.HOST_START_GAME, (settings) => {
+  safeSocketOn(socket, EVENTS.HOST_START_GAME, (settings) => {
     if (socket !== gameManager.hostSocket) return;
     const cfg = (settings && typeof settings === 'object') ? settings : {};
     const gameType = cfg.gameType || selectedGame;
@@ -376,19 +394,19 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on(EVENTS.HOST_OVERRIDE, (payload) => {
+  safeSocketOn(socket, EVENTS.HOST_OVERRIDE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
     const { playerId, correct } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.overrideVerdict(playerId, correct);
   });
 
-  socket.on(EVENTS.HOST_FINAL_OVERRIDE, (payload) => {
+  safeSocketOn(socket, EVENTS.HOST_FINAL_OVERRIDE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
     const { playerId, correct } = (payload && typeof payload === 'object') ? payload : {};
     gameManager.overrideFinalVerdict(playerId, correct);
   });
 
-  socket.on(EVENTS.HOST_PAUSE, () => {
+  safeSocketOn(socket, EVENTS.HOST_PAUSE, () => {
     if (socket !== gameManager.hostSocket) return;
     if (imposterManager.isActive()) {
       imposterManager.handlePause();
@@ -397,7 +415,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on(EVENTS.HOST_RESUME, () => {
+  safeSocketOn(socket, EVENTS.HOST_RESUME, () => {
     if (socket !== gameManager.hostSocket) return;
     if (imposterManager.isActive()) {
       imposterManager.handleResume();
@@ -406,7 +424,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on(EVENTS.HOST_ADVANCE, (payload) => {
+  safeSocketOn(socket, EVENTS.HOST_ADVANCE, (payload) => {
     if (socket !== gameManager.hostSocket) return;
     const fromState = (payload && typeof payload === 'object') ? payload.fromState : undefined;
     if (imposterManager.isActive()) {
@@ -416,51 +434,51 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on(EVENTS.RETURN_TO_LOBBY, () => {
+  safeSocketOn(socket, EVENTS.RETURN_TO_LOBBY, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.returnToLobby();
     gameManager.returnToLobby();
   });
 
   // ── Imposter Host Events ──
-  socket.on(IMPOSTER_EVENTS.HOST_NEXT_SPEAKER, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_SPEAKER, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.nextSpeaker();
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_END_INTERMISSION, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_INTERMISSION, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.endIntermission();
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.startClues(true);
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_START_VOTING, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_START_VOTING, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.startVoting();
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_END_VOTING, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_VOTING, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.resolveVotes();
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, (payload) => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, (payload) => {
     if (socket !== gameManager.hostSocket) return;
     const { correct } = (payload && typeof payload === 'object') ? payload : {};
     imposterManager.overrideGuessVerdict(correct);
   });
 
-  socket.on(IMPOSTER_EVENTS.HOST_NEXT_ROUND, () => {
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_ROUND, () => {
     if (socket !== gameManager.hostSocket) return;
     imposterManager.advance();
   });
 
   // ── Disconnect ──
-  socket.on('disconnect', () => {
+  safeSocketOn(socket, 'disconnect', () => {
     console.log(`Socket disconnected: ${socket.id}`);
     if (socket === gameManager.hostSocket) {
       gameManager.hostSocket = null;
