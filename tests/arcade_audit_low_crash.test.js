@@ -108,3 +108,32 @@ test('C11: gracefulShutdown drains server/sockets before closing SQLite database
     else delete require.cache[indexPath];
   }
 });
+
+test('C12: handleResume still fires phase and steal callbacks when paused at 0ms remaining', async () => {
+  const GameManager = require('../server/gameManager');
+  const io = { emit() {} };
+  const gm = new GameManager(io);
+
+  let mainFired = 0;
+  let stealFired = 0;
+  try {
+    gm._scheduleTimer(5000, () => { mainFired++; });
+    gm._scheduleStealTimer(5000, () => { stealFired++; });
+    // Simulate pause occurring right at or past deadline before callback executes
+    gm.timerEndTime = Date.now() - 5;
+    gm.stealEndTime = Date.now() - 5;
+
+    gm.handlePause();
+    assert.equal(gm.timerRemaining, 0, 'Main timerRemaining should clamp to 0 at boundary');
+    assert.equal(gm.stealRemaining, 0, 'Steal stealRemaining should clamp to 0 at boundary');
+
+    gm.handleResume();
+    await new Promise((r) => setTimeout(r, 40));
+
+    assert.equal(mainFired, 1, 'Main phase timer callback must fire after resume when paused at 0ms remaining');
+    assert.equal(stealFired, 1, 'Steal timer callback must fire after resume when paused at 0ms remaining');
+  } finally {
+    gm._clearTimer();
+    gm._clearStealWindow();
+  }
+});

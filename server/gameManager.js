@@ -1506,7 +1506,7 @@ class GameManager {
     let remainingSeconds = null;
 
     // Resume main phase timer preserving its original callback
-    if (this.timerRemaining != null && this.timerRemaining > 0 && typeof this.timerCallback === 'function') {
+    if (this.timerRemaining != null && this.timerRemaining >= 0 && typeof this.timerCallback === 'function') {
       const cb = this.timerCallback;
       const delay = this.timerRemaining;
       remainingSeconds = Math.max(1, Math.ceil(delay / 1000));
@@ -1526,7 +1526,7 @@ class GameManager {
     }
 
     // Resume steal window timer preserving its original callback
-    if (this.stealRemaining != null && this.stealRemaining > 0 && typeof this.stealCallback === 'function') {
+    if (this.stealRemaining != null && this.stealRemaining >= 0 && typeof this.stealCallback === 'function') {
       const cb = this.stealCallback;
       const delay = this.stealRemaining;
       if (remainingSeconds == null) remainingSeconds = Math.max(1, Math.ceil(delay / 1000));
