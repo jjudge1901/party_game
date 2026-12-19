@@ -180,25 +180,15 @@ const demoSandbox = createDemoSandbox({
 });
 roomManager.addChannelListener(demoSandbox.onChannelEmit);
 
-registerArcadeRoutes(app, {
-  auth,
-  arcadeDb,
-  roomManager,
+const arcadeDeps = {
+  auth, arcadeDb, roomManager, demoSandbox,
   sessionSecret: SESSION_SECRET,
-  authRateLimiter,
-  joinRateLimiter,
+  sessionRevocations: auth.createSessionRevocationStore(),
+  authRateLimiter, joinRateLimiter, isLoopbackAddress,
   getLocalOrigin: () => `http://${localIP}:${activePort}`,
-});
-
-registerArcadeSocket(arcadeNamespace, {
-  auth,
-  arcadeDb,
-  roomManager,
-  demoSandbox,
-  sessionSecret: SESSION_SECRET,
-  joinRateLimiter,
-  isLoopbackAddress,
-});
+};
+registerArcadeRoutes(app, arcadeDeps);
+registerArcadeSocket(arcadeNamespace, arcadeDeps);
 
 const gameManager = new GameManager(io);
 gameManager.enablePersistentHistory();

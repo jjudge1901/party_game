@@ -113,8 +113,9 @@ async function verifyPasswordAsync(password, storedHash) {
 
 function signSessionToken(payload, secret) {
   const exp = Date.now() + SESSION_TTL_MS;
+  const jti = crypto.randomBytes(12).toString('hex');
   const body = Buffer.from(
-    JSON.stringify({ hostId: payload.hostId, username: payload.username, exp }),
+    JSON.stringify({ hostId: payload.hostId, username: payload.username, exp, jti }),
     'utf8'
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
@@ -166,6 +167,47 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
   ];
   if (secure) parts.push('Secure');
   return parts.join('; ');
+}
+
+function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
+  const revoked = new Map();
+  const hashToken = (token) => crypto.createHash('sha256').update(String(token || ''), 'utf8').digest('hex');
+
+  function prune(now = Date.now()) {
+    for (const [digest, exp] of revoked.entries()) {
+      if (exp <= now) revoked.delete(digest);
+    }
+  }
+
+  return {
+    revoke(token, expMs = Date.now() + SESSION_TTL_MS) {
+      if (!token || typeof token !== 'string') return;
+      const now = Date.now();
+      if (revoked.size >= maxEntries) prune(now);
+      const digest = hashToken(token);
+      revoked.delete(digest);
+      revoked.set(digest, Number(expMs) || now + SESSION_TTL_MS);
+      while (revoked.size > maxEntries) {
+        const oldest = revoked.keys().next().value;
+        if (oldest === undefined) break;
+        revoked.delete(oldest);
+      }
+    },
+    isRevoked(token, now = Date.now()) {
+      if (!token || typeof token !== 'string') return false;
+      const digest = hashToken(token);
+      const exp = revoked.get(digest);
+      if (exp === undefined) return false;
+      if (exp <= now) {
+        revoked.delete(digest);
+        return false;
+      }
+      return true;
+    },
+    size() {
+      return revoked.size;
+    },
+  };
 }
 
 function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {
@@ -308,6 +350,7 @@ module.exports = {
   verifySessionToken,
   parseCookies,
   buildSessionCookieHeader,
+  createSessionRevocationStore,
   createRateLimiter,
   getClientIp,
   isAllowedOrigin,

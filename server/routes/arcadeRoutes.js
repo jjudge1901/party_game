@@ -21,6 +21,7 @@ function registerArcadeRoutes(app, {
   arcadeDb,
   roomManager,
   sessionSecret,
+  sessionRevocations = auth.createSessionRevocationStore(),
   authRateLimiter,
   joinRateLimiter,
   getLocalOrigin,
@@ -38,6 +39,7 @@ function registerArcadeRoutes(app, {
   function getAuthenticatedHost(req) {
     const cookies = auth.parseCookies(req.headers && req.headers.cookie);
     const token = cookies[auth.SESSION_COOKIE_NAME];
+    if (sessionRevocations && sessionRevocations.isRevoked(token)) return null;
     const session = auth.verifySessionToken(token, sessionSecret);
     if (!session) return null;
     return arcadeDb.getHostById(session.hostId);
@@ -142,7 +144,13 @@ function registerArcadeRoutes(app, {
     }
   });
 
-  app.post('/api/auth/logout', (_req, res) => {
+  app.post('/api/auth/logout', (req, res) => {
+    const cookies = auth.parseCookies(req.headers && req.headers.cookie);
+    const token = cookies[auth.SESSION_COOKIE_NAME];
+    if (token && sessionRevocations) {
+      const session = auth.verifySessionToken(token, sessionSecret);
+      if (session) sessionRevocations.revoke(token, session.exp);
+    }
     res.setHeader('Set-Cookie', auth.buildSessionCookieHeader('', { secure: auth.isCloudMode(), clear: true }));
     return res.json({ ok: true });
   });

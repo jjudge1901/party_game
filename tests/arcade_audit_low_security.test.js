@@ -229,3 +229,95 @@ test('X10: generate_packs sends GEMINI_API_KEY via x-goog-api-key header instead
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('X11: logout revokes arcade_session cookie and invalidates already-open /arcade sockets', async () => {
+  const http = require('node:http');
+  const EventEmitter = require('node:events');
+  const express = require('express');
+  const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
+  const { registerArcadeSocket } = require('../server/sockets/arcadeSocket');
+  const { ARCADE_EVENTS } = require('../public/shared/arcade-config');
+
+  const secret = 'x11_session_secret_at_least_32_characters_long';
+  const sessionRevocations = typeof auth.createSessionRevocationStore === 'function'
+    ? auth.createSessionRevocationStore()
+    : undefined;
+  const fakeDb = {
+    getHostById: (id) => (id === 1 ? { id: 1, username: 'alice', daily_tokens: 0 } : null),
+    listProfiles: () => [],
+  };
+  let roomsCreated = 0;
+  const fakeRoomManager = {
+    roomCount: () => roomsCreated,
+    listActiveRoomsForHost: () => [],
+    createRoom: () => {
+      roomsCreated += 1;
+      return { ok: true, room: { code: 'ABCD' } };
+    },
+    handleDisconnect: () => {},
+  };
+
+  const app = express();
+  app.use(express.json());
+  registerArcadeRoutes(app, {
+    auth,
+    arcadeDb: fakeDb,
+    roomManager: fakeRoomManager,
+    sessionSecret: secret,
+    sessionRevocations,
+    authRateLimiter: auth.createRateLimiter({ max: 50, windowMs: 60000 }),
+    joinRateLimiter: auth.createRateLimiter({ max: 50, windowMs: 60000 }),
+    getLocalOrigin: () => 'http://127.0.0.1:3000',
+  });
+
+  const fakeNamespace = new EventEmitter();
+  registerArcadeSocket(fakeNamespace, {
+    auth,
+    arcadeDb: fakeDb,
+    roomManager: fakeRoomManager,
+    demoSandbox: { isDemoRoom: () => false, handleHostDisconnect: () => {} },
+    sessionSecret: secret,
+    sessionRevocations,
+    joinRateLimiter: auth.createRateLimiter({ max: 50, windowMs: 60000 }),
+    isLoopbackAddress: () => false,
+  });
+
+  const token = auth.signSessionToken({ hostId: 1, username: 'alice' }, secret);
+  const cookie = `${auth.SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`;
+
+  // Open an /arcade socket while session is valid
+  const sock = new EventEmitter();
+  sock.id = 'x11-sock-1';
+  sock.handshake = { address: '203.0.113.10', headers: { cookie } };
+  fakeNamespace.emit('connection', sock);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address();
+
+    // Before logout: cookie authenticates
+    const meBefore = await (await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { Cookie: cookie } })).json();
+    assert.equal(meBefore.authenticated, true);
+
+    // Logout with the cookie
+    const logoutRes = await fetch(`http://127.0.0.1:${port}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    });
+    assert.equal(logoutRes.status, 200);
+
+    // Replaying the same cookie after logout MUST be rejected
+    const meAfter = await (await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { Cookie: cookie } })).json();
+    assert.equal(meAfter.authenticated, false, 'Revoked session cookie must not authenticate after logout');
+
+    // Already-open /arcade socket MUST NOT retain cached hostUser after logout
+    let ackResult = null;
+    sock.emit(ARCADE_EVENTS.CREATE_ROOM, { topology: 'living_room' }, (res) => { ackResult = res; });
+    assert.equal(ackResult && ackResult.ok, false, 'Already-open /arcade socket must reject CREATE_ROOM after logout');
+    assert.equal(ackResult && ackResult.code, 'HOST_AUTH_REQUIRED');
+    assert.equal(roomsCreated, 0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

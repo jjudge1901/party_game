@@ -31,6 +31,7 @@ function registerArcadeSocket(arcadeNamespace, {
   roomManager,
   demoSandbox,
   sessionSecret,
+  sessionRevocations,
   joinRateLimiter,
   isLoopbackAddress,
 }) {
@@ -38,12 +39,19 @@ function registerArcadeSocket(arcadeNamespace, {
 
   arcadeNamespace.on('connection', (socket) => {
     const cookies = auth.parseCookies(socket.handshake && socket.handshake.headers && socket.handshake.headers.cookie);
-    const session = auth.verifySessionToken(cookies[auth.SESSION_COOKIE_NAME], sessionSecret);
-    const hostUser = session ? arcadeDb.getHostById(session.hostId) : null;
+    const sessionToken = cookies[auth.SESSION_COOKIE_NAME];
     const isLocalLanHost = !auth.isCloudMode() && isLoopbackAddress(socket.handshake && socket.handshake.address);
+
+    function resolveHostUser() {
+      if (!sessionToken) return null;
+      if (sessionRevocations && sessionRevocations.isRevoked(sessionToken)) return null;
+      const session = auth.verifySessionToken(sessionToken, sessionSecret);
+      return session ? arcadeDb.getHostById(session.hostId) : null;
+    }
 
     safeArcadeOn(socket, ARCADE_EVENTS.CREATE_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      const hostUser = resolveHostUser();
       if (!hostUser && !isLocalLanHost) {
         const err = { ok: false, code: 'HOST_AUTH_REQUIRED', error: 'Sign in as a Host to create a room.' };
         socket.emit(ARCADE_EVENTS.ERROR, err);
