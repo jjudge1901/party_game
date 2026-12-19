@@ -23,6 +23,7 @@ function registerArcadeRoutes(app, {
   sessionRevocations = auth.createSessionRevocationStore(),
   authRateLimiter,
   joinRateLimiter,
+  writeRateLimiter = auth.createRateLimiter({ max: 30, windowMs: 60 * 1000 }),
   isLoopbackAddress = (addr) => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1',
   getLocalOrigin,
 }) {
@@ -128,8 +129,13 @@ function registerArcadeRoutes(app, {
     }
     const { username, password } = (req.body && typeof req.body === 'object') ? req.body : {};
     try {
-      const host = arcadeDb.getHostByUsername(username);
-      if (!host || !(await auth.verifyPasswordAsync(password, host.password_hash))) {
+      const cleanUser = typeof username === 'string' ? username.trim() : '';
+      const rawPassword = typeof password === 'string' ? password : '';
+      const host = cleanUser ? arcadeDb.getHostByUsername(cleanUser) : null;
+      // L2: Always run scrypt verification (even on unknown usernames) to prevent timing-based account enumeration.
+      const dummyHash = auth.DUMMY_PASSWORD_HASH || `scrypt$00000000000000000000000000000000$${'0'.repeat(128)}`;
+      const passwordOk = await auth.verifyPasswordAsync(rawPassword, host ? host.password_hash : dummyHash);
+      if (!host || !passwordOk) {
         authRateLimiter.recordFailure(ip);
         return res.status(401).json({ error: 'Invalid username or password/PIN.' });
       }
@@ -162,6 +168,11 @@ function registerArcadeRoutes(app, {
   });
 
   app.post('/api/profiles', requireHostApi, (req, res) => {
+    const rateKey = `host:${req.arcadeHost.id}`;
+    if (writeRateLimiter.isBlocked(rateKey)) {
+      return res.status(429).json({ error: 'Too many write requests. Wait 1 minute and try again.' });
+    }
+    writeRateLimiter.recordFailure(rateKey);
     const { displayName, emoji, defaultTier } = (req.body && typeof req.body === 'object') ? req.body : {};
     const safeTier = sanitizeTier(defaultTier);
     const safeEmoji = AVATAR_CHOICES.includes(emoji) ? emoji : '🎮';
@@ -177,6 +188,9 @@ function registerArcadeRoutes(app, {
       });
       return res.status(201).json({ profile });
     } catch (err) {
+      if (err && err.code === 'PROFILE_LIMIT_EXCEEDED') {
+        return res.status(409).json({ error: err.message });
+      }
       console.error('[Arcade] Create profile error:', err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Failed to create profile.' });
     }
@@ -220,8 +234,13 @@ function registerArcadeRoutes(app, {
     }
   });
 
-  // Idempotent offline Car Mode stats sync (keyed by clientGameUuid UNIQUE)
+  // Idempotent offline Car Mode stats sync (keyed per host by (host_id, client_game_uuid))
   app.post('/api/arcade/sync-stats', requireHostApi, (req, res) => {
+    const rateKey = `host:${req.arcadeHost.id}`;
+    if (writeRateLimiter.isBlocked(rateKey)) {
+      return res.status(429).json({ error: 'Too many write requests. Wait 1 minute and try again.' });
+    }
+    writeRateLimiter.recordFailure(rateKey);
     const { clientGameUuid, gameId, summary } = (req.body && typeof req.body === 'object') ? req.body : {};
     const cleanUuid = typeof clientGameUuid === 'string' ? clientGameUuid.trim() : '';
     if (!cleanUuid || cleanUuid.length > 80) {
@@ -239,6 +258,12 @@ function registerArcadeRoutes(app, {
         clientGameUuid: result.record.client_game_uuid,
       });
     } catch (err) {
+      if (err && err.code === 'SYNC_SUMMARY_TOO_LARGE') {
+        return res.status(413).json({ error: err.message });
+      }
+      if (err && err.code === 'SYNCED_GAME_LIMIT_EXCEEDED') {
+        return res.status(409).json({ error: err.message });
+      }
       console.error('[Arcade] Sync stats error:', err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Failed to sync game stats.' });
     }

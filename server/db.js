@@ -11,6 +11,15 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
 const DEFAULT_DAILY_TOKEN_CAP = Number(process.env.DAILY_TOKEN_CAP) || 50000;
+const DEFAULT_MAX_PROFILES_PER_HOST = 24;
+const DEFAULT_MAX_SYNCED_GAMES_PER_HOST = 500;
+const DEFAULT_MAX_SYNC_SUMMARY_BYTES = 8192;
+
+function createCodedError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
 
 function resolveDbPath(customPath) {
   if (customPath) return customPath;
@@ -25,7 +34,17 @@ function todayUtcDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function createArcadeDb(customPath) {
+function createArcadeDb(customPath, options = {}) {
+  const maxProfilesPerHost = Number.isInteger(options.maxProfilesPerHost) && options.maxProfilesPerHost > 0
+    ? options.maxProfilesPerHost
+    : DEFAULT_MAX_PROFILES_PER_HOST;
+  const maxSyncedGamesPerHost = Number.isInteger(options.maxSyncedGamesPerHost) && options.maxSyncedGamesPerHost > 0
+    ? options.maxSyncedGamesPerHost
+    : DEFAULT_MAX_SYNCED_GAMES_PER_HOST;
+  const maxSyncSummaryBytes = Number.isInteger(options.maxSyncSummaryBytes) && options.maxSyncSummaryBytes > 0
+    ? options.maxSyncSummaryBytes
+    : DEFAULT_MAX_SYNC_SUMMARY_BYTES;
+
   const dbPath = resolveDbPath(customPath);
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -63,10 +82,11 @@ function createArcadeDb(customPath) {
     CREATE TABLE IF NOT EXISTS synced_games (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
-      client_game_uuid TEXT NOT NULL UNIQUE,
+      client_game_uuid TEXT NOT NULL,
       game_id TEXT NOT NULL,
       summary_json TEXT NOT NULL,
-      synced_at TEXT NOT NULL
+      synced_at TEXT NOT NULL,
+      UNIQUE(host_id, client_game_uuid)
     );
 
     CREATE TABLE IF NOT EXISTS used_prompts (
@@ -78,8 +98,39 @@ function createArcadeDb(customPath) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_profiles_host ON profiles(host_id);
+    CREATE INDEX IF NOT EXISTS idx_synced_games_host ON synced_games(host_id);
     CREATE INDEX IF NOT EXISTS idx_used_prompts_host_game ON used_prompts(host_id, game_id);
   `);
+
+  // L4 migration: upgrade legacy synced_games tables that had a global client_game_uuid UNIQUE constraint
+  const syncedSchemaRow = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'synced_games'"
+  ).get();
+  if (syncedSchemaRow && /client_game_uuid\s+TEXT\s+NOT\s+NULL\s+UNIQUE/i.test(String(syncedSchemaRow.sql || ''))) {
+    db.exec('BEGIN');
+    try {
+      db.exec(`
+        CREATE TABLE synced_games_v2 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+          client_game_uuid TEXT NOT NULL,
+          game_id TEXT NOT NULL,
+          summary_json TEXT NOT NULL,
+          synced_at TEXT NOT NULL,
+          UNIQUE(host_id, client_game_uuid)
+        );
+        INSERT INTO synced_games_v2 (id, host_id, client_game_uuid, game_id, summary_json, synced_at)
+        SELECT id, host_id, client_game_uuid, game_id, summary_json, synced_at FROM synced_games;
+        DROP TABLE synced_games;
+        ALTER TABLE synced_games_v2 RENAME TO synced_games;
+        CREATE INDEX IF NOT EXISTS idx_synced_games_host ON synced_games(host_id);
+      `);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
 
   const stmts = {
     insertHost: db.prepare(
@@ -97,6 +148,9 @@ function createArcadeDb(customPath) {
     listProfiles: db.prepare(
       'SELECT id, host_id, display_name, emoji, default_tier, created_at FROM profiles WHERE host_id = ? ORDER BY id ASC'
     ),
+    countProfilesForHost: db.prepare(
+      'SELECT COUNT(*) AS cnt FROM profiles WHERE host_id = ?'
+    ),
     getProfileById: db.prepare(
       'SELECT id, host_id, display_name, emoji, default_tier, created_at FROM profiles WHERE id = ? AND host_id = ?'
     ),
@@ -107,7 +161,10 @@ function createArcadeDb(customPath) {
       'DELETE FROM profiles WHERE id = ? AND host_id = ?'
     ),
     getSyncedGame: db.prepare(
-      'SELECT id, host_id, client_game_uuid, game_id, summary_json, synced_at FROM synced_games WHERE client_game_uuid = ?'
+      'SELECT id, host_id, client_game_uuid, game_id, summary_json, synced_at FROM synced_games WHERE host_id = ? AND client_game_uuid = ?'
+    ),
+    countSyncedGamesForHost: db.prepare(
+      'SELECT COUNT(*) AS cnt FROM synced_games WHERE host_id = ?'
     ),
     insertSyncedGame: db.prepare(
       'INSERT INTO synced_games (host_id, client_game_uuid, game_id, summary_json, synced_at) VALUES (?, ?, ?, ?, ?)'
@@ -140,7 +197,9 @@ function createArcadeDb(customPath) {
   }
 
   function getHostByUsername(username) {
-    return stmts.getHostByUsername.get(String(username || '').trim()) || null;
+    const clean = typeof username === 'string' ? username.trim() : '';
+    if (!clean) return null;
+    return stmts.getHostByUsername.get(clean) || null;
   }
 
   function getHostById(id) {
@@ -165,19 +224,27 @@ function createArcadeDb(customPath) {
   }
 
   function createProfile(hostId, { displayName, emoji = '🎮', defaultTier = 'family_5_12' }) {
-    const cleanName = String(displayName || '').trim();
+    const cleanName = typeof displayName === 'string' ? displayName.trim() : '';
     if (cleanName.length < 1 || cleanName.length > 24) {
       throw new Error('Profile name must be 1–24 characters.');
     }
+    const numericHostId = Number(hostId);
+    const countRow = stmts.countProfilesForHost.get(numericHostId);
+    if (countRow && Number(countRow.cnt) >= maxProfilesPerHost) {
+      throw createCodedError(
+        'PROFILE_LIMIT_EXCEEDED',
+        `Maximum ${maxProfilesPerHost} profiles per host reached.`
+      );
+    }
     const now = new Date().toISOString();
     const res = stmts.insertProfile.run(
-      Number(hostId),
+      numericHostId,
       cleanName,
-      String(emoji || '🎮').slice(0, 8),
-      String(defaultTier || 'family_5_12'),
+      (typeof emoji === 'string' && emoji ? emoji : '🎮').slice(0, 8),
+      typeof defaultTier === 'string' && defaultTier ? defaultTier : 'family_5_12',
       now
     );
-    return stmts.getProfileById.get(Number(res.lastInsertRowid), Number(hostId));
+    return stmts.getProfileById.get(Number(res.lastInsertRowid), numericHostId);
   }
 
   function deleteProfile(hostId, profileId) {
@@ -186,23 +253,38 @@ function createArcadeDb(customPath) {
   }
 
   function recordSyncedGame(hostId, { clientGameUuid, gameId, summary }) {
-    const uuid = String(clientGameUuid || '').trim();
+    const uuid = typeof clientGameUuid === 'string' ? clientGameUuid.trim() : '';
     if (!uuid || uuid.length > 80) {
       throw new Error('clientGameUuid is required.');
     }
-    const existing = stmts.getSyncedGame.get(uuid);
+    const numericHostId = Number(hostId);
+    const existing = stmts.getSyncedGame.get(numericHostId, uuid);
     if (existing) {
       return { duplicate: true, record: existing };
     }
+    const summaryJson = JSON.stringify(summary || {});
+    if (Buffer.byteLength(summaryJson, 'utf8') > maxSyncSummaryBytes) {
+      throw createCodedError(
+        'SYNC_SUMMARY_TOO_LARGE',
+        `Game summary exceeds ${maxSyncSummaryBytes} bytes.`
+      );
+    }
+    const countRow = stmts.countSyncedGamesForHost.get(numericHostId);
+    if (countRow && Number(countRow.cnt) >= maxSyncedGamesPerHost) {
+      throw createCodedError(
+        'SYNCED_GAME_LIMIT_EXCEEDED',
+        `Maximum ${maxSyncedGamesPerHost} synced games per host reached.`
+      );
+    }
     const now = new Date().toISOString();
     stmts.insertSyncedGame.run(
-      Number(hostId),
+      numericHostId,
       uuid,
-      String(gameId || 'unknown'),
-      JSON.stringify(summary || {}),
+      typeof gameId === 'string' && gameId.trim() ? gameId.trim().slice(0, 48) : 'unknown',
+      summaryJson,
       now
     );
-    return { duplicate: false, record: stmts.getSyncedGame.get(uuid) };
+    return { duplicate: false, record: stmts.getSyncedGame.get(numericHostId, uuid) };
   }
 
   function markPromptsUsed(hostId, gameId, promptIds) {
@@ -259,4 +341,7 @@ function createArcadeDb(customPath) {
 module.exports = {
   createArcadeDb,
   resolveDbPath,
+  DEFAULT_MAX_PROFILES_PER_HOST,
+  DEFAULT_MAX_SYNCED_GAMES_PER_HOST,
+  DEFAULT_MAX_SYNC_SUMMARY_BYTES,
 };

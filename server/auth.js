@@ -16,6 +16,8 @@ const scryptAsync = util.promisify(crypto.scrypt);
 
 const SESSION_COOKIE_NAME = 'arcade_session';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+// L2: Valid scrypt-format hash used when an unknown username logs in so both paths perform equal scrypt work.
+const DUMMY_PASSWORD_HASH = `scrypt$00000000000000000000000000000000$${'0'.repeat(128)}`;
 
 const PLACEHOLDER_SESSION_SECRETS = new Set([
   'change_me_in_production_32_chars',
@@ -206,6 +208,7 @@ function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
 module.exports = Object.assign(
   {
     SESSION_COOKIE_NAME,
+    DUMMY_PASSWORD_HASH,
     getSessionSecret,
     constantTimeEquals,
     verifyInviteCode,
