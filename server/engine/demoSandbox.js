@@ -161,11 +161,11 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       gameId: 'would_you_rather',
       mode: mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote',
       totalRounds: parseDemoRounds(totalRounds),
+      isDemo: true,
     });
     if (!created.ok) return created;
 
     const roomCode = created.room.code;
-    created.room.isDemo = true;
 
     const botSeatIds = [];
     for (const bot of DEMO_BOTS) {

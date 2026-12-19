@@ -22,9 +22,10 @@ const {
   shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
-const { constantTimeEquals } = require('../auth');
+const { constantTimeEquals, createRateLimiter } = require('../auth');
 
 const MAX_ROOMS = 25;
+const MAX_ROOMS_PER_HOST = 2;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours idle TTL
 const DEMO_ROOM_TTL_MS = 10 * 60 * 1000; // 10 minutes idle TTL for /demo rooms
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
@@ -110,9 +111,10 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
+  const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 8, windowMs: 60 * 1000 });
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
   const pluginRegistry = Object.assign(
@@ -314,8 +316,39 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
   }
 
-  function createRoom({ hostSocket, hostUser, topology = 'living_room', tier = 'adult_standard', modifier = 'classic', gameId = 'would_you_rather', mode = 'split_vote', totalRounds = 5 }) {
+  function createRoom({ hostSocket, hostUser, topology = 'living_room', tier = 'adult_standard', modifier = 'classic', gameId = 'would_you_rather', mode = 'split_vote', totalRounds = 5, isDemo = false, clientIp = 'unknown' }) {
     pruneExpiredRooms();
+
+    // M3: Close any previous room still owned by this same host socket so one socket never orphans rooms
+    if (hostSocket && hostSocket.id) {
+      const prev = socketToRoom.get(hostSocket.id);
+      if (prev && prev.role === 'host') {
+        deleteRoom(prev.roomCode);
+      }
+    }
+
+    // M3: Enforce per-host (or per-LAN-device) cap on active non-demo rooms
+    if (!isDemo) {
+      const ownerId = hostUser && hostUser.id != null ? hostUser.id : null;
+      if (ownerId != null) {
+        let owned = 0;
+        for (const r of rooms.values()) {
+          if (!r.isDemo && r.hostId === ownerId) owned += 1;
+        }
+        if (owned >= MAX_ROOMS_PER_HOST) {
+          return { ok: false, code: 'HOST_ROOM_LIMIT_REACHED', error: `You already have the maximum number of active rooms (${MAX_ROOMS_PER_HOST}).` };
+        }
+      } else if (clientIp && clientIp !== 'unknown') {
+        let ownedByIp = 0;
+        for (const r of rooms.values()) {
+          if (!r.isDemo && r.hostId == null && r.hostIp === clientIp) ownedByIp += 1;
+        }
+        if (ownedByIp >= MAX_ROOMS_PER_HOST) {
+          return { ok: false, code: 'HOST_ROOM_LIMIT_REACHED', error: `This device already has the maximum number of active rooms (${MAX_ROOMS_PER_HOST}).` };
+        }
+      }
+    }
+
     if (rooms.size >= MAX_ROOMS) {
       return { ok: false, code: 'MAX_ROOMS_REACHED', error: 'Server room capacity reached (25 active rooms).' };
     }
@@ -333,9 +366,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     const room = {
       code,
       hostId: hostUser ? hostUser.id : null,
+      hostIp: clientIp || 'unknown',
       hostName: hostUser ? hostUser.username : 'Host',
       hostSocketId: hostSocket ? hostSocket.id : null,
       hostReconnectToken: crypto.randomBytes(16).toString('hex'),
+      isDemo: Boolean(isDemo),
       topology: cleanTopology,
       tier: cleanTier,
       modifier: cleanModifier,
@@ -434,6 +469,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'ROOM_FULL', error: 'Room is full (max 12 players).' };
     }
 
+    // H4: Count successful human joins toward a per-IP burst limit (8/min allows a home-Wi-Fi family, blocks 12-seat floods)
+    if (!isBot && clientIp && clientIp !== 'unknown' && effectiveSeatJoinLimiter.isBlocked(clientIp)) {
+      return { ok: false, code: 'RATE_LIMITED', error: 'Too many room joins from your network. Wait 1 minute and try again.' };
+    }
+
     const cleanTier = sanitizeTier(tier);
     const seatIsYouth = isYouthTier(cleanTier);
 
@@ -473,6 +513,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     };
 
     room.seats.set(seatId, seat);
+    if (!isBot && clientIp && clientIp !== 'unknown') {
+      effectiveSeatJoinLimiter.recordFailure(clientIp);
+    }
 
     // Defensive double-check: if a youth seat joins a non-spicy room, spicy stays impossible
     if (seat.isYouth && room.modifier === 'spicy_18') {
@@ -700,8 +743,39 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can run MC controls.' };
     }
 
+    if (action && action.type === 'KICK_SEAT') {
+      const targetSeatId = typeof action.seatId === 'string' ? action.seatId : '';
+      const seat = room.seats.get(targetSeatId);
+      if (!seat || seat.isBot) {
+        return { ok: false, code: 'SEAT_NOT_FOUND', error: 'Player seat not found.' };
+      }
+      if (seat.socketId) {
+        const kickedSocket = getSocketById(namespace, seat.socketId);
+        socketToRoom.delete(seat.socketId);
+        leaveSocketRoom(kickedSocket, room.code);
+        if (kickedSocket) {
+          kickedSocket.emit(ARCADE_EVENTS.ERROR, {
+            ok: false,
+            code: 'KICKED',
+            error: 'You were removed from the room by the Host.',
+          });
+        }
+      }
+      if (!room.gameState) {
+        room.seats.delete(targetSeatId);
+      } else {
+        seat.connected = false;
+        seat.socketId = null;
+      }
+      emitChannels(room);
+      return { ok: true, room };
+    }
+
     if (action && action.type === 'RETURN_LOBBY') {
       room.gameState = null;
+      for (const [sid, s] of Array.from(room.seats.entries())) {
+        if (!s.connected && !s.isBot) room.seats.delete(sid);
+      }
       emitChannels(room);
       return { ok: true, room };
     }
@@ -727,7 +801,12 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     if (mapping.role === 'player' && mapping.seatId) {
       const seat = room.seats.get(mapping.seatId);
       if (seat && seat.socketId === socketId) {
-        seat.connected = false;
+        if (!room.gameState && !seat.isBot) {
+          // H4: Free disconnected lobby seats immediately so abandoned/flood sockets cannot hold room capacity
+          room.seats.delete(mapping.seatId);
+        } else {
+          seat.connected = false;
+        }
         emitChannels(room);
       }
     } else if (mapping.role === 'host' && room.hostSocketId === socketId) {
@@ -741,6 +820,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
 
   return {
     MAX_ROOMS,
+    MAX_ROOMS_PER_HOST,
     DEMO_ROOM_TTL_MS,
     addChannelListener,
     createRoom,
@@ -767,4 +847,5 @@ module.exports = {
   createRoomManager,
   getSocketById,
   MAX_ROOMS,
+  MAX_ROOMS_PER_HOST,
 };

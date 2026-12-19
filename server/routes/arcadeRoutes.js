@@ -23,6 +23,7 @@ function registerArcadeRoutes(app, {
   sessionRevocations = auth.createSessionRevocationStore(),
   authRateLimiter,
   joinRateLimiter,
+  isLoopbackAddress = (addr) => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1',
   getLocalOrigin,
 }) {
   const arcadePublicDir = path.join(__dirname, '..', '..', 'public', 'arcade');
@@ -248,9 +249,21 @@ function registerArcadeRoutes(app, {
     if (joinRateLimiter.isBlocked(ip)) {
       return res.status(429).json({ error: 'Too many invalid room code lookups. Wait 1 minute and try again.' });
     }
+    const host = getAuthenticatedHost(req);
+    const isLocalLanHost = !auth.isCloudMode() && isLoopbackAddress(req.socket && req.socket.remoteAddress);
+    if (!host && !isLocalLanHost) {
+      joinRateLimiter.recordFailure(ip);
+      return res.status(401).json({ error: 'Host sign-in required.' });
+    }
     const code = String(req.params.code || '').trim().toUpperCase();
     const room = roomManager.getRoom(code);
-    if (!room) {
+    const ownsRoom = Boolean(
+      room && (
+        (host && room.hostId != null && room.hostId === host.id) ||
+        (isLocalLanHost && room.hostId == null)
+      )
+    );
+    if (!ownsRoom) {
       joinRateLimiter.recordFailure(ip);
       return res.status(404).json({ error: 'Room not found.' });
     }

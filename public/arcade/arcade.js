@@ -221,6 +221,14 @@
       if (err.code === 'AGE_GATE_18_REQUIRED') {
         $('ageGateBox').classList.remove('hidden');
       }
+      if (err.code === 'KICKED' && state.role === 'player') {
+        state.role = null;
+        state.roomCode = null;
+        state.seatId = null;
+        state.reconnectToken = null;
+        clearSavedSeat();
+        showMainScreen('entry');
+      }
       showToast(err.error || 'Action failed.');
     });
 
@@ -280,6 +288,18 @@
     }
   }
 
+  function clearSavedSeat() {
+    try {
+      if (typeof sessionStorage.removeItem === 'function') {
+        sessionStorage.removeItem('arcade_seat');
+      } else {
+        sessionStorage.setItem('arcade_seat', '');
+      }
+    } catch (err) {
+      console.warn('[Arcade] Could not clear saved seat token:', err && err.message ? err.message : err);
+    }
+  }
+
   function saveHost(hostSession) {
     try {
       sessionStorage.setItem('arcade_host', JSON.stringify(hostSession));
@@ -314,7 +334,7 @@
 
   async function loadRoomQr(roomCode) {
     try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/qr`);
+      const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/qr`, { credentials: 'same-origin' });
       if (!res.ok) return;
       const data = await res.json();
       const img = $('hostQrImg');
@@ -361,6 +381,7 @@
       } else {
         $('hostSeatsGrid').innerHTML = pub.seats.map((s) => (
           `<div class="seat-card">
+            ${s.isBot ? '' : `<button type="button" class="seat-kick-btn" data-kick-seat="${escapeHtml(s.seatId)}" title="Remove player" aria-label="Remove ${escapeHtml(s.name)}">×</button>`}
             <div class="seat-emoji">${escapeHtml(s.emoji)}</div>
             <div class="seat-name">${escapeHtml(s.name)}</div>
             <div class="seat-tier">${escapeHtml((KNOWLEDGE_TIERS[s.tier] || {}).shortLabel || s.tier)}${s.connected ? '' : ' · offline'}</div>
@@ -602,6 +623,15 @@
 
     $('hostStartGameBtn').addEventListener('click', () => {
       state.socket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });
+    });
+
+    $('hostSeatsGrid').addEventListener('click', (ev) => {
+      const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-kick-seat]') : null;
+      if (!btn || !state.socket || !state.roomCode) return;
+      state.socket.emit(ARCADE_EVENTS.HOST_ACTION, {
+        roomCode: state.roomCode,
+        action: { type: 'KICK_SEAT', seatId: btn.dataset.kickSeat },
+      });
     });
 
     $('mcRevealNowBtn').addEventListener('click', () => {

@@ -67,6 +67,7 @@ function registerArcadeSocket(arcadeNamespace, {
         gameId: cfg.gameId,
         mode: cfg.mode,
         totalRounds: cfg.totalRounds,
+        clientIp: auth.getClientIp(socket),
       });
       if (!result.ok) {
         socket.emit(ARCADE_EVENTS.ERROR, result);
