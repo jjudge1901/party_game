@@ -21,13 +21,18 @@ function getTrustedProxyHops(env = process.env) {
 }
 
 function isCloudMode(env = process.env) {
-  const publicOrigin = env && typeof env.PUBLIC_ORIGIN === 'string' ? env.PUBLIC_ORIGIN.trim() : '';
-  return Boolean(publicOrigin.length > 0 || getTrustedProxyHops(env) > 0);
+  return Boolean(getPublicOrigin(env).length > 0 || getTrustedProxyHops(env) > 0);
 }
 
 function getPublicOrigin(env = process.env) {
-  const raw = env.PUBLIC_ORIGIN ? String(env.PUBLIC_ORIGIN).trim() : '';
-  return raw.replace(/\/+$/, '');
+  const raw = env && typeof env.PUBLIC_ORIGIN === 'string' ? env.PUBLIC_ORIGIN.trim() : '';
+  if (raw) return raw.replace(/\/+$/, '');
+  // L10: Render injects RENDER_EXTERNAL_URL and Fly injects FLY_APP_NAME automatically
+  const renderUrl = env && typeof env.RENDER_EXTERNAL_URL === 'string' ? env.RENDER_EXTERNAL_URL.trim() : '';
+  if (/^https?:\/\//i.test(renderUrl)) return renderUrl.replace(/\/+$/, '');
+  const flyApp = env && typeof env.FLY_APP_NAME === 'string' ? env.FLY_APP_NAME.trim() : '';
+  if (/^[a-zA-Z0-9-]+$/.test(flyApp)) return `https://${flyApp}.fly.dev`;
+  return '';
 }
 
 function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {

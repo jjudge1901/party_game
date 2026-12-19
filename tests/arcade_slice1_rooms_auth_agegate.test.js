@@ -425,7 +425,10 @@ test('X1: .dockerignore excludes secrets/SQLite/dev artifacts and Dockerfile run
   }
 
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  assert.equal(/^\s*USER\s+node\s*$/m.test(dockerfile), true, 'Dockerfile must switch to non-root USER node');
+  assert.equal(dockerfile.includes('docker-entrypoint.sh'), true, 'Dockerfile must use privilege-dropping docker-entrypoint.sh');
+  const entrypoint = fs.readFileSync(path.join(root, 'docker-entrypoint.sh'), 'utf8');
+  assert.match(entrypoint, /setpriv --reuid=node --regid=node/, 'entrypoint must drop to non-root node user');
+  assert.match(entrypoint, /chown -R node:node "\$DATA_PATH"/, 'entrypoint must hand DATA_DIR volume to node');
   assert.equal(dockerfile.includes('/data'), true, 'Dockerfile must prepare /data volume directory');
   assert.equal(dockerfile.includes('chown'), true, 'Dockerfile must set node:node ownership on /data');
 });
