@@ -6,12 +6,23 @@
    stay decoupled from password hashing and session crypto.
    ============================================================ */
 
+function getTrustedProxyHops(env = process.env) {
+  if (!env) return 0;
+  const raw = typeof env.TRUST_PROXY === 'string'
+    ? env.TRUST_PROXY.trim()
+    : (typeof env.TRUST_PROXY === 'number' && Number.isInteger(env.TRUST_PROXY) ? String(env.TRUST_PROXY) : '');
+  if (!raw) return 0;
+  if (raw.toLowerCase() === 'true') return 1;
+  if (/^\d+$/.test(raw)) {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  }
+  return 0;
+}
+
 function isCloudMode(env = process.env) {
-  return Boolean(
-    (env.PUBLIC_ORIGIN && String(env.PUBLIC_ORIGIN).trim().length > 0) ||
-    String(env.TRUST_PROXY || '').trim() === '1' ||
-    String(env.TRUST_PROXY || '').trim().toLowerCase() === 'true'
-  );
+  const publicOrigin = env && typeof env.PUBLIC_ORIGIN === 'string' ? env.PUBLIC_ORIGIN.trim() : '';
+  return Boolean(publicOrigin.length > 0 || getTrustedProxyHops(env) > 0);
 }
 
 function getPublicOrigin(env = process.env) {
@@ -72,25 +83,19 @@ function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {
   };
 }
 
-function getTrustedProxyHops(env = process.env) {
-  const raw = env && env.TRUST_PROXY !== undefined ? String(env.TRUST_PROXY).trim() : '';
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  return 1;
-}
-
 function getClientIp(reqOrSocket, env = process.env) {
   if (!reqOrSocket) return 'unknown';
   if (reqOrSocket.ip) return String(reqOrSocket.ip);
   const headers = (reqOrSocket.headers || (reqOrSocket.handshake && reqOrSocket.handshake.headers) || {});
   if (isCloudMode(env)) {
-    const flyIp = typeof headers['fly-client-ip'] === 'string' ? headers['fly-client-ip'].trim() : '';
+    const onFly = Boolean(env && typeof env.FLY_APP_NAME === 'string' && env.FLY_APP_NAME.trim().length > 0);
+    const flyIp = onFly && typeof headers['fly-client-ip'] === 'string' ? headers['fly-client-ip'].trim() : '';
     if (flyIp) return flyIp;
     const xff = typeof headers['x-forwarded-for'] === 'string' ? headers['x-forwarded-for'] : '';
     if (xff) {
       const parts = xff.split(',').map((part) => part.trim()).filter(Boolean);
       if (parts.length > 0) {
-        const hops = getTrustedProxyHops(env);
+        const hops = getTrustedProxyHops(env) || 1;
         return parts[Math.max(0, parts.length - hops)];
       }
     }
@@ -146,6 +151,7 @@ function verifyPostOriginMiddleware(allowedOrigins, env = process.env) {
 
 module.exports = {
   isCloudMode,
+  getTrustedProxyHops,
   getPublicOrigin,
   createRateLimiter,
   getClientIp,

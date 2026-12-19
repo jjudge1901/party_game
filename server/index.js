@@ -40,7 +40,7 @@ const arcadeDb = createArcadeDb(process.env.ARCADE_DB_PATH || undefined);
 const app = express();
 app.disable('x-powered-by');
 if (auth.isCloudMode()) {
-  app.set('trust proxy', 1);
+  app.set('trust proxy', auth.getTrustedProxyHops() || 1);
 }
 const server = http.createServer(app);
 

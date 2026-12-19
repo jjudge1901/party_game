@@ -351,14 +351,15 @@ test('X4: getClientIp uses rightmost trusted proxy hop / fly-client-ip and rate 
   }
   assert.equal(auth.getClientIp(spoofedSocket, { TRUST_PROXY: '1' }), '203.0.113.9');
 
-  // Prefers trusted Fly platform header when present in cloud mode
+  // Prefers trusted Fly platform header ONLY when running on Fly (FLY_APP_NAME set)
   const flySocket = {
     handshake: {
       headers: { 'fly-client-ip': '198.51.100.42', 'x-forwarded-for': '1.1.1.1, 203.0.113.9' },
       address: '10.0.0.1',
     },
   };
-  assert.equal(auth.getClientIp(flySocket, { TRUST_PROXY: '1' }), '198.51.100.42');
+  assert.equal(auth.getClientIp(flySocket, { TRUST_PROXY: '1', FLY_APP_NAME: 'arcade' }), '198.51.100.42');
+  assert.equal(auth.getClientIp(flySocket, { TRUST_PROXY: '1' }), '203.0.113.9');
 
   // LAN mode ignores X-Forwarded-For completely
   const lanSocket = {
