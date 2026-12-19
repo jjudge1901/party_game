@@ -208,3 +208,41 @@ test('P8: carOfflineRunner.flushSyncQueue stops immediately after first 401 or n
   assert.equal(fetchCalls, 1, `Expected flushSyncQueue to stop after first network error (got ${fetchCalls} fetch calls)`);
   assert.deepEqual(JSON.parse(storage.get('arcade_offline_sync_queue')), initialQueue);
 });
+
+test('P9: arcade.css avoids heavy blur(95px) orbs and width-animating .meter-fill; wyrRenderer animates via scaleX transform', () => {
+  const arcadeCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.css'), 'utf8');
+  const commonCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'common.css'), 'utf8');
+  const wyrRenderer = require('../public/arcade/wyrRenderer');
+
+  assert.equal(/filter\s*:\s*blur\((?:[5-9]\d|\d{3,})px\)/.test(arcadeCss), false, 'arcade.css must not use massive Gaussian filter: blur(95px) on background orbs');
+  assert.equal(/backdrop-filter\s*:\s*blur\(2[0-9]px\)/.test(commonCss), false, 'common.css must not stack heavy >=20px backdrop-filter blurs');
+
+  const meterMatch = arcadeCss.match(/\.meter-fill\s*\{[^}]*\}/);
+  assert.ok(meterMatch, 'arcade.css must define .meter-fill');
+  assert.equal(/transition\s*:[^;]*\bwidth\b/.test(meterMatch[0]), false, '.meter-fill must not animate layout-triggering width');
+  assert.ok(/transition\s*:[^;]*\btransform\b/.test(meterMatch[0]), '.meter-fill must animate compositor-friendly transform');
+
+  // Behavioral check: wyrRenderer.renderWyrBoard updates scaleX transform instead of width
+  const meterFillA = { style: {} };
+  const meterFillB = { style: {} };
+  wyrRenderer.renderWyrBoard({
+    pub: {
+      seats: [],
+      game: {
+        phase: 'REVEAL_DEBATE',
+        roundNumber: 1,
+        totalRounds: 5,
+        lockedCount: 2,
+        totalSeats: 2,
+        prompt: { category: 'Fun', optionA: 'A', optionB: 'B' },
+        reveal: { pctA: 75, pctB: 25, votesA: [], votesB: [], headline: 'Done', debatePrompt: 'Talk' },
+      },
+    },
+    mc: null,
+    els: { meterFillA, meterFillB },
+    escapeHtml: (s) => String(s),
+  });
+  assert.equal(meterFillA.style.transform, 'scaleX(0.75)');
+  assert.equal(meterFillB.style.transform, 'scaleX(0.25)');
+  assert.equal(meterFillA.style.width, undefined);
+});

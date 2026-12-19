@@ -49,8 +49,10 @@
 
     if (isReveal) {
       const seatLookup = new Map((pub.seats || []).map((s) => [s.seatId, s]));
-      if (els.meterFillA) els.meterFillA.style.width = `${g.reveal.pctA}%`;
-      if (els.meterFillB) els.meterFillB.style.width = `${g.reveal.pctB}%`;
+      const scaleA = Math.max(0, Math.min(100, Number(g.reveal.pctA) || 0)) / 100;
+      const scaleB = Math.max(0, Math.min(100, Number(g.reveal.pctB) || 0)) / 100;
+      if (els.meterFillA) els.meterFillA.style.transform = `scaleX(${scaleA})`;
+      if (els.meterFillB) els.meterFillB.style.transform = `scaleX(${scaleB})`;
       if (els.meterPctA) els.meterPctA.textContent = `${g.reveal.pctA}%`;
       if (els.meterPctB) els.meterPctB.textContent = `${g.reveal.pctB}%`;
 
