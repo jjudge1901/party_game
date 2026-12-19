@@ -7,7 +7,7 @@ version: "01"
 created: 2026-12-06
 updated: 2026-12-18
 tool:    antigravity
-r_id:    R17
+r_id:    R16
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -24,9 +24,10 @@ asana:   unlinked
 - [x] **A1 [ADDED · 2026-12-18]** (`1c6b0fa`) — Feature | Portfolio Showcase `/demo` route: 1-click split-screen TV + Phone sandbox with 2–3 automated bot opponents (zero login or API key needed) and a collapsible "Under the Hood" live 3-channel state inspector (`publicBoardState`, `privatePlayerState`, `mcControlState`).
 - [x] **A2 [ADDED · 2026-12-18]** (`7135921`) — Feature | Wave 1 Visual Polish Pass: prominent TV countdown clock, larger couch-readable player avatars, and richer category/round visual banners & motion across `/arcade` and Wedge Wars TV/phone screens. *(Live browser visual check verified at `1440×900` & `360×780` with `0` console errors and `0` horizontal overflow during `A3`.)*
 - [x] **A3 [ADDED · 2026-12-18]** — Docs | Press-Kit-First Engineering Case-Study `README.md`: 15-second auto-looping gameplay GIF above the fold, live `/demo` link, Mermaid 3-channel architecture diagram, engineering tradeoffs, and `L5` doc drift cleanup (`Node >=24`, `party_game` paths, 5 difficulty tiers). *(Verified `166/166` tests, live `1440×900`/`360×780` browser capture, `542 KB` 15-second `docs/assets/partygame_demo_preview.gif`, and `validate_pass.py`.)*
+- [ ] **A4 [ADDED · 2026-12-18]** — Brand & UI | **Double J's Arcade** Rebrand & Spatial Arcade UI: apply trademark-safe 7-game lineup + universal `JJ` 2× bonus stamp/stinger (`Double J Pick` in `Wedge Wars`, `Double J` wager flash in `Buzzer Blitz`), and build the **Style A (Lo-Fi 1980s Analog Diorama)** + **Style B (Rough 16-Bit Pixel Arcade)** entrance-to-cabinet-zoom UI (`docs/assets/doublejs_style_{a,b}_{entrance,cabinet}.jpg`).
 
 ## Parked Ideas
-- [2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories).
+- [2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories). `[LOCKED in R16 → promoted to A4]`
 - [2026-11-27] | P0 | Bug | Audit `X2` (security, Medium): Unvalidated `optionIndex` in `submitGrabBagPick` is broadcast verbatim and interpolated into `querySelector`, causing CSS selector injection / client `DOMException` (`server/gameManager.js:1551-1604`, `public/host/host.js:1973`, `public/player/player.js:1734`).
 - [2026-11-27] | P0 | Bug | Audit `X4` (security, Medium): Free-Text `judgeAnswer` omits `this.difficulty` (disabling Kids/Family safety policy), XML delimiters lack `<`/`>` neutralization, and question/word generators pass `systemInstruction = undefined` (`server/gameManager.js:745-749`, `server/geminiClient.js:386-405, 504-527, 537-600`).
 - [2026-11-27] | P0 | Bug | Audit `X5` (security, Medium): Missing type/range validation on `submitStealAnswer` and missing server-side length cap before storing/broadcasting `handleImposterGuess` (`server/gameManager.js:1533-1545`, `server/imposterManager.js:952-998`). `[Imposter half blocked by R20 — Imposter frozen]`
