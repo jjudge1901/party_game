@@ -261,6 +261,12 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
   }
 
+  function leaveSocketRoom(socket, code) {
+    if (socket && typeof socket.leave === 'function') {
+      socket.leave(`arcade:${code}`);
+    }
+  }
+
   function emitChannels(room) {
     room.lastActivityAt = Date.now();
     const seats = serializeSeatsPublic(room);
@@ -329,6 +335,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       hostId: hostUser ? hostUser.id : null,
       hostName: hostUser ? hostUser.username : 'Host',
       hostSocketId: hostSocket ? hostSocket.id : null,
+      hostReconnectToken: crypto.randomBytes(16).toString('hex'),
       topology: cleanTopology,
       tier: cleanTier,
       modifier: cleanModifier,
@@ -489,6 +496,43 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     return { ok: true, room, seat };
   }
 
+  function reclaimHost({ socket, roomCode, hostToken, hostUser = null, requireHostSession = false, clientIp = 'unknown' }) {
+    if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
+      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+    }
+    const code = normalizeRoomCode(roomCode);
+    const room = rooms.get(code);
+    if (!room || room.isDemo) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      }
+      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' };
+    }
+
+    const ownerOk = Boolean(hostUser && room.hostId != null && hostUser.id === room.hostId);
+    const wrongHostSession = Boolean(room.hostId != null && hostUser && hostUser.id !== room.hostId);
+    const tokenOk = typeof hostToken === 'string' && hostToken.length > 0 && constantTimeEquals(hostToken, room.hostReconnectToken);
+    const missingRequiredSession = Boolean(requireHostSession && room.hostId != null && !ownerOk);
+
+    if (wrongHostSession || missingRequiredSession || (!tokenOk && !ownerOk)) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      }
+      return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
+    }
+
+    if (room.hostSocketId && room.hostSocketId !== socket.id) {
+      socketToRoom.delete(room.hostSocketId);
+      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
+    }
+    room.hostSocketId = socket.id;
+    room.lastActivityAt = Date.now();
+    joinSocketRoom(socket, room.code);
+    socketToRoom.set(socket.id, { roomCode: room.code, role: 'host' });
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
   function rejoinRoom({ socket, roomCode, seatId, reconnectToken, clientIp = 'unknown' }) {
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
       return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
@@ -531,6 +575,43 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     });
     emitChannels(room);
     return { ok: true, room, seat };
+  }
+
+  function reclaimHost({ socket, roomCode, hostToken, hostUser = null, requireHostSession = false, clientIp = 'unknown' }) {
+    if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
+      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+    }
+    const code = normalizeRoomCode(roomCode);
+    const room = rooms.get(code);
+    if (!room || room.isDemo) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      }
+      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' };
+    }
+
+    const ownerOk = Boolean(hostUser && room.hostId != null && hostUser.id === room.hostId);
+    const wrongHostSession = Boolean(room.hostId != null && hostUser && hostUser.id !== room.hostId);
+    const tokenOk = typeof hostToken === 'string' && hostToken.length > 0 && constantTimeEquals(hostToken, room.hostReconnectToken);
+    const missingRequiredSession = Boolean(requireHostSession && room.hostId != null && !ownerOk);
+
+    if (wrongHostSession || missingRequiredSession || (!tokenOk && !ownerOk)) {
+      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      }
+      return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
+    }
+
+    if (room.hostSocketId && room.hostSocketId !== socket.id) {
+      socketToRoom.delete(room.hostSocketId);
+      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
+    }
+    room.hostSocketId = socket.id;
+    room.lastActivityAt = Date.now();
+    joinSocketRoom(socket, room.code);
+    socketToRoom.set(socket.id, { roomCode: room.code, role: 'host' });
+    emitChannels(room);
+    return { ok: true, room };
   }
 
   function startGame({ socketId, roomCode }) {
@@ -668,6 +749,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     updateRoomConfig,
     joinRoom,
     rejoinRoom,
+    reclaimHost,
     startGame,
     applyPlayerAction,
     applyBotAction,

@@ -125,6 +125,7 @@
     CREATE_ROOM: 'arcade:createRoom',
     JOIN_ROOM: 'arcade:joinRoom',
     REJOIN_ROOM: 'arcade:rejoinRoom',
+    RECLAIM_HOST: 'arcade:reclaimHost',
     UPDATE_ROOM_CONFIG: 'arcade:updateRoomConfig',
     START_GAME: 'arcade:startGame',
     PLAYER_ACTION: 'arcade:playerAction',

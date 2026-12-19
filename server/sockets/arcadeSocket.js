@@ -72,7 +72,29 @@ function registerArcadeSocket(arcadeNamespace, {
         socket.emit(ARCADE_EVENTS.ERROR, result);
         return reply(result);
       }
-      return reply({ ok: true, roomCode: result.room.code });
+      return reply({ ok: true, roomCode: result.room.code, hostToken: result.room.hostReconnectToken });
+    });
+
+    safeArcadeOn(socket, ARCADE_EVENTS.RECLAIM_HOST, (payload, ack) => {
+      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      const ip = auth.getClientIp(socket);
+      if (joinRateLimiter.isBlocked(ip)) {
+        const err = { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+        socket.emit(ARCADE_EVENTS.ERROR, err);
+        return reply(err);
+      }
+      const data = (payload && typeof payload === 'object') ? payload : {};
+      const hostUser = resolveHostUser();
+      const result = roomManager.reclaimHost({
+        socket,
+        roomCode: data.roomCode,
+        hostToken: data.hostToken,
+        hostUser,
+        requireHostSession: auth.isCloudMode(),
+        clientIp: ip,
+      });
+      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
+      return reply(result.ok ? { ok: true, roomCode: result.room.code } : result);
     });
 
     safeArcadeOn(socket, ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {

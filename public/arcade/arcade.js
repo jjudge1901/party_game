@@ -183,10 +183,30 @@
       pill.textContent = 'Connected';
       pill.className = 'status-pill status-online';
 
-      // Auto-rejoin if this player tab has an active seat token
-      const saved = loadSavedSeat();
-      if (state.role === 'player' && saved) {
-        socket.emit(ARCADE_EVENTS.REJOIN_ROOM, saved);
+      // Auto-reclaim host room or rejoin player seat after reconnect/reload
+      const isJoinRoute = /^\/join\/([a-zA-Z]{4})\/?$/.test(location.pathname);
+      const savedHost = loadSavedHost();
+      const savedSeat = loadSavedSeat();
+      if (savedHost && (state.role === 'host' || (!state.role && !isJoinRoute))) {
+        socket.emit(ARCADE_EVENTS.RECLAIM_HOST, savedHost, (ack) => {
+          if (!ack || !ack.ok) {
+            clearSavedHost();
+            if (state.role === 'host') {
+              state.role = null;
+              state.roomCode = null;
+              showMainScreen('entry');
+              showToast('Your room has closed. Create a new room to keep playing.');
+            }
+            return;
+          }
+          state.role = 'host';
+          state.roomCode = ack.roomCode;
+          showMainScreen('host');
+          if (state.publicState) scheduleRender();
+          loadRoomQr(ack.roomCode);
+        });
+      } else if (state.role === 'player' && savedSeat) {
+        socket.emit(ARCADE_EVENTS.REJOIN_ROOM, savedSeat);
       }
     });
 
@@ -257,6 +277,38 @@
     } catch (err) {
       console.warn('[Arcade] Could not read saved seat token:', err && err.message ? err.message : err);
       return null;
+    }
+  }
+
+  function saveHost(hostSession) {
+    try {
+      sessionStorage.setItem('arcade_host', JSON.stringify(hostSession));
+    } catch (err) {
+      console.warn('[Arcade] Could not persist host reclaim token:', err && err.message ? err.message : err);
+    }
+  }
+
+  function loadSavedHost() {
+    try {
+      const raw = sessionStorage.getItem('arcade_host');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.roomCode && parsed.hostToken ? parsed : null;
+    } catch (err) {
+      console.warn('[Arcade] Could not read saved host reclaim token:', err && err.message ? err.message : err);
+      return null;
+    }
+  }
+
+  function clearSavedHost() {
+    try {
+      if (typeof sessionStorage.removeItem === 'function') {
+        sessionStorage.removeItem('arcade_host');
+      } else {
+        sessionStorage.setItem('arcade_host', '');
+      }
+    } catch (err) {
+      console.warn('[Arcade] Could not clear saved host reclaim token:', err && err.message ? err.message : err);
     }
   }
 
@@ -438,6 +490,7 @@
           showToast('Could not sign out. Please try again.');
           return;
         }
+        clearSavedHost();
         await refreshAuthStatus();
         connectSocket();
         showToast('Signed out.', true);
@@ -504,7 +557,11 @@
         }
         state.role = 'host';
         state.roomCode = ack.roomCode;
+        if (ack.hostToken) {
+          saveHost({ roomCode: ack.roomCode, hostToken: ack.hostToken });
+        }
         showMainScreen('host');
+        if (state.publicState) scheduleRender();
         loadRoomQr(ack.roomCode);
       });
     });
