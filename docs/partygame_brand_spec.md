@@ -3,11 +3,11 @@ project: partygame
 topic:   brand
 type:    spec
 status:  active
-version: "01"
+version: "02"
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 tool:    antigravity
-r_id:    R31
+r_id:    R35
 ---
 
 # Double J's Arcade — Brand, Graphic & Audio Spec
@@ -87,8 +87,12 @@ Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
 1. **Entrance Floor (`/arcade`):**
    - Full-viewport diorama showing the `DOUBLE J'S ARCADE` archway, `Wedge Wars`, `Split Decision`, and `Buzzer Blitz` cabinets in the foreground, plus dimmer `COMING SOON` Wave 2–3 cabinets and the `TOKENS` machine in the back aisle.
    - Subtle pointer parallax (`±1.5%` pan) on desktop; tap-to-select cabinet on touch/TV remotes; `1`–`3` keyboard quick-jump.
-2. **Walk-Up & Zoom Transition (`~450–600ms`, `cubic-bezier(0.22, 1, 0.36, 1)`):**
-   - Clicking a cabinet pans and scales the camera smoothly toward that cabinet's CRT monitor, triggers a brief (`120ms`) CRT phosphor power-on flash, and mounts the live cabinet UI inside the CRT bezel.
+2. **Two-Stage Walk-Up → Full-Screen TV Takeover (`~450–600ms`, `cubic-bezier(0.22, 1, 0.36, 1)`):**
+   - **Stage 1 (Cabinet Walk-Up):** Clicking a cabinet pans and scales the camera down the arcade aisle to stand in front of that cabinet's woodgrain bezel (`4`, `5`, `6`).
+   - **Stage 2 (Full-Screen TV Takeover — `4.1`, `5.1`, `6.1`):** Entering active play zooms all the way into a full-bleed `16:9` TV takeover that preserves the curved glass CRT tube feel while maximizing couch readability:
+     - **Left ~75% (`4:3` Curved CRT Tube):** Full-height game screen framed by a thin worn metal CRT bezel with subtle tube curvature, phosphor bloom, and faint scanlines.
+     - **Right ~25% (Player Info Hardware Sidebar):** Brass `JJ` coin + dot-matrix `ROOM: CHET` readout above stacked recessed player cards (live scores, lock-in LED dots, and game-specific status).
+   - **Wedge Wars Pie Rule:** In `Wedge Wars`, earned pie pieces are **ONLY ever shown in a 6-slice circle** (lit colored slices vs. dark empty slices) — never as a horizontal row of pips, bars, or triangles.
    - Pressing `ESC` or clicking `← ARCADE FLOOR` reverses the camera pull-back to the entrance floor.
    - Under `prefers-reduced-motion: reduce` or `LITE MODE`, transitions snap cleanly (`0ms` crossfade).
 3. **Phone Controller & Eyes-Up `"LOOK UP!"` Lockout:**
@@ -110,9 +114,9 @@ Synthesized cleanly via Web Audio API (zero external audio file bloat; respects 
 
 ---
 
-## 6. Locked Wave 1 Visual Reference Manifest (20 Boards)
+## 6. Locked Wave 1 Visual Reference Manifest (23 Boards)
 
-All 20 reference boards are committed in `docs/assets/`:
+All 23 reference boards are committed in `docs/assets/`:
 
 | Surface | Style A (Lo-Fi 1980s Analog Diorama) | Style B (Rough 16-Bit Pixel Arcade) |
 |---|---|---|
@@ -126,6 +130,9 @@ All 20 reference boards are committed in `docs/assets/`:
 | **`Wedge Wars` — Live Trivia + Lifelines** | `docs/assets/doublejs_wedge_wars_action_style_a.jpg` | `docs/assets/doublejs_wedge_wars_action_style_b.jpg` |
 | **`Buzzer Blitz` — Grid + `JJ` `"Wager up!"`** | `docs/assets/doublejs_buzzer_blitz_style_a.jpg` | `docs/assets/doublejs_buzzer_blitz_style_b.jpg` |
 | **`Buzzer Blitz` — Live Clue + Buzzer Lock** | `docs/assets/doublejs_buzzer_blitz_action_style_a.jpg` | `docs/assets/doublejs_buzzer_blitz_action_style_b.jpg` |
+| **`Wedge Wars` 4.1 — Full-Screen TV Takeover (`Double J Pick` Wheel)** | `docs/assets/doublejs_ww_4_1_fullscreen_wheel.jpg` | *(Style B TBD)* |
+| **`Wedge Wars` 5.1 — Full-Screen TV Takeover (Live Trivia + Lifelines)** | `docs/assets/doublejs_ww_5_1_fullscreen_trivia.jpg` | *(Style B TBD)* |
+| **`Wedge Wars` 6.1 — Full-Screen TV Takeover (`HIGH SCORES` + Final Wedges)** | `docs/assets/doublejs_ww_6_1_fullscreen_highscores.jpg` | *(Style B TBD)* |
 
 ## Sources
 - `docs/partygame_handoff.md` (`R16` Locked Decision)
@@ -133,4 +140,5 @@ All 20 reference boards are committed in `docs/assets/`:
 - Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
 
 ## Changelog
+- **v02 (2026-12-19 · R35):** Added Two-Stage Zoom → Full-Screen TV Takeover (`4:3` curved CRT tube + `25%` Player Info Sidebar), locked the `Wedge Wars` circular-pie-only rule, and added `4.1`, `5.1`, and `6.1` reference boards (23 total).
 - **v01 (2026-12-18 · R31):** Initial locked brand, graphic, typography, spatial camera, audio/stinger spec, and 20-board Wave 1 reference manifest for `Double J's Arcade`.
