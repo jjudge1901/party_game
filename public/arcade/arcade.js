@@ -124,6 +124,8 @@
     const signedIn = Boolean(info.authenticated && info.host);
     $('hostAccountBtn').classList.toggle('hidden', !signedIn);
     $('logoutBtn').classList.toggle('hidden', !signedIn);
+    const wwLink = $('wedgeWarsTvLink');
+    if (wwLink) wwLink.classList.toggle('hidden', Boolean(info.cloudMode));
     if (signedIn) {
       $('hostAccountBtn').textContent = `👤 ${info.host.username}`;
     }

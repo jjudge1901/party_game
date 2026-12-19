@@ -47,34 +47,29 @@ const server = http.createServer(app);
 app.use(auth.securityHeadersMiddleware());
 app.use(express.json({ limit: '64kb' }));
 
+function sendLegacyPage(res, ...relParts) {
+  if (auth.isCloudMode()) {
+    return res.status(503).type('text/plain').send('Legacy Wedge Wars is LAN-only in cloud mode. Play live rooms at /arcade or try /demo.');
+  }
+  return res.sendFile(path.join(__dirname, '..', 'public', ...relParts));
+}
+
+// Block legacy /host and /player static trees in cloud mode before express.static
+app.use((req, res, next) => {
+  if (!auth.isCloudMode()) return next();
+  if (req.path === '/host' || req.path === '/host/') return res.redirect('/arcade');
+  if (/^\/(host|player)(\/|$)/.test(req.path)) return sendLegacyPage(res);
+  return next();
+});
+
 // Serve static files from /public
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Route "/" → player join page
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html'));
-});
-
-// Branded player routes
-app.get('/wedge-wars/play', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html'));
-});
-app.get('/wedge-wars/play/', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html'));
-});
-
-// Branded TV display route
-app.get('/wedge-wars/tv', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'host', 'index.html'));
-});
-
-// Legacy & Imposter alias routes
-app.get('/host', (req, res) => res.redirect('/wedge-wars/tv'));
-app.get('/imposter/tv', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'host', 'index.html')));
-app.get('/imposter/play', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html')));
-app.get('/player', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'player', 'index.html'));
-});
+// Route "/" → /arcade in cloud mode, or player join page on LAN
+app.get('/', (_req, res) => (auth.isCloudMode() ? res.redirect('/arcade') : sendLegacyPage(res, 'player', 'index.html')));
+app.get(['/wedge-wars/play', '/wedge-wars/play/', '/player', '/imposter/play'], (_req, res) => sendLegacyPage(res, 'player', 'index.html'));
+app.get(['/wedge-wars/tv', '/imposter/tv'], (_req, res) => sendLegacyPage(res, 'host', 'index.html'));
+app.get('/host', (_req, res) => res.redirect(auth.isCloudMode() ? '/arcade' : '/wedge-wars/tv'));
 
 // ─── Local IP Detection ────────────────────────────────────
 
@@ -241,7 +236,16 @@ function safeSocketOn(socket, event, handler) {
   });
 }
 
+if (typeof io.use === 'function') {
+  io.use((_socket, next) => (auth.isCloudMode() ? next(new Error('Legacy namespace disabled in cloud mode')) : next()));
+}
+
 io.on('connection', (socket) => {
+  if (auth.isCloudMode()) {
+    socket.emit(EVENTS.GAME_ERROR, { message: 'Legacy Wedge Wars is LAN-only in cloud mode. Use /arcade.' });
+    if (typeof socket.disconnect === 'function') socket.disconnect(true);
+    return;
+  }
   console.log(`Socket connected: ${socket.id}`);
 
   // Immediately inform newly connected clients which lobby game is active
@@ -441,41 +445,13 @@ io.on('connection', (socket) => {
   });
 
   // ── Imposter Host Events ──
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_SPEAKER, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.nextSpeaker();
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_INTERMISSION, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.endIntermission();
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.startClues(true);
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_START_VOTING, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.startVoting();
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_VOTING, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.resolveVotes();
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, (payload) => {
-    if (socket !== gameManager.hostSocket) return;
-    const { correct } = (payload && typeof payload === 'object') ? payload : {};
-    imposterManager.overrideGuessVerdict(correct);
-  });
-
-  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_ROUND, () => {
-    if (socket !== gameManager.hostSocket) return;
-    imposterManager.advance();
-  });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_SPEAKER, () => { if (socket === gameManager.hostSocket) imposterManager.nextSpeaker(); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_INTERMISSION, () => { if (socket === gameManager.hostSocket) imposterManager.endIntermission(); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND, () => { if (socket === gameManager.hostSocket) imposterManager.startClues(true); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_START_VOTING, () => { if (socket === gameManager.hostSocket) imposterManager.startVoting(); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_END_VOTING, () => { if (socket === gameManager.hostSocket) imposterManager.resolveVotes(); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, (p) => { if (socket === gameManager.hostSocket) imposterManager.overrideGuessVerdict((p && typeof p === 'object') ? p.correct : undefined); });
+  safeSocketOn(socket, IMPOSTER_EVENTS.HOST_NEXT_ROUND, () => { if (socket === gameManager.hostSocket) imposterManager.advance(); });
 
   // ── Disconnect ──
   safeSocketOn(socket, 'disconnect', () => {

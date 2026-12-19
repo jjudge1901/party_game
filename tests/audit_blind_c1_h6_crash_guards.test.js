@@ -35,6 +35,7 @@ function loadDefaultNamespaceHarness() {
   const origIndexCache = require.cache[indexPath];
   const origDbPath = process.env.ARCADE_DB_PATH;
   const origTrustProxy = process.env.TRUST_PROXY;
+  const origPublicOrigin = process.env.PUBLIC_ORIGIN;
   const origSessionSecret = process.env.SESSION_SECRET;
 
   let connectionHandler = null;
@@ -62,7 +63,8 @@ function loadDefaultNamespaceHarness() {
 
   try {
     process.env.ARCADE_DB_PATH = ':memory:';
-    process.env.TRUST_PROXY = '1';
+    delete process.env.TRUST_PROXY;
+    delete process.env.PUBLIC_ORIGIN;
     process.env.SESSION_SECRET = 'test_secret_value_long_enough_12345';
     http.createServer = () => fakeHttpServer;
     require.cache[sioPath] = { id: sioPath, filename: sioPath, loaded: true, exports: { Server: FakeServer } };
@@ -73,6 +75,8 @@ function loadDefaultNamespaceHarness() {
     else process.env.ARCADE_DB_PATH = origDbPath;
     if (origTrustProxy === undefined) delete process.env.TRUST_PROXY;
     else process.env.TRUST_PROXY = origTrustProxy;
+    if (origPublicOrigin === undefined) delete process.env.PUBLIC_ORIGIN;
+    else process.env.PUBLIC_ORIGIN = origPublicOrigin;
     if (origSessionSecret === undefined) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = origSessionSecret;
     http.createServer = origCreateServer;
