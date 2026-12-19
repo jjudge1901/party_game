@@ -79,18 +79,44 @@
     }
   }
 
+  const TIER_FALLBACK_ORDER = Object.freeze({
+    family_k5: ['family_k5', 'family_5_12'],
+    family_5_12: ['family_5_12', 'family_k5'],
+    adult_standard: ['adult_standard', 'family_5_12', 'adult_hard', 'family_k5'],
+    adult_hard: ['adult_hard', 'adult_standard', 'family_5_12', 'family_k5'],
+  });
+
+  // L12: Preserve age-band safety when a tier has zero exact matches (youth tiers never fall back to adult-only items).
+  function selectTierSafePool(items, { tier, modifier, requireSpicyMatch = false }) {
+    const safeItems = (Array.isArray(items) ? items : []).filter((item) => {
+      const isSpicy = Array.isArray(item && item.modifiers) && item.modifiers.includes('spicy_18');
+      if (isSpicy && modifier !== 'spicy_18') return false;
+      return true;
+    });
+    if (requireSpicyMatch && modifier === 'spicy_18') {
+      const spicyOnly = safeItems.filter((item) => Array.isArray(item.modifiers) && item.modifiers.includes('spicy_18'));
+      if (spicyOnly.length > 0) return spicyOnly;
+    }
+    const order = TIER_FALLBACK_ORDER[tier] || TIER_FALLBACK_ORDER.family_5_12;
+    for (let i = 0; i < order.length; i += 1) {
+      const candidateTier = order[i];
+      const matches = safeItems.filter((item) => Array.isArray(item && item.tiers) && item.tiers.includes(candidateTier));
+      if (matches.length > 0) return matches;
+    }
+    const isYouthTier = tier === 'family_k5' || tier === 'family_5_12';
+    if (isYouthTier) {
+      return safeItems.filter((item) => !Array.isArray(item && item.tiers) || item.tiers.length === 0);
+    }
+    return safeItems;
+  }
+
   const CAR_GAMES = {
     trivia_car: {
       packUrl: '/api/packs/triviaPack.json',
       getReducer: () => window.ArcadeGames.trivia_car,
       buildInitialState({ pack, seats, tier, modifier, totalRounds }) {
-        const pool = (pack.questions || []).filter((q) => {
-          const isSpicy = Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18');
-          if (isSpicy && modifier !== 'spicy_18') return false;
-          return Array.isArray(q.tiers) && q.tiers.includes(tier);
-        });
-        const safeFallback = (pack.questions || []).filter((q) => !(Array.isArray(q.modifiers) && q.modifiers.includes('spicy_18')));
-        const chosen = cfg.shuffleArray(pool.length > 0 ? pool : safeFallback);
+        const pool = selectTierSafePool(pack && pack.questions, { tier, modifier });
+        const chosen = cfg.shuffleArray(pool);
         return window.ArcadeGames.trivia_car.createInitialState({ seats, questions: chosen, tier, modifier, totalRounds });
       },
       renderGame({ pub, mc, stack }) {
@@ -137,13 +163,8 @@
       packUrl: '/api/packs/wouldYouRatherPack.json',
       getReducer: () => window.ArcadeGames.would_you_rather,
       buildInitialState({ pack, seats, tier, modifier, totalRounds }) {
-        const pool = (pack.prompts || []).filter((p) => {
-          const isSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-          if (isSpicy && modifier !== 'spicy_18') return false;
-          if (modifier === 'spicy_18') return isSpicy;
-          return Array.isArray(p.tiers) && p.tiers.includes(tier);
-        });
-        const chosen = cfg.shuffleArray(pool.length > 0 ? pool : (pack.prompts || []).filter((p) => !(Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18'))));
+        const pool = selectTierSafePool(pack && pack.prompts, { tier, modifier, requireSpicyMatch: true });
+        const chosen = cfg.shuffleArray(pool);
         return window.ArcadeGames.would_you_rather.createInitialState({
           seats,
           prompts: chosen,
@@ -215,20 +236,38 @@
     return `car-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
   }
 
-  async function flushSyncQueue() {
-    let queue = [];
+  let syncInFlight = null;
+  let syncRequestedAgain = false;
+
+  function readSyncQueue() {
     try {
-      queue = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      const parsed = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
     } catch (err) {
       console.warn('[CarMode] Failed to parse offline sync queue:', err && err.message ? err.message : err);
-      queue = [];
+      return [];
     }
-    if (!Array.isArray(queue) || queue.length === 0) return { synced: 0, remaining: 0 };
+  }
 
-    const remaining = [];
+  function writeSyncQueue(items) {
+    try {
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(items));
+    } catch (err) {
+      console.warn('[CarMode] Failed to persist offline sync queue:', err && err.message ? err.message : err);
+    }
+  }
+
+  async function runFlushSyncQueuePass() {
+    const batch = readSyncQueue();
+    if (batch.length === 0) return { synced: 0, remaining: 0, stoppedEarly: false };
+
+    const processedUuids = new Set();
+    let droppedMissingUuidCount = 0;
     let synced = 0;
-    for (let i = 0; i < queue.length; i += 1) {
-      const entry = queue[i];
+    let stoppedEarly = false;
+
+    for (let i = 0; i < batch.length; i += 1) {
+      const entry = batch[i];
       try {
         const res = await fetch('/api/arcade/sync-stats', {
           method: 'POST',
@@ -238,25 +277,63 @@
         });
         if (res.ok) {
           synced += 1;
+          if (entry && entry.clientGameUuid) processedUuids.add(entry.clientGameUuid);
+          else droppedMissingUuidCount += 1;
         } else if (res.status === 400) {
           console.warn('[CarMode] Dropped invalid offline sync record (HTTP 400):', entry && entry.clientGameUuid);
+          if (entry && entry.clientGameUuid) processedUuids.add(entry.clientGameUuid);
+          else droppedMissingUuidCount += 1;
         } else {
           console.warn(`[CarMode] Deferring offline sync queue (HTTP ${res.status})`);
-          remaining.push(...queue.slice(i));
+          stoppedEarly = true;
           break;
         }
       } catch (err) {
         console.warn('[CarMode] Offline sync deferred (network error):', err && err.message ? err.message : err);
-        remaining.push(...queue.slice(i));
+        stoppedEarly = true;
         break;
       }
     }
-    try {
-      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(remaining));
-    } catch (err) {
-      console.warn('[CarMode] Failed to persist offline sync queue:', err && err.message ? err.message : err);
+
+    // L5: Re-read localStorage before writing back so games queued while fetch was in flight are never overwritten.
+    const latest = readSyncQueue();
+    let missingSkipped = 0;
+    const remaining = latest.filter((item) => {
+      if (item && item.clientGameUuid) {
+        return !processedUuids.has(item.clientGameUuid);
+      }
+      if (missingSkipped < droppedMissingUuidCount) {
+        missingSkipped += 1;
+        return false;
+      }
+      return true;
+    });
+    writeSyncQueue(remaining);
+    return { synced, remaining: remaining.length, stoppedEarly };
+  }
+
+  async function flushSyncQueue() {
+    if (syncInFlight) {
+      syncRequestedAgain = true;
+      return syncInFlight;
     }
-    return { synced, remaining: remaining.length };
+    syncInFlight = (async () => {
+      let totalSynced = 0;
+      let lastRemaining = 0;
+      try {
+        do {
+          syncRequestedAgain = false;
+          const res = await runFlushSyncQueuePass();
+          totalSynced += res.synced;
+          lastRemaining = res.remaining;
+          if (res.stoppedEarly) break;
+        } while (syncRequestedAgain && lastRemaining > 0);
+        return { synced: totalSynced, remaining: lastRemaining };
+      } finally {
+        syncInFlight = null;
+      }
+    })();
+    return syncInFlight;
   }
 
   async function queueFinishedGame(pub) {
@@ -269,13 +346,9 @@
         completedAt: new Date().toISOString(),
       },
     };
-    try {
-      const existing = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
-      existing.push(record);
-      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(existing));
-    } catch (err) {
-      console.warn('[CarMode] Failed to queue completed game locally:', err && err.message ? err.message : err);
-    }
+    const existing = readSyncQueue();
+    existing.push(record);
+    writeSyncQueue(existing);
 
     const status = await flushSyncQueue();
     $('carSyncStatus').textContent = status.synced > 0

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
@@ -19,13 +19,13 @@
   </div>
 
   <!-- ─── Connection Status ─── -->
-  <div id="connectionStatus" class="connection-status hidden">
+  <div id="connectionStatus" class="connection-status hidden" role="status" aria-live="polite">
     <span class="connection-dot"></span>
     <span id="connectionText">Reconnecting…</span>
   </div>
 
   <!-- ─── Reconnection Overlay ─── -->
-  <div id="reconnectOverlay" class="reconnect-overlay hidden">
+  <div id="reconnectOverlay" class="reconnect-overlay hidden" role="dialog" aria-modal="true" aria-label="Reconnecting to game">
     <div class="reconnect-overlay__content glass-panel">
       <div class="animate-spin" style="font-size:2rem;">⏳</div>
       <p>Connection lost</p>
@@ -34,7 +34,7 @@
   </div>
 
   <!-- ─── Pause Overlay (locks phone taps while host pauses game) ─── -->
-  <div id="phonePauseOverlay" class="reconnect-overlay hidden">
+  <div id="phonePauseOverlay" class="reconnect-overlay hidden" role="dialog" aria-modal="true" aria-label="Game paused">
     <div class="reconnect-overlay__content glass-panel">
       <div style="font-size:2.4rem;">⏸️</div>
       <p>Game Paused</p>
@@ -46,7 +46,7 @@
   <div id="scorePopup" class="score-popup hidden"></div>
 
   <!-- ─── Floating Error / Info Toast (visible on any screen) ─── -->
-  <div id="phoneToast" class="phone-toast hidden"></div>
+  <div id="phoneToast" class="phone-toast hidden" role="alert" aria-live="assertive"></div>
 
   <!-- ════════════════════════════════════════════════════════════
        SCREEN: JOIN

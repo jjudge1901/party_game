@@ -17,16 +17,28 @@
       roster: [],
       questionActive: false,
       hintUsedSteps: 0,
+      hintPending: false,
       phoneUsedThisQuestion: false,
     };
+    let hintPendingTimer = null;
+
+    function clearHintPending() {
+      state.hintPending = false;
+      clearTimeout(hintPendingTimer);
+      hintPendingTimer = null;
+    }
 
     const bar = document.createElement('div');
     bar.id = 'lifelineBar';
     bar.className = 'lifeline-bar hidden';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Lifelines');
 
     const hintBanner = document.createElement('div');
     hintBanner.id = 'lifelineHintBanner';
     hintBanner.className = 'lifeline-hint-banner hidden';
+    hintBanner.setAttribute('role', 'status');
+    hintBanner.setAttribute('aria-live', 'polite');
 
     const helperPicker = document.createElement('div');
     helperPicker.id = 'lifelineHelperPicker';
@@ -48,6 +60,8 @@
     const toast = document.createElement('div');
     toast.id = 'lifelineToast';
     toast.className = 'lifeline-toast hidden';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
 
     btnRow.appendChild(hintBtn);
     btnRow.appendChild(phoneBtn);
@@ -69,14 +83,24 @@
       const hasAny = (state.wallet.hints || 0) > 0 || (state.wallet.phoneAFriend || 0) > 0 || hintVisible;
       bar.classList.toggle('hidden', !state.questionActive || !hasAny);
       hintBtn.textContent = '💡 Hint (' + (state.wallet.hints || 0) + ')';
-      hintBtn.disabled = (state.wallet.hints || 0) <= 0 || state.hintUsedSteps >= 2;
+      hintBtn.disabled = state.hintPending || (state.wallet.hints || 0) <= 0 || state.hintUsedSteps >= 2;
+      hintBtn.setAttribute('aria-busy', state.hintPending ? 'true' : 'false');
 
       phoneBtn.textContent = '📞 Co-op Friend (' + (state.wallet.phoneAFriend || 0) + ')';
       phoneBtn.disabled = (state.wallet.phoneAFriend || 0) <= 0 || state.phoneUsedThisQuestion;
     }
 
     hintBtn.addEventListener('click', function () {
-      if (hintBtn.disabled) return;
+      if (hintBtn.disabled || state.hintPending) return;
+      // L8: In-flight lock prevents accidental double-tap from consuming two Hint tokens.
+      state.hintPending = true;
+      renderBar();
+      clearTimeout(hintPendingTimer);
+      hintPendingTimer = setTimeout(function () {
+        state.hintPending = false;
+        hintPendingTimer = null;
+        renderBar();
+      }, 4000);
       socket.emit(EVENTS.PLAYER_USE_HINT);
     });
 
@@ -136,6 +160,7 @@
     });
 
     socket.on(EVENTS.GAME_QUESTION_PLAYER, function () {
+      clearHintPending();
       state.questionActive = true;
       state.hintUsedSteps = 0;
       state.phoneUsedThisQuestion = false;
@@ -145,6 +170,7 @@
     });
 
     socket.on(EVENTS.GAME_HINT_GRANTED, function (data) {
+      clearHintPending();
       if (!data) return;
       state.hintUsedSteps = data.step || (state.hintUsedSteps + 1);
       if (data.wallet) state.wallet = data.wallet;
@@ -184,10 +210,20 @@
     });
 
     function hideBar() {
+      clearHintPending();
       state.questionActive = false;
       hintBanner.classList.add('hidden');
       helperPicker.classList.add('hidden');
       bar.classList.add('hidden');
+    }
+
+    if (EVENTS.GAME_ERROR) {
+      socket.on(EVENTS.GAME_ERROR, function () {
+        if (state.hintPending) {
+          clearHintPending();
+          renderBar();
+        }
+      });
     }
 
     socket.on(EVENTS.GAME_ANSWER_RESULT, hideBar);
