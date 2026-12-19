@@ -65,51 +65,45 @@ test('Slice 3: GameManager.startGame() respects enabledRoundTypes filter and fal
 });
 
 test('Slice 3: geminiClient.generateQuestions() sanitizes adversarial customTopic and adds strict family/kids safety directive', async (t) => {
-  const sdkPath = require.resolve('@google/generative-ai');
   const clientPath = require.resolve('../server/geminiClient');
-  const origSdkExports = require.cache[sdkPath]?.exports;
-
+  const origFetch = globalThis.fetch;
   const capturedPrompts = [];
-  const FakeGoogleGenerativeAI = class {
-    getGenerativeModel() {
-      return {
-        async generateContent(req) {
-          const text = req.contents?.[0]?.parts?.[0]?.text || '';
-          capturedPrompts.push(text);
-          return {
-            response: {
-              text: () => JSON.stringify([
-                { question: 'Q?', options: ['A', 'B', 'C', 'D'], correctIndex: 0, category: 'Entertainment' },
-              ]),
-            },
-          };
-        },
-      };
-    }
-  };
 
   const prevGeminiKey = process.env.GEMINI_API_KEY;
   const prevProvider = process.env.LLM_PROVIDER;
   process.env.GEMINI_API_KEY = 'test-key';
   process.env.LLM_PROVIDER = 'gemini';
 
-  require.cache[sdkPath] = {
-    id: sdkPath,
-    filename: sdkPath,
-    loaded: true,
-    exports: {
-      ...origSdkExports,
-      GoogleGenerativeAI: FakeGoogleGenerativeAI,
-    },
+  globalThis.fetch = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    const text = req.contents?.[0]?.parts?.[0]?.text || '';
+    capturedPrompts.push(text);
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify([
+                  { question: 'Q?', options: ['A', 'B', 'C', 'D'], correctIndex: 0, category: 'Entertainment' },
+                ]),
+              }],
+            },
+          }],
+        };
+      },
+    };
   };
   delete require.cache[clientPath];
 
   t.after(() => {
+    globalThis.fetch = origFetch;
     if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevGeminiKey;
     if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
     else process.env.LLM_PROVIDER = prevProvider;
-    if (origSdkExports) require.cache[sdkPath].exports = origSdkExports;
     delete require.cache[clientPath];
   });
 

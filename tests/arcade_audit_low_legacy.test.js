@@ -197,3 +197,81 @@ test('S16-L: legacy register:host socket listener is removed while ?role=host au
     else delete require.cache[indexPath];
   }
 });
+
+test('G18-L: deprecated @google/generative-ai SDK is removed and geminiClient calls Gemini REST API via native fetch + x-goog-api-key', async () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.equal(
+    Boolean(pkg.dependencies && pkg.dependencies['@google/generative-ai']),
+    false,
+    'package.json must not depend on deprecated @google/generative-ai'
+  );
+
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'geminiClient.js'), 'utf8');
+  assert.equal(
+    clientSrc.includes('@google/generative-ai'),
+    false,
+    'server/geminiClient.js must not import deprecated @google/generative-ai'
+  );
+
+  const origFetch = globalThis.fetch;
+  const origProvider = process.env.LLM_PROVIDER;
+  const origGeminiKey = process.env.GEMINI_API_KEY;
+  const origOpenAIKey = process.env.OPENAI_API_KEY;
+  const clientPath = require.resolve('../server/geminiClient.js');
+  const origCache = require.cache[clientPath];
+
+  let capturedUrl = null;
+  let capturedHeaders = null;
+  let capturedBody = null;
+
+  try {
+    process.env.LLM_PROVIDER = 'gemini';
+    process.env.GEMINI_API_KEY = 'g18_fake_gemini_key';
+    delete process.env.OPENAI_API_KEY;
+
+    globalThis.fetch = async (url, opts) => {
+      capturedUrl = url;
+      capturedHeaders = opts && opts.headers ? opts.headers : {};
+      capturedBody = opts && opts.body ? JSON.parse(opts.body) : null;
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify([
+                        { question: 'Capital of France?', options: ['Paris', 'Rome', 'Berlin', 'Madrid'], correctIndex: 0, category: 'Geography' },
+                      ]),
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+        },
+      };
+    };
+
+    delete require.cache[clientPath];
+    const geminiClient = require(clientPath);
+    const qs = await geminiClient.generateQuestions('Geography', 'standard', 'family', 1);
+
+    assert.equal(Array.isArray(qs) && qs.length, 1);
+    assert.ok(String(capturedUrl).includes('generativelanguage.googleapis.com'), `Expected Gemini REST URL (got: ${capturedUrl})`);
+    assert.equal(String(capturedUrl).includes('key='), false, 'Gemini URL must not expose API key in query string');
+    assert.equal(capturedHeaders['x-goog-api-key'], 'g18_fake_gemini_key');
+    assert.ok(capturedBody && Array.isArray(capturedBody.safetySettings) && capturedBody.safetySettings.length === 4);
+    assert.ok(capturedBody.safetySettings.every((s) => s.threshold === 'BLOCK_LOW_AND_ABOVE'));
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origProvider === undefined) delete process.env.LLM_PROVIDER; else process.env.LLM_PROVIDER = origProvider;
+    if (origGeminiKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = origGeminiKey;
+    if (origOpenAIKey === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = origOpenAIKey;
+    if (origCache) require.cache[clientPath] = origCache;
+    else delete require.cache[clientPath];
+  }
+});

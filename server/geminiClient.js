@@ -3,11 +3,24 @@
    ============================================================ */
 
 const path = require('path');
-const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require('@google/generative-ai');
 const { DIFFICULTY_LEVELS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
+
+const HarmCategory = Object.freeze({
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+});
+
+const HarmBlockThreshold = Object.freeze({
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_NONE: 'BLOCK_NONE',
+});
 
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
+const GEMINI_REQUEST_TIMEOUT_MS = 15000;
 
 function getDifficultyEntry(difficulty) {
   const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
@@ -36,9 +49,6 @@ function getDifficultyDescription(difficulty) {
   const entry = getDifficultyEntry(difficulty);
   return entry ? entry.promptDescription : 'adult-level trivia, challenging but fair.';
 }
-
-let genAI = null;
-let model = null;
 
 function getActiveProvider() {
   const explicit = String(process.env.LLM_PROVIDER || '').trim().toLowerCase();
@@ -81,17 +91,11 @@ function convertSchemaForOpenAI(schema) {
 }
 
 function init() {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not set in environment variables');
   }
-  genAI = new GoogleGenerativeAI(apiKey);
-  model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-}
-
-function getModel() {
-  if (!model) init();
-  return model;
+  return apiKey;
 }
 
 async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, externalSignal = null, samplingOptions = null) {
@@ -206,14 +210,17 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
   if (getActiveProvider() === 'openai') {
     return callOpenAIWithRetry(prompt, responseSchema, systemInstruction, difficulty, signal, samplingOptions);
   }
-  const m = getModel();
+  const apiKey = init();
+  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const baseUrl = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+  const endpoint = `${baseUrl}/models/${encodeURIComponent(geminiModel)}:generateContent`;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     if (signal && signal.aborted) {
       throw new Error('Gemini API request aborted');
     }
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_REQUEST_TIMEOUT_MS);
     const onExternalAbort = () => controller.abort();
     if (signal) {
       signal.addEventListener('abort', onExternalAbort, { once: true });
@@ -228,14 +235,30 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
         safetySettings: getSafetySettings(difficulty),
       };
       if (systemInstruction) {
-        request.systemInstruction = systemInstruction;
+        request.systemInstruction = { parts: [{ text: String(systemInstruction) }] };
       }
-      const result = await m.generateContent(request, {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(request),
         signal: controller.signal,
-        timeout: 15000,
       });
 
-      const text = result.response.text();
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${errBody || res.statusText}`);
+      }
+
+      const data = await res.json();
+      const text = data && data.candidates && data.candidates[0] &&
+        data.candidates[0].content && data.candidates[0].content.parts &&
+        data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+      if (!text) {
+        throw new Error('Gemini returned an empty response');
+      }
       return JSON.parse(text);
     } catch (err) {
       const msg = err && err.message ? err.message : String(err);
@@ -723,6 +746,8 @@ module.exports = {
   generateImposterWords,
   judgeImposterGuess,
   init,
+  HarmCategory,
+  HarmBlockThreshold,
   getSafetySettings,
   getDifficultyDescription,
   assembleGrabBagQuestion,

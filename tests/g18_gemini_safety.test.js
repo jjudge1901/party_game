@@ -1,51 +1,49 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { HarmBlockThreshold } = require('@google/generative-ai');
 
 test('G18: geminiClient safetySettings never uses BLOCK_NONE and tightens threshold for Family mode', async (t) => {
-  const sdkPath = require.resolve('@google/generative-ai');
   const clientPath = require.resolve('../server/geminiClient');
-  const origSdkExports = require.cache[sdkPath]?.exports;
-
+  const origFetch = globalThis.fetch;
   const capturedRequests = [];
-  const FakeGoogleGenerativeAI = class {
-    getGenerativeModel() {
-      return {
-        async generateContent(req) {
-          capturedRequests.push(req);
-          return {
-            response: {
-              text: () => JSON.stringify([
-                { question: 'Q?', options: ['A', 'B', 'C', 'D'], correctIndex: 0, category: 'History' },
-              ]),
-            },
-          };
-        },
-      };
-    }
-  };
 
   const prevKey = process.env.GEMINI_API_KEY;
+  const prevProvider = process.env.LLM_PROVIDER;
   process.env.GEMINI_API_KEY = 'test-key';
-  require.cache[sdkPath] = {
-    id: sdkPath,
-    filename: sdkPath,
-    loaded: true,
-    exports: {
-      ...origSdkExports,
-      GoogleGenerativeAI: FakeGoogleGenerativeAI,
-    },
+  process.env.LLM_PROVIDER = 'gemini';
+
+  globalThis.fetch = async (_url, opts) => {
+    capturedRequests.push(JSON.parse(opts.body));
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify([
+                  { question: 'Q?', options: ['A', 'B', 'C', 'D'], correctIndex: 0, category: 'History' },
+                ]),
+              }],
+            },
+          }],
+        };
+      },
+    };
   };
   delete require.cache[clientPath];
 
   t.after(() => {
+    globalThis.fetch = origFetch;
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
-    if (origSdkExports) require.cache[sdkPath].exports = origSdkExports;
+    if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
+    else process.env.LLM_PROVIDER = prevProvider;
     delete require.cache[clientPath];
   });
 
   const geminiClient = require('../server/geminiClient');
+  const { HarmBlockThreshold } = geminiClient;
   assert.equal(typeof geminiClient.getSafetySettings, 'function', 'getSafetySettings should be exported');
 
   const familySettings = geminiClient.getSafetySettings('family');
