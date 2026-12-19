@@ -210,9 +210,20 @@ function createArcadeDb(customPath) {
 
   function markPromptsUsed(hostId, gameId, promptIds) {
     if (!hostId || !Array.isArray(promptIds) || promptIds.length === 0) return;
+    const validIds = promptIds.filter(Boolean);
+    if (validIds.length === 0) return;
     const now = new Date().toISOString();
-    for (const pid of promptIds) {
-      if (pid) stmts.insertUsedPrompt.run(Number(hostId), String(gameId), String(pid), now);
+    const numericHostId = Number(hostId);
+    const gameKey = String(gameId);
+    db.exec('BEGIN');
+    try {
+      for (const pid of validIds) {
+        stmts.insertUsedPrompt.run(numericHostId, gameKey, String(pid), now);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
     }
   }
 
