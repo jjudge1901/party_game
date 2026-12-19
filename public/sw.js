@@ -45,16 +45,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/socket.io/')) return;
+  if (url.searchParams.has('includeSpicy')) return;
 
+  const isCacheablePath =
+    url.pathname === '/arcade' ||
+    url.pathname.startsWith('/arcade/') ||
+    url.pathname.startsWith('/shared/') ||
+    url.pathname.startsWith('/api/packs/') ||
+    url.pathname === '/manifest.json';
+  if (!isCacheablePath) return;
+
+  const cacheKey = url.pathname;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(cacheKey).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((resp) => {
         const cacheControl = resp && resp.headers ? (resp.headers.get('cache-control') || '') : '';
-        const cacheable = resp && resp.status === 200 && !url.searchParams.has('includeSpicy') && !cacheControl.includes('no-store');
-        if (cacheable && (url.pathname.startsWith('/arcade') || url.pathname.startsWith('/shared') || url.pathname.startsWith('/api/packs/'))) {
+        const cacheable = resp && resp.status === 200 && !cacheControl.includes('no-store');
+        if (cacheable) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone));
         }
         return resp;
       });

@@ -246,3 +246,81 @@ test('P9: arcade.css avoids heavy blur(95px) orbs and width-animating .meter-fil
   assert.equal(meterFillB.style.transform, 'scaleX(0.25)');
   assert.equal(meterFillA.style.width, undefined);
 });
+
+test('P10: Service Worker bypasses Cache Storage for dynamic /api/* GETs and avoids caching /arcade?* query permutations', async () => {
+  const vm = require('node:vm');
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+
+  const listeners = new Map();
+  let matchCalls = 0;
+  const cacheStore = new Map();
+  const putKeys = [];
+
+  const fakeCache = {
+    async put(key, val) {
+      const k = typeof key === 'string' ? key : (key && key.url ? key.url : String(key));
+      putKeys.push(k);
+      cacheStore.set(k, val);
+    },
+    async addAll() {},
+  };
+
+  const fakeCaches = {
+    async match(key) {
+      matchCalls += 1;
+      const k = typeof key === 'string' ? key : (key && key.url ? key.url : String(key));
+      return cacheStore.get(k);
+    },
+    async open() { return fakeCache; },
+    async keys() { return []; },
+    async delete() { return true; },
+  };
+
+  const selfObj = {
+    location: { origin: 'http://localhost:3000' },
+    addEventListener(ev, fn) { listeners.set(ev, fn); },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+  };
+
+  vm.runInNewContext(swSrc, {
+    self: selfObj,
+    caches: fakeCaches,
+    URL,
+    fetch: async () => ({
+      status: 200,
+      headers: { get: () => 'public, max-age=300' },
+      clone() { return { cloned: true }; },
+    }),
+  });
+
+  const onFetch = listeners.get('fetch');
+  assert.equal(typeof onFetch, 'function');
+
+  // 1. Dynamic /api/auth/me GET must bypass SW / Cache Storage completely
+  let apiResponded = false;
+  onFetch({
+    request: { method: 'GET', url: 'http://localhost:3000/api/auth/me' },
+    respondWith() { apiResponded = true; },
+  });
+  assert.equal(apiResponded, false, 'SW must not intercept dynamic /api/auth/me GETs');
+  assert.equal(matchCalls, 0, 'SW must not run caches.match on dynamic /api/* GETs');
+
+  // 2. /arcade?room=ABCD and /arcade?room=WXYZ must not store separate query-string cache entries
+  const dispatchFetch = async (url) => {
+    let responsePromise = null;
+    onFetch({
+      request: { method: 'GET', url },
+      respondWith(p) { responsePromise = p; },
+    });
+    if (responsePromise) await responsePromise;
+    await new Promise((r) => setTimeout(r, 10));
+  };
+
+  await dispatchFetch('http://localhost:3000/arcade?room=ABCD');
+  await dispatchFetch('http://localhost:3000/arcade?room=WXYZ');
+
+  const queryKeys = putKeys.filter((k) => k.includes('?'));
+  assert.equal(queryKeys.length, 0, `SW must not cache /arcade?* query permutations (cached keys: ${JSON.stringify(putKeys)})`);
+  assert.equal(cacheStore.size <= 1, true, `Expected at most 1 canonical /arcade cache entry (got ${cacheStore.size})`);
+});
