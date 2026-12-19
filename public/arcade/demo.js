@@ -186,9 +186,7 @@
       .join('');
   }
 
-  function launchDemoSession() {
-    const seq = ++state.sessionSeq;
-    disconnectBoth();
+  function resetSessionViewState() {
     state.roomCode = null;
     state.humanSeatId = null;
     state.publicState = null;
@@ -198,84 +196,107 @@
     state.packetCount = 0;
     state.eventLog = [];
     $('packetCounterBadge').textContent = '0';
+  }
 
+  function startDemoOnTvSocket(tvSocket, seq) {
     const topology = $('demoTopologySelect').value;
     const mode = $('demoModeSelect').value;
-
-    const tvSocket = window.io('/arcade', { transports: ['websocket', 'polling'], forceNew: true });
-    state.tvSocket = tvSocket;
-
-    tvSocket.on(ARCADE_EVENTS.PUBLIC_STATE, (pub) => {
+    tvSocket.emit(ARCADE_EVENTS.START_DEMO, { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
       if (seq !== state.sessionSeq) return;
-      state.publicState = pub;
-      scheduleDemoRender(true, true);
-    });
+      if (!ack || !ack.ok) {
+        showDemoError((ack && ack.error) || 'Could not start demo room.');
+        disconnectBoth();
+        return;
+      }
+      state.roomCode = ack.roomCode;
 
-    tvSocket.on(ARCADE_EVENTS.MC_STATE, (mc) => {
-      if (seq !== state.sessionSeq) return;
-      state.mcState = mc;
-      scheduleDemoRender(true, false);
-    });
+      // Open real second Socket.IO connection for the simulated reviewer phone
+      const phoneSocket = window.io('/arcade', { transports: ['websocket', 'polling'], forceNew: true });
+      state.phoneSocket = phoneSocket;
 
-    tvSocket.on(ARCADE_EVENTS.INSPECTOR_EVENT, (ev) => {
-      if (seq !== state.sessionSeq) return;
-      renderInspector(ev);
-    });
-
-    tvSocket.on('connect_error', () => {
-      if (seq !== state.sessionSeq) return;
-      showDemoError('Connection to GameArcade server failed.');
-    });
-
-    tvSocket.once('connect', () => {
-      if (seq !== state.sessionSeq) return;
-      tvSocket.emit(ARCADE_EVENTS.START_DEMO, { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
+      phoneSocket.on(ARCADE_EVENTS.PRIVATE_STATE, (priv) => {
         if (seq !== state.sessionSeq) return;
-        if (!ack || !ack.ok) {
-          showDemoError((ack && ack.error) || 'Could not start demo room.');
-          disconnectBoth();
-          return;
-        }
-        state.roomCode = ack.roomCode;
+        state.privateState = priv;
+        scheduleDemoRender(false, true);
+      });
 
-        // Open real second Socket.IO connection for the simulated reviewer phone
-        const phoneSocket = window.io('/arcade', { transports: ['websocket', 'polling'], forceNew: true });
-        state.phoneSocket = phoneSocket;
-
-        phoneSocket.on(ARCADE_EVENTS.PRIVATE_STATE, (priv) => {
+      phoneSocket.once('connect', () => {
+        if (seq !== state.sessionSeq) return;
+        phoneSocket.emit(ARCADE_EVENTS.JOIN_ROOM, {
+          roomCode: state.roomCode,
+          name: 'You',
+          emoji: '⚡',
+          tier: 'adult_standard',
+        }, (joinAck) => {
           if (seq !== state.sessionSeq) return;
-          state.privateState = priv;
-          scheduleDemoRender(false, true);
-        });
-
-        phoneSocket.once('connect', () => {
-          if (seq !== state.sessionSeq) return;
-          phoneSocket.emit(ARCADE_EVENTS.JOIN_ROOM, {
-            roomCode: state.roomCode,
-            name: 'You',
-            emoji: '⚡',
-            tier: 'adult_standard',
-          }, (joinAck) => {
-            if (seq !== state.sessionSeq) return;
-            if (!joinAck || !joinAck.ok) {
-              showDemoError((joinAck && joinAck.error) || 'Could not join demo room.');
-              disconnectBoth();
-              return;
-            }
-            state.humanSeatId = joinAck.seatId;
-            // Immediately start Round 1 for 1-click zero-friction evaluation
-            tvSocket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });
-          });
+          if (!joinAck || !joinAck.ok) {
+            showDemoError((joinAck && joinAck.error) || 'Could not join demo room.');
+            disconnectBoth();
+            return;
+          }
+          state.humanSeatId = joinAck.seatId;
+          // Immediately start Round 1 for 1-click zero-friction evaluation
+          tvSocket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });
         });
       });
     });
   }
 
+  function launchDemoSession() {
+    const seq = ++state.sessionSeq;
+    disconnectBoth();
+    resetSessionViewState();
+
+    const tvSocket = window.io('/arcade', { transports: ['websocket', 'polling'], forceNew: true });
+    state.tvSocket = tvSocket;
+
+    tvSocket.on(ARCADE_EVENTS.PUBLIC_STATE, (pub) => {
+      if (tvSocket !== state.tvSocket) return;
+      state.publicState = pub;
+      scheduleDemoRender(true, true);
+    });
+
+    tvSocket.on(ARCADE_EVENTS.MC_STATE, (mc) => {
+      if (tvSocket !== state.tvSocket) return;
+      state.mcState = mc;
+      scheduleDemoRender(true, false);
+    });
+
+    tvSocket.on(ARCADE_EVENTS.INSPECTOR_EVENT, (ev) => {
+      if (tvSocket !== state.tvSocket) return;
+      renderInspector(ev);
+    });
+
+    tvSocket.on('connect_error', () => {
+      if (tvSocket !== state.tvSocket) return;
+      showDemoError('Connection to GameArcade server failed.');
+    });
+
+    tvSocket.once('connect', () => {
+      if (seq !== state.sessionSeq) return;
+      startDemoOnTvSocket(tvSocket, seq);
+    });
+  }
+
+  function reconfigureDemoSession() {
+    if (state.tvSocket && state.tvSocket.connected) {
+      const seq = ++state.sessionSeq;
+      if (state.phoneSocket) {
+        state.phoneSocket.disconnect();
+        state.phoneSocket = null;
+      }
+      resetSessionViewState();
+      startDemoOnTvSocket(state.tvSocket, seq);
+      return;
+    }
+    launchDemoSession();
+  }
+
   function wireUi() {
     $('demoRestartBtn').addEventListener('click', launchDemoSession);
-    $('tvPlayAgainBtn').addEventListener('click', launchDemoSession);
-    $('demoModeSelect').addEventListener('change', launchDemoSession);
-    $('demoTopologySelect').addEventListener('change', launchDemoSession);
+    $('tvPlayAgainBtn').addEventListener('click', reconfigureDemoSession);
+    $('demoModeSelect').addEventListener('change', reconfigureDemoSession);
+    $('demoTopologySelect').addEventListener('change', reconfigureDemoSession);
 
     $('toggleInspectorBtn').addEventListener('click', () => {
       const drawer = $('inspectorDrawer');

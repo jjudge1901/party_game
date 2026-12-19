@@ -19,6 +19,7 @@ const DEMO_BOTS = Object.freeze([
 const INSPECTOR_EVENT = ARCADE_EVENTS.INSPECTOR_EVENT;
 const START_DEMO_EVENT = ARCADE_EVENTS.START_DEMO;
 const DEFAULT_MAX_DEMO_ROOMS = 10;
+const DEFAULT_MAX_DEMO_ROOMS_PER_IP = 2;
 
 function normalizeCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
@@ -43,8 +44,8 @@ function hasNestedKey(value, targetKey) {
   return false;
 }
 
-function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS }) {
-  const demoRooms = new Map(); // roomCode -> { hostSocketId, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
+function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS, maxDemoRoomsPerIp = DEFAULT_MAX_DEMO_ROOMS_PER_IP }) {
+  const demoRooms = new Map(); // roomCode -> { hostSocketId, clientIp, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
 
   function clearRoomTimers(roomCode) {
     const meta = demoRooms.get(roomCode);
@@ -138,15 +139,38 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
   }
 
   function createDemoSession({ hostSocket, topology = 'living_room', mode = 'split_vote', tier = 'adult_standard', totalRounds = 5, clientIp = 'unknown' }) {
-    if (rateLimiter && rateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Demo sandbox rate limit reached. Wait a few minutes and try again.' };
-    }
-    if (rateLimiter) rateLimiter.recordFailure(clientIp);
-
     syncExpiredDemoRooms();
+
+    let replacingOwnRoom = false;
     if (hostSocket && hostSocket.id) {
+      for (const meta of demoRooms.values()) {
+        if (meta.hostSocketId === hostSocket.id) {
+          replacingOwnRoom = true;
+          break;
+        }
+      }
       handleHostDisconnect(hostSocket.id);
     }
+
+    // M2: Only brand-new demo rooms consume the per-IP rate limit; reconfiguring an open tab is exempt
+    if (!replacingOwnRoom && rateLimiter) {
+      if (rateLimiter.isBlocked(clientIp)) {
+        return { ok: false, code: 'RATE_LIMITED', error: 'Demo sandbox rate limit reached. Wait a few minutes and try again.' };
+      }
+      rateLimiter.recordFailure(clientIp);
+    }
+
+    // M2: Cap active concurrent demo rooms per IP so one visitor cannot exhaust global demo capacity
+    if (clientIp && clientIp !== 'unknown') {
+      let activeForIp = 0;
+      for (const meta of demoRooms.values()) {
+        if (meta.clientIp === clientIp) activeForIp += 1;
+      }
+      if (activeForIp >= maxDemoRoomsPerIp) {
+        return { ok: false, code: 'DEMO_IP_LIMIT_REACHED', error: `You already have ${maxDemoRoomsPerIp} active demo rooms open. Close another /demo tab to start a new one.` };
+      }
+    }
+
     if (demoRooms.size >= maxDemoRooms) {
       return { ok: false, code: 'MAX_DEMO_ROOMS_REACHED', error: 'Demo sandbox capacity reached. Please try again in a moment.' };
     }
@@ -182,6 +206,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
 
     demoRooms.set(roomCode, {
       hostSocketId: hostSocket ? hostSocket.id : null,
+      clientIp: clientIp || 'unknown',
       humanSeatId: null,
       botSeatIds,
       timers: new Set(),
@@ -224,4 +249,6 @@ module.exports = {
   DEMO_BOTS,
   INSPECTOR_EVENT,
   START_DEMO_EVENT,
+  DEFAULT_MAX_DEMO_ROOMS,
+  DEFAULT_MAX_DEMO_ROOMS_PER_IP,
 };
