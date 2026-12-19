@@ -88,16 +88,20 @@ function registerArcadeRoutes(app, {
       return res.status(403).json({ error: 'Invalid Host invite code.' });
     }
 
-    const cleanUser = String(username || '').trim();
+    const cleanUser = typeof username === 'string' ? username.trim() : '';
     if (cleanUser.length < 2 || cleanUser.length > 32) {
       return res.status(400).json({ error: 'Username must be 2–32 characters.' });
+    }
+    const rawPassword = typeof password === 'string' ? password : '';
+    if (rawPassword.length < 4 || rawPassword.length > 128) {
+      return res.status(400).json({ error: 'Password or PIN must be between 4 and 128 characters.' });
     }
     if (arcadeDb.getHostByUsername(cleanUser)) {
       return res.status(409).json({ error: 'Username is already registered.' });
     }
 
     try {
-      const hash = await auth.hashPasswordAsync(password);
+      const hash = await auth.hashPasswordAsync(rawPassword);
       const host = arcadeDb.createHost(cleanUser, hash);
       authRateLimiter.reset(ip);
       const token = auth.signSessionToken({ hostId: host.id, username: host.username }, sessionSecret);
@@ -108,7 +112,8 @@ function registerArcadeRoutes(app, {
         profiles: [],
       });
     } catch (err) {
-      return res.status(400).json({ error: err.message });
+      console.error('[Arcade] Register error:', err && err.message ? err.message : err);
+      return res.status(500).json({ error: 'Registration failed.' });
     }
   });
 
@@ -152,15 +157,20 @@ function registerArcadeRoutes(app, {
       ? defaultTier
       : sanitizeTier(defaultTier);
     const safeEmoji = AVATAR_CHOICES.includes(emoji) ? emoji : '🎮';
+    const cleanName = typeof displayName === 'string' ? displayName.trim() : '';
+    if (cleanName.length < 1 || cleanName.length > 24) {
+      return res.status(400).json({ error: 'Profile name must be 1–24 characters.' });
+    }
     try {
       const profile = arcadeDb.createProfile(req.arcadeHost.id, {
-        displayName,
+        displayName: cleanName,
         emoji: safeEmoji,
         defaultTier: safeTier,
       });
       return res.status(201).json({ profile });
     } catch (err) {
-      return res.status(400).json({ error: err.message });
+      console.error('[Arcade] Create profile error:', err && err.message ? err.message : err);
+      return res.status(500).json({ error: 'Failed to create profile.' });
     }
   });
 
@@ -202,9 +212,13 @@ function registerArcadeRoutes(app, {
   // Idempotent offline Car Mode stats sync (keyed by clientGameUuid UNIQUE)
   app.post('/api/arcade/sync-stats', requireHostApi, (req, res) => {
     const { clientGameUuid, gameId, summary } = (req.body && typeof req.body === 'object') ? req.body : {};
+    const cleanUuid = typeof clientGameUuid === 'string' ? clientGameUuid.trim() : '';
+    if (!cleanUuid || cleanUuid.length > 80) {
+      return res.status(400).json({ error: 'clientGameUuid is required.' });
+    }
     try {
       const result = arcadeDb.recordSyncedGame(req.arcadeHost.id, {
-        clientGameUuid,
+        clientGameUuid: cleanUuid,
         gameId,
         summary,
       });
@@ -214,7 +228,8 @@ function registerArcadeRoutes(app, {
         clientGameUuid: result.record.client_game_uuid,
       });
     } catch (err) {
-      return res.status(400).json({ error: err.message });
+      console.error('[Arcade] Sync stats error:', err && err.message ? err.message : err);
+      return res.status(500).json({ error: 'Failed to sync game stats.' });
     }
   });
 

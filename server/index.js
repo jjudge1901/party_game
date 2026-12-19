@@ -95,7 +95,9 @@ let qrDataUrl = null;
 
 // Generate QR code at startup (high-res for TV scanning)
 async function generateQR(port = activePort) {
-  const url = `http://${localIP}:${port}/wedge-wars/play/`;
+  const baseUrl = auth.isCloudMode() ? auth.getPublicOrigin() : `http://${localIP}:${port}`;
+  if (!baseUrl) { qrDataUrl = null; return; }
+  const url = `${baseUrl}/wedge-wars/play/`;
   try {
     qrDataUrl = await QRCode.toDataURL(url, {
       width: 600,
@@ -111,11 +113,13 @@ async function generateQR(port = activePort) {
 
 // API endpoint for server info (IP + QR)
 app.get('/api/server-info', (req, res) => {
+  const cloud = auth.isCloudMode();
+  const origin = cloud ? auth.getPublicOrigin() : `http://${localIP}:${activePort}`;
   res.json({
-    localIP,
-    port: activePort,
-    playerUrl: `http://${localIP}:${activePort}/wedge-wars/play/`,
-    hostUrl: `http://${localIP}:${activePort}/wedge-wars/tv`,
+    localIP: cloud ? null : localIP,
+    port: cloud ? null : activePort,
+    playerUrl: `${origin}/wedge-wars/play/`,
+    hostUrl: `${origin}/wedge-wars/tv`,
     qrDataUrl,
   });
 });
