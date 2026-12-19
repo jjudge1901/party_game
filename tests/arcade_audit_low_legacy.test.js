@@ -139,3 +139,61 @@ test('P10-L: pickFromPool partitions in a single pass and clones via structuredC
   const filterMatches = fnSrc.match(/pool\.filter\(/g) || [];
   assert.equal(filterMatches.length, 0, `pickFromPool must partition in a single pass instead of ${filterMatches.length} pool.filter scans`);
 });
+
+test('S16-L: legacy register:host socket listener is removed while ?role=host auto-registration still works', () => {
+  const http = require('node:http');
+  const EventEmitter = require('node:events');
+  const indexPath = require.resolve('../server/index.js');
+  const sioPath = require.resolve('socket.io');
+  const dbPath = require.resolve('../server/db.js');
+
+  const origCreateServer = http.createServer;
+  const origSioCache = require.cache[sioPath];
+  const origDbCache = require.cache[dbPath];
+  const origIndexCache = require.cache[indexPath];
+  const origPort = process.env.PORT;
+  const beforeSigterm = process.listeners('SIGTERM');
+  const beforeSigint = process.listeners('SIGINT');
+
+  let onConnect = null;
+  const fakeHttpServer = new EventEmitter();
+  fakeHttpServer.listen = (_p, _h, cb) => { if (typeof cb === 'function') cb(); };
+  fakeHttpServer.address = () => ({ port: 0 });
+  fakeHttpServer.close = (cb) => { if (cb) cb(); };
+
+  class FakeServer {
+    on(ev, fn) { if (ev === 'connection') onConnect = fn; }
+    emit() {}
+    of() { return { sockets: new Map(), on() {}, to() { return { emit() {} }; }, emit() {} }; }
+  }
+  const fakeDb = { close() {}, getHostByUsername() { return null; }, getHostById() { return null; } };
+
+  try {
+    process.env.PORT = '0';
+    http.createServer = () => fakeHttpServer;
+    require.cache[sioPath] = { id: sioPath, filename: sioPath, loaded: true, exports: { Server: FakeServer } };
+    require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { createArcadeDb: () => fakeDb } };
+    delete require.cache[indexPath];
+    require(indexPath);
+
+    assert.equal(typeof onConnect, 'function');
+    const sock = new EventEmitter();
+    sock.id = 's16-host';
+    sock.handshake = { address: '127.0.0.1', query: { role: 'host' } };
+    sock.emitted = [];
+    sock.emit = (ev, data) => { sock.emitted.push({ ev, data }); };
+    onConnect(sock);
+
+    assert.equal(sock.listenerCount('register:host'), 0, 'Legacy register:host socket listener must be removed');
+    assert.ok(sock.emitted.some((e) => e.ev === 'lobby:update'), 'Auto-registration via ?role=host must still work');
+  } finally {
+    process.listeners('SIGTERM').filter((fn) => !beforeSigterm.includes(fn)).forEach((fn) => process.removeListener('SIGTERM', fn));
+    process.listeners('SIGINT').filter((fn) => !beforeSigint.includes(fn)).forEach((fn) => process.removeListener('SIGINT', fn));
+    if (origPort === undefined) delete process.env.PORT; else process.env.PORT = origPort;
+    http.createServer = origCreateServer;
+    require.cache[sioPath] = origSioCache;
+    require.cache[dbPath] = origDbCache;
+    if (origIndexCache) require.cache[indexPath] = origIndexCache;
+    else delete require.cache[indexPath];
+  }
+});

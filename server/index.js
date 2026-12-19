@@ -239,12 +239,6 @@ io.on('connection', (socket) => {
     registerHostSocket(socket, 'auto');
   }
 
-  // ── Also support manual registration as fallback ──
-  socket.on('register:host', (payload) => {
-    const token = (payload && typeof payload === 'object') ? payload.hostToken : undefined;
-    registerHostSocket(socket, 'manual', token);
-  });
-
   // ── Player Events ──
   socket.on(EVENTS.PLAYER_JOIN, (payload) => {
     const { name, emoji, reconnectId, reconnectToken } = (payload && typeof payload === 'object') ? payload : {};
