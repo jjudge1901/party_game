@@ -19,9 +19,6 @@
     GAME_OVER: 'GAME_OVER',
   });
 
-  const DEBATE_SECONDS = 30;
-  const VOTE_SECONDS = 25;
-
   function cloneScores(seats) {
     const scores = {};
     for (const seat of seats) {
@@ -69,7 +66,6 @@
       scores: cloneScores(activeSeats),
       roundSummary: null,
       phaseStartedAt: now,
-      phaseEndsAt: now + VOTE_SECONDS * 1000,
       history: [],
     };
   }
@@ -171,7 +167,6 @@
       scores,
       roundSummary: summary,
       phaseStartedAt: now,
-      phaseEndsAt: now + DEBATE_SECONDS * 1000,
       history: state.history.concat([summary]),
     });
   }
@@ -210,7 +205,6 @@
         return Object.assign({}, state, {
           phase: PHASES.GAME_OVER,
           phaseStartedAt: now,
-          phaseEndsAt: null,
         });
       }
       return Object.assign({}, state, {
@@ -220,7 +214,6 @@
         votes: {},
         roundSummary: null,
         phaseStartedAt: now,
-        phaseEndsAt: now + VOTE_SECONDS * 1000,
       });
     }
 
@@ -228,7 +221,6 @@
       return Object.assign({}, state, {
         phase: PHASES.GAME_OVER,
         phaseStartedAt: now,
-        phaseEndsAt: null,
       });
     }
 
@@ -275,7 +267,6 @@
       lockedSeatIds,
       reveal: state.phase === PHASES.REVEAL_DEBATE ? state.roundSummary : null,
       leaderboard: buildLeaderboard(state),
-      phaseEndsAt: state.phaseEndsAt,
     };
   }
 

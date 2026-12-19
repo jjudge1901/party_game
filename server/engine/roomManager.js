@@ -12,9 +12,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  KNOWLEDGE_TIERS,
-  CONTENT_MODIFIERS,
-  TOPOLOGIES,
   ARCADE_EVENTS,
   AVATAR_CHOICES,
   isYouthTier,
@@ -154,7 +151,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) return false;
-    if (room.timer) clearTimeout(room.timer);
     rooms.delete(code);
     for (const [sockId, mapping] of socketToRoom.entries()) {
       if (mapping && mapping.roomCode === code) {
@@ -305,9 +301,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       if (pSock) {
         if (!useRoomBroadcast) pSock.emit(ARCADE_EVENTS.PUBLIC_STATE, publicPayload);
         pSock.emit(ARCADE_EVENTS.PRIVATE_STATE, privatePayload);
-        if (seat.isHostController) {
-          pSock.emit(ARCADE_EVENTS.MC_STATE, mcPayload);
-        }
       }
     }
 
@@ -354,7 +347,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       totalRounds: cleanRounds,
       seats: new Map(),
       gameState: null,
-      timer: null,
       createdAt: Date.now(),
       lastActivityAt: Date.now(),
     };
@@ -481,7 +473,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
       reconnectToken,
       connected: true,
       isBot: Boolean(isBot),
-      isHostController: false,
     };
 
     room.seats.set(seatId, seat);
@@ -673,24 +664,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     }
   }
 
-  function listActiveRoomsForHost(hostId) {
-    pruneExpiredRooms();
-    const list = [];
-    for (const room of rooms.values()) {
-      if (hostId != null && room.hostId === hostId) {
-        list.push({
-          roomCode: room.code,
-          status: room.gameState ? 'PLAYING' : 'LOBBY',
-          topology: room.topology,
-          tier: room.tier,
-          modifier: room.modifier,
-          seatCount: room.seats.size,
-        });
-      }
-    }
-    return list;
-  }
-
   function getRoom(roomCode) {
     return rooms.get(normalizeRoomCode(roomCode)) || null;
   }
@@ -710,7 +683,6 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, wyrPa
     applyBotAction,
     applyHostAction,
     handleDisconnect,
-    listActiveRoomsForHost,
     getRoom,
     buildPublicState,
     buildPrivateState,

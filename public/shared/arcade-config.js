@@ -121,41 +121,6 @@
     replenishEveryNRounds: 2,
   });
 
-  const ARCADE_GAMES = Object.freeze({
-    would_you_rather: Object.freeze({
-      id: 'would_you_rather',
-      name: 'Would You Rather',
-      tagline: 'Vote in secret, spark a 30-second debate, or predict the Spotlight player.',
-      minPlayers: 2,
-      maxPlayers: 12,
-      status: 'ready',
-      wave: 1,
-      modes: Object.freeze([
-        { id: 'split_vote', label: 'Room Split Vote', description: 'Pick A or B, reveal the room split, and defend your choice.' },
-        { id: 'predict_spotlight', label: 'Predict the Spotlight', description: 'Guess what the Spotlight player will pick to earn +100 pts.' },
-      ]),
-    }),
-    wedge_wars: Object.freeze({
-      id: 'wedge_wars',
-      name: 'Wedge Wars Trivia',
-      tagline: '6 categories, 7 round types, and Final Wager on the TV + Phone engine.',
-      minPlayers: 2,
-      maxPlayers: 8,
-      status: 'lan_route',
-      lanUrl: '/wedge-wars/tv',
-      wave: 1,
-    }),
-    jeopardy: Object.freeze({
-      id: 'jeopardy',
-      name: 'Jeopardy Buzz-In Board',
-      tagline: '5x5 category grid, Daily Doubles, eyes-up buzzer gating, and Co-op Lifelines.',
-      minPlayers: 2,
-      maxPlayers: 10,
-      status: 'coming_soon',
-      wave: 1,
-    }),
-  });
-
   const ARCADE_EVENTS = Object.freeze({
     CREATE_ROOM: 'arcade:createRoom',
     JOIN_ROOM: 'arcade:joinRoom',
@@ -164,8 +129,6 @@
     START_GAME: 'arcade:startGame',
     PLAYER_ACTION: 'arcade:playerAction',
     HOST_ACTION: 'arcade:hostAction',
-    RETURN_LOBBY: 'arcade:returnLobby',
-    LEAVE_ROOM: 'arcade:leaveRoom',
     PUBLIC_STATE: 'arcade:publicState',
     PRIVATE_STATE: 'arcade:privateState',
     MC_STATE: 'arcade:mcState',
@@ -242,7 +205,6 @@
     CONTENT_MODIFIERS,
     TOPOLOGIES,
     LIFELINE_CONFIG,
-    ARCADE_GAMES,
     ARCADE_EVENTS,
     AVATAR_CHOICES,
     isYouthTier,

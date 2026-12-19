@@ -190,10 +190,6 @@ function registerArcadeRoutes(app, {
     return res.json({ ok: true });
   });
 
-  app.get('/api/rooms', requireHostApi, (req, res) => {
-    res.json({ rooms: roomManager.listActiveRoomsForHost(req.arcadeHost.id) });
-  });
-
   // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
   app.get('/api/packs/:file', async (req, res) => {
     const fileName = String(req.params.file || '');

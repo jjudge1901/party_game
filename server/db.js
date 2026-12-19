@@ -57,9 +57,6 @@ function createArcadeDb(customPath) {
       display_name TEXT NOT NULL,
       emoji TEXT NOT NULL DEFAULT '🎮',
       default_tier TEXT NOT NULL DEFAULT 'family_5_12',
-      games_played INTEGER NOT NULL DEFAULT 0,
-      wins INTEGER NOT NULL DEFAULT 0,
-      total_points INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
 
@@ -98,10 +95,10 @@ function createArcadeDb(customPath) {
       'UPDATE hosts SET daily_tokens = ?, token_day = ? WHERE id = ?'
     ),
     listProfiles: db.prepare(
-      'SELECT id, host_id, display_name, emoji, default_tier, games_played, wins, total_points, created_at FROM profiles WHERE host_id = ? ORDER BY id ASC'
+      'SELECT id, host_id, display_name, emoji, default_tier, created_at FROM profiles WHERE host_id = ? ORDER BY id ASC'
     ),
     getProfileById: db.prepare(
-      'SELECT id, host_id, display_name, emoji, default_tier, games_played, wins, total_points, created_at FROM profiles WHERE id = ? AND host_id = ?'
+      'SELECT id, host_id, display_name, emoji, default_tier, created_at FROM profiles WHERE id = ? AND host_id = ?'
     ),
     insertProfile: db.prepare(
       'INSERT INTO profiles (host_id, display_name, emoji, default_tier, created_at) VALUES (?, ?, ?, ?, ?)'
