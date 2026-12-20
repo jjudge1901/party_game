@@ -601,7 +601,8 @@
           credentials: 'same-origin',
           body: JSON.stringify(body),
         });
-        const data = await res.json();
+        let data = {};
+        try { data = await res.json(); } catch { data = {}; }
         if (!res.ok) {
           showToast(data.error || 'Authentication failed.');
           return;
