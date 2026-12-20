@@ -34,6 +34,7 @@
   const EARLY_BUZZ_LOCKOUT_MS = 400;
   const MIN_WAGER = 100;
   const HELPER_BONUS_RATIO = (arcadeConfig && arcadeConfig.LIFELINE_CONFIG && arcadeConfig.LIFELINE_CONFIG.helperBonusRatio) || 0.5;
+  const TRAILING_PERCENTILE = (arcadeConfig && arcadeConfig.LIFELINE_CONFIG && arcadeConfig.LIFELINE_CONFIG.trailingPercentileThreshold) || 0.5;
   const MAX_HINT_TOKENS = (arcadeConfig && arcadeConfig.LIFELINE_CONFIG && arcadeConfig.LIFELINE_CONFIG.maxHintTokens) || 3;
   const MAX_PHONE_TOKENS = (arcadeConfig && arcadeConfig.LIFELINE_CONFIG && arcadeConfig.LIFELINE_CONFIG.maxPhoneAFriendTokens) || 2;
   const REPLENISH_EVERY_N = (arcadeConfig && arcadeConfig.LIFELINE_CONFIG && arcadeConfig.LIFELINE_CONFIG.replenishEveryNRounds) || 2;
@@ -216,13 +217,14 @@
     if (state.seats.length === 0) return state.lifelines;
     const sortedAsc = state.seats.slice().sort((a, b) => (state.scores[a.seatId] || 0) - (state.scores[b.seatId] || 0));
     const leaderScore = state.scores[sortedAsc[sortedAsc.length - 1].seatId] || 0;
-    const trailingSlots = Math.max(1, Math.ceil(sortedAsc.length * 0.5));
+    const trailingSlots = Math.max(1, Math.ceil(sortedAsc.length * TRAILING_PERCENTILE));
     const trailingSet = new Set(
       sortedAsc
         .slice(0, trailingSlots)
         .filter((s) => (state.scores[s.seatId] || 0) < leaderScore)
         .map((s) => s.seatId)
     );
+    const lastPlaceId = sortedAsc[0] && (state.scores[sortedAsc[0].seatId] || 0) < leaderScore ? sortedAsc[0].seatId : null;
     const isPhoneRefill = cluesPlayed % REPLENISH_EVERY_N === 0;
     const nextLifelines = {};
     for (const seat of state.seats) {
@@ -231,7 +233,12 @@
       let phoneAFriend = cur.phoneAFriend;
       if (trailingSet.has(seat.seatId)) {
         if (hints < MAX_HINT_TOKENS) hints += 1;
-        if (isPhoneRefill && phoneAFriend < MAX_PHONE_TOKENS) phoneAFriend += 1;
+        if (
+          phoneAFriend < MAX_PHONE_TOKENS &&
+          (isPhoneRefill || (seat.seatId === lastPlaceId && phoneAFriend === 0))
+        ) {
+          phoneAFriend += 1;
+        }
       } else if (cur.isYouth && hints === 0) {
         hints = 1;
       }
@@ -507,9 +514,10 @@
       if (!active) return state;
 
       const step = state.revealedHints.length + 1;
+      const rawAns = String(active.clue.answer || '').trim();
       const hintText = step === 1
-        ? (active.clue.hint1 || `Starts with "${active.clue.answer.slice(0, 1).toUpperCase()}".`)
-        : (active.clue.hint2 || `Starts with "${active.clue.answer.slice(0, 2).toUpperCase()}...".`);
+        ? (active.clue.hint1 || `Starts with "${rawAns.slice(0, 1).toUpperCase()}" (${rawAns.length} characters).`)
+        : (active.clue.hint2 || `Starts with "${rawAns.slice(0, 2).toUpperCase()}..." (${rawAns.split(/\s+/).length} word${rawAns.includes(' ') ? 's' : ''}).`);
 
       const nextLifelines = Object.assign({}, state.lifelines, {
         [action.seatId]: Object.assign({}, wallet, { hints: wallet.hints - 1 }),
