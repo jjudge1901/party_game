@@ -5,12 +5,12 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('../arcade-config'));
   } else {
     root.ArcadeGames = root.ArcadeGames || {};
-    root.ArcadeGames.would_you_rather = factory();
+    root.ArcadeGames.would_you_rather = factory(root.ArcadeConfig || null);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
 
   const PHASES = Object.freeze({
@@ -246,13 +246,11 @@
   }
 
   function buildLeaderboard(state) {
+    if (arcadeConfig && typeof arcadeConfig.buildLeaderboard === 'function') {
+      return arcadeConfig.buildLeaderboard(state.seats, state.scores);
+    }
     return state.seats
-      .map((s) => ({
-        seatId: s.seatId,
-        name: s.name,
-        emoji: s.emoji,
-        score: state.scores[s.seatId] || 0,
-      }))
+      .map((s) => ({ seatId: s.seatId, name: s.name, emoji: s.emoji, score: state.scores[s.seatId] || 0 }))
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   }
 

@@ -214,6 +214,18 @@
       .replace(/'/g, '&#39;');
   }
 
+  function buildLeaderboard(seats, scores) {
+    const scoreMap = scores && typeof scores === 'object' ? scores : {};
+    return (Array.isArray(seats) ? seats : [])
+      .map((s) => ({
+        seatId: s.seatId,
+        name: s.name,
+        emoji: s.emoji,
+        score: scoreMap[s.seatId] || 0,
+      }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  }
+
   return {
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -230,5 +242,6 @@
     stripSpicyFromPack,
     shuffleArray,
     escapeHtml,
+    buildLeaderboard,
   };
 }));
