@@ -166,19 +166,21 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
 
 function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
   const revoked = new Map();
+  let lastPruneAt = 0;
   const hashToken = (token) => crypto.createHash('sha256').update(typeof token === 'string' ? token : '', 'utf8').digest('hex');
 
   function prune(now = Date.now()) {
     for (const [digest, exp] of revoked.entries()) {
       if (exp <= now) revoked.delete(digest);
     }
+    lastPruneAt = now;
   }
 
   return {
     revoke(token, expMs = Date.now() + SESSION_TTL_MS) {
       if (!token || typeof token !== 'string') return;
       const now = Date.now();
-      if (revoked.size >= maxEntries) prune(now);
+      if (revoked.size >= maxEntries && now - lastPruneAt >= 1000) prune(now);
       const digest = hashToken(token);
       revoked.delete(digest);
       revoked.set(digest, Number(expMs) || now + SESSION_TTL_MS);
