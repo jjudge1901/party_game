@@ -310,67 +310,45 @@
     });
   }
 
-  function saveSeat(seat) {
-    try {
-      sessionStorage.setItem('arcade_seat', JSON.stringify(seat));
-    } catch (err) {
-      console.warn('[Arcade] Could not persist seat token:', err && err.message ? err.message : err);
-    }
+  function createSessionStore(key, label, validator) {
+    return {
+      save(value) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          console.warn(`[Arcade] Could not persist ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+      load() {
+        try {
+          const raw = sessionStorage.getItem(key);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return validator ? (validator(parsed) ? parsed : null) : parsed;
+        } catch (err) {
+          console.warn(`[Arcade] Could not read saved ${label}:`, err && err.message ? err.message : err);
+          return null;
+        }
+      },
+      clear() {
+        try {
+          if (typeof sessionStorage.removeItem === 'function') sessionStorage.removeItem(key);
+          else sessionStorage.setItem(key, '');
+        } catch (err) {
+          console.warn(`[Arcade] Could not clear saved ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+    };
   }
 
-  function loadSavedSeat() {
-    try {
-      const raw = sessionStorage.getItem('arcade_seat');
-      return raw ? JSON.parse(raw) : null;
-    } catch (err) {
-      console.warn('[Arcade] Could not read saved seat token:', err && err.message ? err.message : err);
-      return null;
-    }
-  }
-
-  function clearSavedSeat() {
-    try {
-      if (typeof sessionStorage.removeItem === 'function') {
-        sessionStorage.removeItem('arcade_seat');
-      } else {
-        sessionStorage.setItem('arcade_seat', '');
-      }
-    } catch (err) {
-      console.warn('[Arcade] Could not clear saved seat token:', err && err.message ? err.message : err);
-    }
-  }
-
-  function saveHost(hostSession) {
-    try {
-      sessionStorage.setItem('arcade_host', JSON.stringify(hostSession));
-    } catch (err) {
-      console.warn('[Arcade] Could not persist host reclaim token:', err && err.message ? err.message : err);
-    }
-  }
-
-  function loadSavedHost() {
-    try {
-      const raw = sessionStorage.getItem('arcade_host');
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.roomCode && parsed.hostToken ? parsed : null;
-    } catch (err) {
-      console.warn('[Arcade] Could not read saved host reclaim token:', err && err.message ? err.message : err);
-      return null;
-    }
-  }
-
-  function clearSavedHost() {
-    try {
-      if (typeof sessionStorage.removeItem === 'function') {
-        sessionStorage.removeItem('arcade_host');
-      } else {
-        sessionStorage.setItem('arcade_host', '');
-      }
-    } catch (err) {
-      console.warn('[Arcade] Could not clear saved host reclaim token:', err && err.message ? err.message : err);
-    }
-  }
+  const seatStore = createSessionStore('arcade_seat', 'seat token');
+  const hostStore = createSessionStore('arcade_host', 'host reclaim token', (p) => Boolean(p && p.roomCode && p.hostToken));
+  const saveSeat = seatStore.save;
+  const loadSavedSeat = seatStore.load;
+  const clearSavedSeat = seatStore.clear;
+  const saveHost = hostStore.save;
+  const loadSavedHost = hostStore.load;
+  const clearSavedHost = hostStore.clear;
 
   async function loadRoomQr(roomCode) {
     try {
