@@ -144,7 +144,8 @@ function loadPersistedHistory() {
       usedAnswerKeys: Array.isArray(parsed.usedAnswerKeys) ? parsed.usedAnswerKeys.slice(-MAX_USED_ANSWERS) : [],
       usedQuestionHints: Array.isArray(parsed.usedQuestionHints) ? parsed.usedQuestionHints.slice(-MAX_USED_HINTS) : [],
     };
-  } catch (_) {
+  } catch (err) {
+    console.warn('[QuestionGen] Could not load persisted history:', err && err.message ? err.message : err);
     return { usedQuestions: [], usedAnswerKeys: [], usedQuestionHints: [] };
   }
 }
@@ -160,7 +161,9 @@ function savePersistedHistory(usedQuestions, usedAnswerKeys, usedQuestionHints) 
       usedQuestionHints: (Array.isArray(usedQuestionHints) ? usedQuestionHints : []).slice(-MAX_USED_HINTS),
       updatedAt: new Date().toISOString(),
     });
-    fs.promises.writeFile(HISTORY_PATH, payload, 'utf8').catch(() => {});
+    fs.promises.writeFile(HISTORY_PATH, payload, 'utf8').catch((err) => {
+      console.warn('[QuestionGen] Could not save persisted history:', err && err.message ? err.message : err);
+    });
   }, 250);
   if (typeof saveHistoryTimer.unref === 'function') saveHistoryTimer.unref();
 }
