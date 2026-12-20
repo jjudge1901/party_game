@@ -61,8 +61,7 @@
     return String(normalized || '').replace(/\s+/g, '');
   }
 
-  function phoneticKey(str) {
-    const compact = compactText(normalizeText(str));
+  function phoneticFromCompact(compact) {
     if (!compact) return '';
     if (/^\d+$/.test(compact)) return compact;
 
@@ -82,11 +81,14 @@
       .replace(/gh/g, '')
       .replace(/([a-z0-9])\1+/g, '$1');
 
-    // Keep first char, drop internal vowels (a,e,i,o,u,y) for kid phonetic tolerance
     if (code.length > 2) {
       code = code[0] + code.slice(1).replace(/[aeiouy]/g, '');
     }
     return code;
+  }
+
+  function phoneticKey(str) {
+    return phoneticFromCompact(compactText(normalizeText(str)));
   }
 
   function levenshtein(a, b) {
@@ -94,8 +96,8 @@
     const n = b.length;
     if (m === 0) return n;
     if (n === 0) return m;
-    const prev = new Array(n + 1);
-    const curr = new Array(n + 1);
+    let prev = new Array(n + 1);
+    let curr = new Array(n + 1);
     for (let j = 0; j <= n; j += 1) prev[j] = j;
     for (let i = 1; i <= m; i += 1) {
       curr[0] = i;
@@ -103,7 +105,9 @@
         const cost = a[i - 1] === b[j - 1] ? 0 : 1;
         curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
       }
-      for (let j = 0; j <= n; j += 1) prev[j] = curr[j];
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
     }
     return prev[n];
   }
@@ -139,7 +143,6 @@
         raw: raw.trim(),
         norm,
         compact,
-        phonetic: phoneticKey(raw),
       });
     }
     return list;
@@ -191,7 +194,7 @@
     }
 
     // Stage 2: Phonetic skeleton & tier-scaled Levenshtein (0 tokens)
-    const guessPhonetic = phoneticKey(rawGuess);
+    const guessPhonetic = phoneticFromCompact(compactGuess);
     for (const cand of candidates) {
       const dist = levenshtein(cand.compact, compactGuess);
       const allowed = maxDistanceForTier(cand.compact.length, tier);
@@ -204,10 +207,11 @@
           matchedCandidate: cand.raw,
         };
       }
+      const candPhonetic = phoneticFromCompact(cand.compact);
       if (
         guessPhonetic.length >= 3 &&
-        cand.phonetic.length >= 3 &&
-        guessPhonetic === cand.phonetic &&
+        candPhonetic.length >= 3 &&
+        guessPhonetic === candPhonetic &&
         Math.abs(cand.compact.length - compactGuess.length) <= 3
       ) {
         return {
