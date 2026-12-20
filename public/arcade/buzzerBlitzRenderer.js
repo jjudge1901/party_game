@@ -14,6 +14,10 @@
   'use strict';
 
   function renderCountdown(el, phaseEndsAt, now = Date.now()) {
+    if (typeof globalThis !== 'undefined' && globalThis.WyrRenderer && typeof globalThis.WyrRenderer.renderCountdownBadge === 'function') {
+      globalThis.WyrRenderer.renderCountdownBadge(el, phaseEndsAt, now);
+      return;
+    }
     if (!el) return;
     if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
       el.classList.add('hidden');
