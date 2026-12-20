@@ -782,6 +782,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (room.hostSocketId !== socketId) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can start the game.' };
     }
+    if (room.gameState) {
+      return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Game is already in progress.' };
+    }
     const seatsArr = Array.from(room.seats.values());
     if (seatsArr.length < 2) {
       return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'At least 2 players are needed to start.' };
