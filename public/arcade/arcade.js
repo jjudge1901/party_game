@@ -9,6 +9,7 @@
 
   const cfg = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
+  const oocRenderer = window.OocRenderer;
   const {
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -34,6 +35,7 @@
     privateState: null,
     mcState: null,
     passAroundSelectedSeatId: null,
+    oocSelectedCardIds: [],
   };
 
   function showToast(message, isOk = false) {
@@ -78,6 +80,23 @@
     });
 
     updateSpicyOptionAvailability();
+    updateLaunchModeOptions();
+  }
+
+  function updateLaunchModeOptions() {
+    const gameId = $('launchGameSelect').value;
+    const modeSelect = $('launchModeSelect');
+    if (gameId === 'out_of_context') {
+      modeSelect.innerHTML = [
+        '<option value="judge_pick">Rotating Card Judge</option>',
+        '<option value="crowd_vote">Crowd Vote (All Vote)</option>',
+      ].join('');
+    } else {
+      modeSelect.innerHTML = [
+        '<option value="split_vote">Room Split Vote</option>',
+        '<option value="predict_spotlight">Predict the Spotlight</option>',
+      ].join('');
+    }
   }
 
   function updateSpicyOptionAvailability() {
@@ -163,7 +182,7 @@
   function syncCountdownLoop() {
     const endsAt = state.role === 'host'
       ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-      : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
+      : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE') ? state.privateState.phaseEndsAt : null);
     if (typeof endsAt !== 'number') {
       if (countdownInterval && typeof clearInterval === 'function') {
         clearInterval(countdownInterval);
@@ -175,13 +194,14 @@
       countdownInterval = setInterval(() => {
         const activeEndsAt = state.role === 'host'
           ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-          : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
+          : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE') ? state.privateState.phaseEndsAt : null);
         if (typeof activeEndsAt !== 'number') {
           clearInterval(countdownInterval);
           countdownInterval = null;
           return;
         }
-        const el = state.role === 'host' ? $('boardTimerBadge') : $('playerTimerBadge');
+        const isOocPlayer = state.role === 'player' && state.privateState && state.privateState.gameId === 'out_of_context';
+        const el = state.role === 'host' ? $('boardTimerBadge') : (isOocPlayer ? $('oocPlayerTimerBadge') : $('playerTimerBadge'));
         if (typeof renderer.renderCountdownBadge === 'function') {
           renderer.renderCountdownBadge(el, activeEndsAt);
         }
@@ -407,7 +427,9 @@
 
     if (inLobby) {
       $('hostSeatCount').textContent = String(pub.seats.length);
-      $('hostStartGameBtn').disabled = !(mc && mc.canStart);
+      const startBtn = $('hostStartGameBtn');
+      startBtn.disabled = !(mc && mc.canStart);
+      startBtn.textContent = pub.gameId === 'out_of_context' ? 'Start Out of Context ▶' : 'Start Would You Rather ▶';
       if (pub.seats.length === 0) {
         $('hostSeatsGrid').innerHTML = '<div class="muted">Waiting for players to join with code <strong>' + escapeHtml(pub.roomCode) + '</strong>...</div>';
       } else {
@@ -430,6 +452,39 @@
 
     if (inGame && pub.game) {
       const g = pub.game;
+      const isOoc = pub.gameId === 'out_of_context' || g.gameId === 'out_of_context';
+      const wyrStage = $('wyrDilemmaStage');
+      const oocStage = $('oocBoardStage');
+      if (wyrStage) wyrStage.classList.toggle('hidden', isOoc);
+      if (oocStage) oocStage.classList.toggle('hidden', !isOoc);
+
+      if (isOoc && oocRenderer) {
+        $('passAroundTray').classList.add('hidden');
+        oocRenderer.renderOocBoard({
+          pub,
+          mc,
+          escapeHtml,
+          renderCountdownBadge: renderer.renderCountdownBadge,
+          els: {
+            categoryBadge: $('boardCategoryBadge'),
+            roundBadge: $('boardRoundBadge'),
+            timerBadge: $('boardTimerBadge'),
+            progressBadge: $('boardProgressBadge'),
+            spotlightBanner: $('boardSpotlightBanner'),
+            promptCard: $('oocPromptCard'),
+            pickCountPill: $('oocPickCountPill'),
+            entriesGrid: $('oocEntriesGrid'),
+            revealCallout: $('boardRevealCallout'),
+            revealHeadline: $('revealHeadline'),
+            revealTip: $('revealDebateTip'),
+            revealBtn: $('mcRevealNowBtn'),
+            nextBtn: $('mcNextRoundBtn'),
+          },
+        });
+        return;
+      }
+
+      if ($('boardCategoryBadge')) $('boardCategoryBadge').classList.remove('ooc-jj-badge');
       renderer.renderWyrBoard({
         pub,
         mc,
@@ -475,6 +530,51 @@
   }
 
   function renderPlayerRoom() {
+    const isOoc = Boolean(
+      (state.privateState && state.privateState.gameId === 'out_of_context') ||
+      (state.publicState && state.publicState.gameId === 'out_of_context')
+    );
+    if (isOoc && oocRenderer) {
+      const priv = state.privateState;
+      if (!priv || priv.screenMode !== 'INPUT') {
+        state.oocSelectedCardIds = [];
+      } else if (Array.isArray(priv.hand)) {
+        const handIds = new Set(priv.hand.map((c) => c.id));
+        state.oocSelectedCardIds = state.oocSelectedCardIds.filter((id) => handIds.has(id));
+      }
+      oocRenderer.renderOocPhone({
+        pub: state.publicState,
+        priv,
+        seatId: state.seatId,
+        selectedCardIds: state.oocSelectedCardIds,
+        escapeHtml,
+        renderCountdownBadge: renderer.renderCountdownBadge,
+        els: {
+          scorePill: $('playerScorePill'),
+          airportStrip: $('airportTopStrip'),
+          airportRound: $('airportRoundPill'),
+          airportStatus: $('airportStatusText'),
+          airportSummary: $('airportBoardSummary'),
+          wyrInputWrap: $('playerInputCard'),
+          oocInputWrap: $('oocPhonePanel'),
+          lookUpWrap: $('lookUpScreen'),
+          statusWrap: $('playerStatusCard'),
+          oocInstruction: $('oocPlayerInstruction'),
+          oocTimerBadge: $('oocPlayerTimerBadge'),
+          oocPromptPreview: $('oocPlayerPromptPreview'),
+          oocCardList: $('oocPlayerCardList'),
+          oocSubmitBtn: $('oocSubmitCardsBtn'),
+          lookUpMsg: $('lookUpMessage'),
+          lookUpBadge: $('lookUpBadge'),
+          statusHead: $('playerStatusHeading'),
+          statusBody: $('playerStatusBody'),
+        },
+      });
+      return;
+    }
+
+    const oocPanel = $('oocPhonePanel');
+    if (oocPanel) oocPanel.classList.add('hidden');
     renderer.renderWyrPhone({
       pub: state.publicState,
       priv: state.privateState,
@@ -504,6 +604,7 @@
     $('tabJoinBtn').addEventListener('click', () => switchEntryTab('join'));
     $('tabHostBtn').addEventListener('click', () => switchEntryTab('host'));
     $('launchTierSelect').addEventListener('change', updateSpicyOptionAvailability);
+    $('launchGameSelect').addEventListener('change', updateLaunchModeOptions);
     $('authModeLoginBtn').addEventListener('click', () => setAuthMode('login'));
     $('authModeRegisterBtn').addEventListener('click', () => setAuthMode('register'));
 
@@ -718,6 +819,51 @@
     $('playerVoteBBtn').addEventListener('click', () => {
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type: 'VOTE', choice: 'B' } });
     });
+
+    const oocList = $('oocPlayerCardList');
+    if (oocList) {
+      oocList.addEventListener('click', (ev) => {
+        const cardBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-ooc-card]') : null;
+        if (cardBtn && state.privateState && state.privateState.screenMode === 'INPUT') {
+          const cardId = cardBtn.dataset.oocCard;
+          const pickCount = state.privateState.pickCount === 2 ? 2 : 1;
+          const existingIdx = state.oocSelectedCardIds.indexOf(cardId);
+          if (existingIdx !== -1) {
+            state.oocSelectedCardIds.splice(existingIdx, 1);
+          } else if (pickCount === 1) {
+            state.oocSelectedCardIds = [cardId];
+          } else if (state.oocSelectedCardIds.length < pickCount) {
+            state.oocSelectedCardIds.push(cardId);
+          }
+          renderPlayerRoom();
+          return;
+        }
+        const entryBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-ooc-entry]') : null;
+        if (entryBtn && !entryBtn.disabled && state.privateState && state.privateState.screenMode === 'JUDGE') {
+          const entryId = entryBtn.dataset.oocEntry;
+          const actionType = state.privateState.mode === 'crowd_vote' ? 'VOTE_ENTRY' : 'PICK_WINNER';
+          state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+            roomCode: state.roomCode,
+            action: { type: actionType, entryId },
+          });
+        }
+      });
+    }
+
+    const oocSubmitBtn = $('oocSubmitCardsBtn');
+    if (oocSubmitBtn) {
+      oocSubmitBtn.addEventListener('click', () => {
+        if (!state.privateState || state.privateState.screenMode !== 'INPUT') return;
+        const pickCount = state.privateState.pickCount === 2 ? 2 : 1;
+        if (state.oocSelectedCardIds.length !== pickCount) return;
+        const cardIds = state.oocSelectedCardIds.slice();
+        state.oocSelectedCardIds = [];
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_CARDS', cardIds },
+        });
+      });
+    }
   }
 
   function initFromRoute() {

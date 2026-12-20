@@ -21,7 +21,7 @@ asana:   unlinked
 - [x] **T4** (`66a55b8`) — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
 - [ ] **T5** — [2026-12-19] | Feature | Wave 1 — **`Buzzer Blitz`** (`public/shared/games/jeopardy.js`, Slice 3): 5×4 / 5×5 trivia grid, `Double J` (`JJ` logo flash + `"Wager up!"`), eyes-up buzzer gating, private `mcControlState` Host MC Judge view (`Correct`/`Wrong`), and `hybridJudge` auto-judge fallback.
 - [ ] **T6** — [2026-12-19] | Feature | Wave 2 — **`The Sherlock File`**: deterministic mystery game plugin with classroom "jigsaw" split clues across players/pods (`Range #3`) and `JJ` 2× bonus mechanic.
-- [ ] **T7** — [2026-12-19] | Feature | Wave 2 — **`Out of Context`**: fill-in-the-blank party game plugin (family `weird_wild` + server-gated `spicy_18` curated packs) with `JJ` 2× bonus mechanic.
+- [x] **T7** — [2026-12-19] | Feature | Wave 2 — **`Out of Context`**: fill-in-the-blank party game plugin (family `weird_wild` + server-gated `spicy_18` curated packs) with `JJ` 2× bonus mechanic.
 - [ ] **T8** — [2026-12-19] | Feature | Wave 3 — **`Don't Say It!`**: team forbidden-word party game plugin with buzzer/skip controls and `JJ` 2× bonus mechanic.
 - [ ] **T9** — [2026-12-19] | Feature | Wave 3 — **`Midnight Howl`**: social-deduction party game plugin with private role cards (`privatePlayerState`), night-phase audio pacing, and `JJ` 2× bonus mechanic.
 

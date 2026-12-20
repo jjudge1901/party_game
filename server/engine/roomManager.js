@@ -22,6 +22,7 @@ const {
   shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
+const outOfContext = require('../../public/shared/games/outOfContext');
 const { constantTimeEquals, createRateLimiter } = require('../auth');
 
 const MAX_ROOMS = 25;
@@ -36,6 +37,15 @@ function loadWouldYouRatherPack(packPath) {
   const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
   const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
   return Array.isArray(parsed.prompts) ? parsed.prompts : [];
+}
+
+function loadFillInBlankPack(packPath) {
+  const target = packPath || path.join(__dirname, '..', '..', 'data', 'fillInBlankPack.json');
+  const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+  return {
+    prompts: Array.isArray(parsed.prompts) ? parsed.prompts : [],
+    responses: Array.isArray(parsed.responses) ? parsed.responses : [],
+  };
 }
 
 function getSocketById(namespace, socketId) {
@@ -101,6 +111,89 @@ function createWouldYouRatherPlugin(packPath) {
   };
 }
 
+const OOC_PLAYER_ACTIONS = new Set(['SUBMIT_CARDS', 'PICK_WINNER', 'VOTE_ENTRY']);
+
+function filterAgeGatedPool(pool, { room, allowSpicy }) {
+  const eligible = pool.filter((item) => {
+    const isItemSpicy = Array.isArray(item.modifiers) && item.modifiers.includes('spicy_18');
+    if (isItemSpicy && !allowSpicy) return false;
+    if (allowSpicy) return isItemSpicy;
+    const tierMatch = Array.isArray(item.tiers) && item.tiers.includes(room.tier);
+    const modMatch = Array.isArray(item.modifiers) && item.modifiers.includes(room.modifier);
+    return tierMatch && modMatch;
+  });
+  return eligible;
+}
+
+function createOutOfContextPlugin(packPath) {
+  const pack = loadFillInBlankPack(packPath);
+  return {
+    id: 'out_of_context',
+    reducer: outOfContext,
+    allowedPlayerActions: OOC_PLAYER_ACTIONS,
+    allowedHostActions: HOST_ACTION_TYPES,
+    sanitizeMode: (mode) => (mode === 'crowd_vote' ? 'crowd_vote' : 'judge_pick'),
+    selectItems({ room, count, usedIds, db }) {
+      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+      const eligible = filterAgeGatedPool(pack.prompts, { room, allowSpicy });
+      if (eligible.length < count && !allowSpicy) {
+        const fallback = pack.prompts.filter((p) => {
+          const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+          return !isPromptSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+        });
+        const existingIds = new Set(eligible.map((p) => p.id));
+        for (const p of fallback) {
+          if (!existingIds.has(p.id)) eligible.push(p);
+        }
+      }
+      const unseen = eligible.filter((p) => !usedIds.has(p.id));
+      let selected = shuffleArray(unseen).slice(0, count);
+      if (selected.length < count) {
+        if (db && room.hostId && unseen.length === 0) {
+          db.clearUsedPrompts(room.hostId, room.gameId);
+        }
+        const chosenIds = new Set(selected.map((p) => p.id));
+        const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
+        selected = selected.concat(remainder.slice(0, count - selected.length));
+      }
+      return selected;
+    },
+    createGameState({ seats, items, room, voteDurationMs }) {
+      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, seats);
+      const eligibleResponses = filterAgeGatedPool(pack.responses, { room, allowSpicy });
+      if (!allowSpicy && eligibleResponses.length < outOfContext.HAND_SIZE * Math.max(2, seats.length)) {
+        const fallback = pack.responses.filter((r) => {
+          const isRespSpicy = Array.isArray(r.modifiers) && r.modifiers.includes('spicy_18');
+          return !isRespSpicy && Array.isArray(r.tiers) && r.tiers.includes(room.tier);
+        });
+        const existingIds = new Set(eligibleResponses.map((r) => r.id));
+        for (const r of fallback) {
+          if (!existingIds.has(r.id)) eligibleResponses.push(r);
+        }
+      }
+      if (!allowSpicy && eligibleResponses.length < outOfContext.HAND_SIZE) {
+        const safeAnyTier = pack.responses.filter((r) => !(Array.isArray(r.modifiers) && r.modifiers.includes('spicy_18')));
+        const existingIds = new Set(eligibleResponses.map((r) => r.id));
+        for (const r of safeAnyTier) {
+          if (!existingIds.has(r.id)) eligibleResponses.push(r);
+        }
+      }
+      return outOfContext.createInitialState({
+        seats,
+        prompts: items,
+        responses: shuffleArray(eligibleResponses),
+        mode: room.mode,
+        topology: room.topology,
+        tier: room.tier,
+        modifier: room.modifier,
+        totalRounds: room.totalRounds,
+        submitDurationMs: voteDurationMs,
+        judgeDurationMs: voteDurationMs,
+      });
+    },
+  };
+}
+
 function normalizeRoomCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
@@ -114,7 +207,7 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, oocPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
@@ -122,7 +215,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
   const pluginRegistry = Object.assign(
-    { would_you_rather: createWouldYouRatherPlugin(wyrPackPath) },
+    {
+      would_you_rather: createWouldYouRatherPlugin(wyrPackPath),
+      out_of_context: createOutOfContextPlugin(oocPackPath),
+    },
     plugins && typeof plugins === 'object' ? plugins : {}
   );
 

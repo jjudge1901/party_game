@@ -135,6 +135,7 @@
                 <span>Game</span>
                 <select id="launchGameSelect">
                   <option value="would_you_rather">Would You Rather (Ready)</option>
+                  <option value="out_of_context">Out of Context (Fill-in-the-Blank)</option>
                 </select>
               </label>
               <label class="field">
@@ -237,7 +238,7 @@
 
         <div id="boardSpotlightBanner" class="spotlight-banner hidden"></div>
 
-        <div class="dilemma-stage">
+        <div id="wyrDilemmaStage" class="dilemma-stage">
           <div class="dilemma-card option-a glass-panel-strong">
             <div class="option-tag tag-a">OPTION A</div>
             <p id="boardOptionA" class="option-text"></p>
@@ -263,6 +264,14 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div id="oocBoardStage" class="ooc-board-stage hidden">
+          <div class="ooc-prompt-box glass-panel-strong">
+            <span id="oocPickCountPill" class="ooc-pick-pill">PICK 1 CARD</span>
+            <p id="oocPromptCard" class="ooc-prompt-text"></p>
+          </div>
+          <div id="oocEntriesGrid" class="ooc-entries-grid hidden"></div>
         </div>
 
         <div id="boardRevealCallout" class="reveal-callout glass-panel hidden">
@@ -345,6 +354,17 @@
         </div>
       </section>
 
+      <!-- Out of Context Private Hand / Judge Panel -->
+      <section id="oocPhonePanel" class="glass-panel-strong panel-card player-input-card hidden">
+        <div class="player-input-head">
+          <p id="oocPlayerInstruction" class="player-instruction">Pick your card!</p>
+          <span id="oocPlayerTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+        <p id="oocPlayerPromptPreview" class="ooc-phone-prompt"></p>
+        <div id="oocPlayerCardList" class="ooc-hand-list"></div>
+        <button id="oocSubmitCardsBtn" type="button" class="btn-primary btn-lg hidden" disabled>Submit Card</button>
+      </section>
+
       <!-- Eyes-Up "LOOK UP!" Blackout Overlay (Living Room idle lock) -->
       <section id="lookUpScreen" class="lookup-blackout hidden" aria-live="polite">
         <div class="lookup-content">
@@ -366,6 +386,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/arcade-config.js"></script>
   <script src="/arcade/wyrRenderer.js"></script>
+  <script src="/arcade/oocRenderer.js"></script>
   <script src="/arcade/arcade.js"></script>
 </body>
 </html>

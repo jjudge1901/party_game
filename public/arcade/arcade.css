@@ -1088,3 +1088,134 @@ button, a.btn-ghost {
     padding: var(--space-sm) var(--space-md) var(--space-xl);
   }
 }
+
+/* ─── Out of Context (T7) Board & Phone Hand Styles ─── */
+.ooc-board-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+}
+
+.ooc-prompt-box {
+  padding: 1.75rem 2rem;
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.ooc-pick-pill {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  background: rgba(242, 182, 50, 0.18);
+  border: 1px solid rgba(242, 182, 50, 0.55);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.ooc-jj-badge {
+  background: rgba(242, 182, 50, 0.24);
+  border-color: rgba(242, 182, 50, 0.8);
+  color: #fef08a;
+}
+
+.ooc-prompt-text {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.ooc-blank {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border-bottom: 3px solid #f2b632;
+  color: #fde68a;
+}
+
+.ooc-entries-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-md);
+}
+
+.ooc-entry-card {
+  padding: 1.15rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ooc-entry-card.ooc-entry-winner {
+  border-color: #f2b632;
+  box-shadow: 0 0 0 2px rgba(242, 182, 50, 0.35);
+}
+
+.ooc-entry-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  margin-bottom: 0.45rem;
+}
+
+.ooc-entry-text {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.ooc-phone-prompt {
+  font-weight: 700;
+  margin: 0.25rem 0 0.75rem;
+  color: #e2e8f0;
+}
+
+.ooc-hand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+
+.ooc-hand-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ooc-hand-card.selected {
+  background: rgba(242, 182, 50, 0.2);
+  border-color: #f2b632;
+}
+
+.ooc-hand-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ooc-pick-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-full);
+  background: #f2b632;
+  color: #0b0c10;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
