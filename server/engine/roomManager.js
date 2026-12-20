@@ -696,6 +696,8 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const seat = typeof seatId === 'string' ? room.seats.get(seatId) : null;
     const validToken = Boolean(
       seat &&
+      !seat.kicked &&
+      typeof seat.reconnectToken === 'string' &&
       typeof reconnectToken === 'string' &&
       reconnectToken.length > 0 &&
       constantTimeEquals(reconnectToken, seat.reconnectToken)
@@ -880,6 +882,8 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         room.seats.delete(targetSeatId);
       } else {
         seat.connected = false;
+        seat.kicked = true;
+        seat.reconnectToken = null;
         seat.socketId = null;
       }
       emitChannels(room);
