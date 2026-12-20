@@ -263,7 +263,10 @@
         state.roomCode = null;
         state.seatId = null;
         state.reconnectToken = null;
+        state.privateState = null;
+        state.publicState = null;
         clearSavedSeat();
+        syncCountdownLoop();
         showMainScreen('entry');
       }
       showToast(err.error || 'Action failed.');
