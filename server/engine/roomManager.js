@@ -835,7 +835,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    const nextState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    if (nextState === room.gameState) return { ok: true, room };
+    room.gameState = nextState;
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
@@ -856,7 +858,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Seat is not a bot.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
+    const nextState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
+    if (nextState === room.gameState) return { ok: true, room };
+    room.gameState = nextState;
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
@@ -923,7 +927,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const sanitizedAction = typeof plugin.sanitizeHostAction === 'function'
       ? plugin.sanitizeHostAction(action)
       : { type: action.type };
-    room.gameState = plugin.reducer.applyAction(room.gameState, sanitizedAction);
+    const nextState = plugin.reducer.applyAction(room.gameState, sanitizedAction);
+    if (nextState === room.gameState) return { ok: true, room };
+    room.gameState = nextState;
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
