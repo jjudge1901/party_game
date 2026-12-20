@@ -94,11 +94,15 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
 
         // Deterministic-feeling varied split so rooms show engaging debates
         const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
-        roomManager.applyBotAction({
-          roomCode,
-          seatId: botSeatId,
-          action: { type: 'VOTE', choice: pick },
-        });
+        try {
+          roomManager.applyBotAction({
+            roomCode,
+            seatId: botSeatId,
+            action: { type: 'VOTE', choice: pick },
+          });
+        } catch (err) {
+          console.error(`[DemoSandbox] Bot vote timer error in room ${roomCode}:`, err && err.message ? err.message : err);
+        }
       }, waitMs);
       if (typeof timer.unref === 'function') timer.unref();
       meta.timers.add(timer);

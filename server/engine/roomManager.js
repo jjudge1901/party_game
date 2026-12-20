@@ -256,10 +256,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       const current = rooms.get(room.code);
       if (!current || !current.gameState) return;
       if (current.gameState.phase !== expectedPhase || current.gameState.phaseEndsAt !== endsAt) return;
-      const plugin = getPlugin(current.gameId);
-      current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
-      syncRoomTimer(current);
-      emitChannels(current);
+      try {
+        const plugin = getPlugin(current.gameId);
+        current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
+        syncRoomTimer(current);
+        emitChannels(current);
+      } catch (err) {
+        console.error(`[RoomManager] Timer callback error in room ${room.code}:`, err && err.message ? err.message : err);
+      }
     }, delayMs);
     if (typeof timer.unref === 'function') timer.unref();
     roomTimers.set(room.code, timer);
@@ -430,7 +434,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         mcControlState: mcPayload,
       };
       for (const listener of channelListeners) {
-        listener(snapshot);
+        try {
+          listener(snapshot);
+        } catch (err) {
+          console.error(`[RoomManager] Channel listener error in room ${room.code}:`, err && err.message ? err.message : err);
+        }
       }
     }
   }
