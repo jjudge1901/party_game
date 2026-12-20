@@ -209,6 +209,7 @@
 
   function connectSocket() {
     if (state.socket) {
+      if (typeof state.socket.removeAllListeners === 'function') state.socket.removeAllListeners();
       state.socket.disconnect();
     }
     const socket = window.io('/arcade', { transports: ['websocket', 'polling'] });
@@ -822,31 +823,37 @@
     }
     if ($('bbMcOpenBuzzBtn')) {
       $('bbMcOpenBuzzBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'OPEN_BUZZ' } });
       });
     }
     if ($('bbMcJudgeCorrectBtn')) {
       $('bbMcJudgeCorrectBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: true } });
       });
     }
     if ($('bbMcJudgeWrongBtn')) {
       $('bbMcJudgeWrongBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: false } });
       });
     }
     if ($('bbMcRevealBtn')) {
       $('bbMcRevealBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'REVEAL_CLUE' } });
       });
     }
     if ($('bbMcBackBoardBtn')) {
       $('bbMcBackBoardBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'RETURN_TO_BOARD' } });
       });
     }
     if ($('bbMcEndGameBtn')) {
       $('bbMcEndGameBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
         state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'END_GAME' } });
       });
     }
