@@ -253,8 +253,8 @@
           matchedCandidate: llmResult.correct ? answer : null,
         };
       }
-    } catch {
-      // Fall back cleanly to deterministic Stage 2 result
+    } catch (err) {
+      console.warn('[HybridJudge] Stage 3 LLM judge failed; falling back to local verdict:', err && err.message ? err.message : err);
     }
     return local;
   }
