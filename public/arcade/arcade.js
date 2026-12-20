@@ -39,6 +39,7 @@
     privateState: null,
     mcState: null,
     passAroundSelectedSeatId: null,
+    lastHostPhase: null,
   };
 
   function showToast(message, isOk = false) {
@@ -408,6 +409,9 @@
     const inLobby = pub.status === 'LOBBY';
     const isGameOver = Boolean(pub.game && pub.game.phase === 'GAME_OVER');
     const inGame = !inLobby && !isGameOver;
+    const currentPhase = inLobby ? 'LOBBY' : (pub.game ? pub.game.phase : null);
+    const prevPhase = state.lastHostPhase;
+    state.lastHostPhase = currentPhase;
 
     $('hostLobbyStage').classList.toggle('hidden', !inLobby);
     $('hostGameStage').classList.toggle('hidden', !inGame);
@@ -447,7 +451,9 @@
 
     if (isGameOver && pub.game) {
       $('hostLeaderboardList').innerHTML = renderer.renderLeaderboardHtml(pub.game.leaderboard, escapeHtml);
-      if (audio && typeof audio.playHighScoreArpeggio === 'function') audio.playHighScoreArpeggio();
+      if (prevPhase !== 'GAME_OVER' && audio && typeof audio.playHighScoreArpeggio === 'function') {
+        audio.playHighScoreArpeggio();
+      }
       return;
     }
 
