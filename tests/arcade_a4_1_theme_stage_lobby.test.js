@@ -282,3 +282,44 @@ test('G3: roomManager createRoom and updateRoomConfig normalize totalRounds to o
   assert.equal(updatedLow.ok, true);
   assert.equal(updatedLow.room.totalRounds, 3, 'updateRoomConfig must normalize 2 to odd 3');
 });
+
+test('G4: Entrance Floor parallax resets cleanly on pointerleave', () => {
+  const els = new Map();
+  function makeEl(id) {
+    const classes = new Set();
+    const listeners = new Map();
+    const el = {
+      id,
+      style: {},
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1000, height: 500 }; },
+      classList: {
+        toggle(c, force) { const on = force === undefined ? !classes.has(c) : Boolean(force); if (on) classes.add(c); else classes.delete(c); },
+        remove(c) { classes.delete(c); },
+        add(c) { classes.add(c); },
+      },
+      setAttribute() {},
+      addEventListener(ev, fn) { listeners.set(ev, fn); },
+      trigger(ev, payload) { const fn = listeners.get(ev); if (fn) fn(payload); },
+    };
+    els.set(id, el);
+    return el;
+  }
+  const stageEl = makeEl('djEntranceStage');
+  const camEl = makeEl('djStageCamera');
+  makeEl('arcadeAppShell');
+  const fakeDoc = {
+    documentElement: { setAttribute() {} },
+    getElementById: (id) => els.get(id) || null,
+    addEventListener() {},
+  };
+
+  const ctrl = arcadeStage.createStageController({ document: fakeDoc });
+  ctrl.setLite(false);
+  ctrl.init({ pathname: '/arcade' });
+
+  stageEl.trigger('pointermove', { clientX: 900, clientY: 100 });
+  assert.notEqual(camEl.style.transform, 'translate3d(0, 0, 0) scale(1)', 'pointermove should shift camera parallax');
+
+  stageEl.trigger('pointerleave', {});
+  assert.equal(camEl.style.transform, 'translate3d(0, 0, 0) scale(1)', 'pointerleave must recenter camera parallax');
+});
