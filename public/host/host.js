@@ -1986,7 +1986,7 @@
         setQuestionStatusBanner('🏁 Board complete! Gold tiles show missed correct answers.');
         return;
       }
-      const tile = document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]');
+      const tile = Number.isInteger(data.optionIndex) ? document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]') : null;
       if (tile) {
         tile.classList.add(data.correct ? 'selected-correct' : 'selected-incorrect');
       }

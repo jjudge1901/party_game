@@ -1754,7 +1754,7 @@
       return;
     }
 
-    var btn = dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]');
+    var btn = Number.isInteger(data.optionIndex) ? dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]') : null;
     if (btn) {
       btn.classList.remove('grab-bag-btn--disabled');
       btn.classList.add('grab-bag-btn--picked');

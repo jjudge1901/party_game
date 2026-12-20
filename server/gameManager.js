@@ -1663,6 +1663,7 @@ class GameManager {
     const roundModule = roundTypeModules[roundData.roundType];
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
     if (!questionData) return;
+    if (!Number.isInteger(optionIndex) || !Array.isArray(questionData.allOptions) || optionIndex < 0 || optionIndex >= questionData.allOptions.length) return;
 
     const scoreResult = roundModule.scoreAnswer(optionIndex, questionData, 0);
     pickedIndices.add(optionIndex);
