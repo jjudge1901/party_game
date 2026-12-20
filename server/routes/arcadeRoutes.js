@@ -202,11 +202,15 @@ function registerArcadeRoutes(app, {
     return res.json({ ok: true });
   });
 
-  // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
+  // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes server-only packs like jeopardyPack.json, *.sqlite*, or unauthenticated spicy_18)
+  const CAR_MODE_PUBLIC_PACKS = new Set(['wouldYouRatherPack.json', 'triviaPack.json']);
   app.get('/api/packs/:file', async (req, res) => {
     const fileName = String(req.params.file || '');
     if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
       return res.status(400).json({ error: 'Invalid pack filename.' });
+    }
+    if (!CAR_MODE_PUBLIC_PACKS.has(fileName)) {
+      return res.status(404).json({ error: 'Pack not found.' });
     }
     const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
     let raw;
