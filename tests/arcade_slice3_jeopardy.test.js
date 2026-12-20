@@ -190,7 +190,7 @@ test('T5 Buzzer Blitz reducer: wrong answer deducts points and reopens buzzers f
   state = jeopardy.applyAction(state, { type: 'SELECT_CLUE', seatId: 's1', categoryIndex: 0, clueIndex: 1 }, 30100);
   assert.equal(state.phase, jeopardy.PHASES.BUZZ_OPEN);
 
-  state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's1' }, 30200);
+  state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's1', nonce: state.buzzNonce }, 30200);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: false }, 30300);
   assert.equal(state.scores.s1, -200);
   assert.equal(state.phase, jeopardy.PHASES.BUZZ_OPEN);
@@ -200,7 +200,7 @@ test('T5 Buzzer Blitz reducer: wrong answer deducts points and reopens buzzers f
   assert.equal(state.phase, jeopardy.PHASES.BUZZ_OPEN);
 
   // s2 buzzes and misses -> all seats attempted -> CLUE_REVEAL
-  state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's2' }, 30500);
+  state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's2', nonce: state.buzzNonce }, 30500);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: false }, 30600);
   assert.equal(state.scores.s2, -200);
   assert.equal(state.phase, jeopardy.PHASES.CLUE_REVEAL);
@@ -244,7 +244,7 @@ test('T5 RoomManager integration: creates Buzzer Blitz room, enforces 3-channel 
   assert.ok(mcBeforeJudge.game.activeClueAnswer.answer);
   assert.equal(pubBeforeJudge.game.activeClue.revealedAnswer, null);
 
-  assert.equal(rm.applyPlayerAction({ socketId: p1Sock.id, roomCode: code, action: { type: 'BUZZ' } }).ok, true);
+  assert.equal(rm.applyPlayerAction({ socketId: p1Sock.id, roomCode: code, action: { type: 'BUZZ', nonce: started.room.gameState.buzzNonce } }).ok, true);
   assert.equal(rm.applyHostAction({ socketId: hostSock.id, roomCode: code, action: { type: 'JUDGE_ANSWER', correct: true } }).ok, true);
 
   assert.equal(started.room.gameState.phase, jeopardy.PHASES.CLUE_REVEAL);

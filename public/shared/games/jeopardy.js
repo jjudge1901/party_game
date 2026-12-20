@@ -490,7 +490,7 @@
       }
 
       if (state.phase !== PHASES.BUZZ_OPEN) return state;
-      if (action.nonce && state.buzzNonce && action.nonce !== state.buzzNonce) return state;
+      if (state.buzzNonce && action.nonce !== state.buzzNonce) return state;
 
       const lockoutUntil = state.buzzLockouts[seat.seatId] || 0;
       if (now < lockoutUntil) return state;
