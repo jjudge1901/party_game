@@ -829,7 +829,8 @@ class GameManager {
           const judgment = await geminiClient.judgeAnswer(
             questionData.question,
             questionData.answer,
-            rawAnswer
+            rawAnswer,
+            this.difficulty
           );
           return { playerId, player, answerData, judgment };
         } catch (err) {
