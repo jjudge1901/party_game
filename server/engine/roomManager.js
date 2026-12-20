@@ -22,6 +22,7 @@ const {
   shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
+const jeopardy = require('../../public/shared/games/jeopardy');
 const { constantTimeEquals, createRateLimiter } = require('../auth');
 
 const MAX_ROOMS = 25;
@@ -31,11 +32,37 @@ const DEMO_ROOM_TTL_MS = 10 * 60 * 1000; // 10 minutes idle TTL for /demo rooms
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
 const PLAYER_ACTION_TYPES = new Set(['VOTE']);
 const HOST_ACTION_TYPES = new Set(['REVEAL_NOW', 'NEXT_ROUND', 'END_GAME', 'TIMER_EXPIRED']);
+const JEOPARDY_PLAYER_ACTIONS = new Set([
+  'SELECT_CLUE',
+  'SUBMIT_WAGER',
+  'BUZZ',
+  'SUBMIT_ANSWER',
+  'USE_HINT',
+  'PHONE_A_FRIEND',
+]);
+const JEOPARDY_HOST_ACTIONS = new Set([
+  'SELECT_CLUE',
+  'SUBMIT_WAGER',
+  'OPEN_BUZZ',
+  'JUDGE_ANSWER',
+  'REVEAL_CLUE',
+  'REVEAL_NOW',
+  'RETURN_TO_BOARD',
+  'NEXT_ROUND',
+  'END_GAME',
+  'TIMER_EXPIRED',
+]);
 
 function loadWouldYouRatherPack(packPath) {
   const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
   const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
   return Array.isArray(parsed.prompts) ? parsed.prompts : [];
+}
+
+function loadJeopardyPack(packPath) {
+  const target = packPath || path.join(__dirname, '..', '..', 'data', 'jeopardyPack.json');
+  const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+  return Array.isArray(parsed.boards) ? parsed.boards : [];
 }
 
 function getSocketById(namespace, socketId) {
@@ -101,6 +128,58 @@ function createWouldYouRatherPlugin(packPath) {
   };
 }
 
+function createJeopardyPlugin(packPath) {
+  const boards = loadJeopardyPack(packPath);
+  return {
+    id: 'jeopardy',
+    reducer: jeopardy,
+    allowedPlayerActions: JEOPARDY_PLAYER_ACTIONS,
+    allowedHostActions: JEOPARDY_HOST_ACTIONS,
+    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'host_mc'),
+    sanitizeHostAction: (action) => {
+      const clean = { type: action.type };
+      if (action.type === 'SELECT_CLUE') {
+        clean.categoryIndex = parseSafeNumber(action.categoryIndex, -1);
+        clean.clueIndex = parseSafeNumber(action.clueIndex, -1);
+      } else if (action.type === 'JUDGE_ANSWER') {
+        clean.correct = Boolean(action.correct);
+      } else if (action.type === 'SUBMIT_WAGER') {
+        clean.amount = parseSafeNumber(action.amount, 100);
+      }
+      return clean;
+    },
+    selectItems({ room, usedIds, db }) {
+      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+      let eligible = boards.filter((b) => {
+        const isBoardSpicy = Array.isArray(b.modifiers) && b.modifiers.includes('spicy_18');
+        if (isBoardSpicy && !allowSpicy) return false;
+        return Array.isArray(b.tiers) && b.tiers.includes(room.tier);
+      });
+      if (eligible.length === 0) {
+        eligible = boards.filter((b) => !(Array.isArray(b.modifiers) && b.modifiers.includes('spicy_18')));
+      }
+      const unseen = eligible.filter((b) => !usedIds.has(b.id));
+      if (unseen.length > 0) {
+        return [shuffleArray(unseen)[0]];
+      }
+      if (db && room.hostId && eligible.length > 0) {
+        db.clearUsedPrompts(room.hostId, room.gameId);
+      }
+      return eligible.length > 0 ? [shuffleArray(eligible)[0]] : [];
+    },
+    createGameState({ seats, items, room }) {
+      return jeopardy.createInitialState({
+        seats,
+        board: items[0],
+        mode: room.mode,
+        topology: room.topology,
+        tier: room.tier,
+        modifier: room.modifier,
+      });
+    },
+  };
+}
+
 function normalizeRoomCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
@@ -114,7 +193,7 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, jeopardyPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
@@ -122,7 +201,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
   const pluginRegistry = Object.assign(
-    { would_you_rather: createWouldYouRatherPlugin(wyrPackPath) },
+    {
+      would_you_rather: createWouldYouRatherPlugin(wyrPackPath),
+      jeopardy: createJeopardyPlugin(jeopardyPackPath),
+    },
     plugins && typeof plugins === 'object' ? plugins : {}
   );
 
@@ -823,7 +905,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (!action || typeof action !== 'object' || !allowedHostActions.has(action.type)) {
       return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for Host MC controls.' };
     }
-    room.gameState = plugin.reducer.applyAction(room.gameState, { type: action.type });
+    const sanitizedAction = typeof plugin.sanitizeHostAction === 'function'
+      ? plugin.sanitizeHostAction(action)
+      : { type: action.type };
+    room.gameState = plugin.reducer.applyAction(room.gameState, sanitizedAction);
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };

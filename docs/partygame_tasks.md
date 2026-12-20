@@ -5,9 +5,9 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-19
+updated: 2026-12-20
 tool:    antigravity
-r_id:    R51
+r_id:    R1
 spec:    docs/partygame_spec.md
 asana:   unlinked
 ---
@@ -19,7 +19,7 @@ asana:   unlinked
 - [x] **T2** (`709c3fe`) — [2026-11-29] | Feature | Speed follow-up: Build offline content-pack generator/validator CLI (`scripts/generate_packs.js`) to bulk-author and pre-verify Trivia, Jeopardy, Would You Rather, CAH/Apples-to-Apples, Taboo, Werewolf, and 221B packs.
 - [x] **T3** (`266feef`) — [2026-11-29] | Feature | Range #1 (Wave 1 — Lifelines): Implement Mario-Kart rubber-band Hint & Co-op Phone-a-Friend token replenishment for trailing/`family_k5`/`family_5_12` players, awarding a shared helper bonus instead of taxing trailing scores.
 - [x] **T4** (`66a55b8`) — [2026-11-29] | Feature | Range #2 (Wave 1 — Car Mode Audio): Implement radio-show `speechSynthesis` pacing for CarPlay/Bluetooth (audio stingers, clear pause before options, hands-free voice cadence).
-- [ ] **T5** — [2026-12-19] | Feature | Wave 1 — **`Buzzer Blitz`** (`public/shared/games/jeopardy.js`, Slice 3): 5×4 / 5×5 trivia grid, `Double J` (`JJ` logo flash + `"Wager up!"`), eyes-up buzzer gating, private `mcControlState` Host MC Judge view (`Correct`/`Wrong`), and `hybridJudge` auto-judge fallback.
+- [x] **T5** — [2026-12-20] | Feature | Wave 1 — **`Buzzer Blitz`** (`public/shared/games/jeopardy.js`, Slice 3): 5×4 / 5×5 trivia grid, `Double J` (`JJ` logo flash + `"Wager up!"`), eyes-up buzzer gating, private `mcControlState` Host MC Judge view (`Correct`/`Wrong`), and `hybridJudge` auto-judge fallback. *(Verified `261/261` tests, `verify_packs.js` `0` errors, live browser check `0` console errors, and fresh-context 2-axis review.)*
 - [ ] **T6** — [2026-12-19] | Feature | Wave 2 — **`The Sherlock File`**: deterministic mystery game plugin with classroom "jigsaw" split clues across players/pods (`Range #3`) and `JJ` 2× bonus mechanic.
 - [ ] **T7** — [2026-12-19] | Feature | Wave 2 — **`Out of Context`**: fill-in-the-blank party game plugin (family `weird_wild` + server-gated `spicy_18` curated packs) with `JJ` 2× bonus mechanic.
 - [ ] **T8** — [2026-12-19] | Feature | Wave 3 — **`Don't Say It!`**: team forbidden-word party game plugin with buzzer/skip controls and `JJ` 2× bonus mechanic.
