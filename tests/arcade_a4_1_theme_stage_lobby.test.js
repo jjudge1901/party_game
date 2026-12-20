@@ -210,3 +210,57 @@ test('G1: playHighScoreArpeggio fires once per GAME_OVER transition, not on repe
   await Promise.resolve();
   assert.equal(arpeggioCalls, 1, 'Repeated GAME_OVER renders must NOT replay high-score arpeggio');
 });
+
+test('G2: keyboard Enter and Space activate focused SVG [data-cabinet] hitboxes', () => {
+  const els = new Map();
+  function makeEl(id) {
+    const classes = new Set();
+    const listeners = new Map();
+    const el = {
+      id,
+      style: {},
+      classList: {
+        toggle(c, force) { const on = force === undefined ? !classes.has(c) : Boolean(force); if (on) classes.add(c); else classes.delete(c); },
+        remove(c) { classes.delete(c); },
+        add(c) { classes.add(c); },
+      },
+      setAttribute() {},
+      addEventListener(ev, fn) { listeners.set(ev, fn); },
+      trigger(ev, payload) { const fn = listeners.get(ev); if (fn) fn(payload); },
+    };
+    els.set(id, el);
+    return el;
+  }
+  const stageEl = makeEl('djEntranceStage');
+  makeEl('arcadeAppShell');
+  makeEl('djStageCamera');
+  const fakeDoc = {
+    documentElement: { setAttribute() {} },
+    getElementById: (id) => els.get(id) || null,
+    addEventListener() {},
+  };
+
+  const entered = [];
+  const ctrl = arcadeStage.createStageController({
+    document: fakeDoc,
+    onEnterCabinet: (id) => entered.push(id),
+  });
+  ctrl.setLite(true);
+  ctrl.init({ pathname: '/arcade' });
+
+  let prevented = 0;
+  const fakeHitbox = {
+    tagName: 'g',
+    dataset: { cabinet: 'would_you_rather' },
+    closest(sel) { return sel === '[data-cabinet]' ? this : null; },
+  };
+
+  stageEl.trigger('keydown', { key: 'Enter', target: fakeHitbox, preventDefault() { prevented += 1; } });
+  assert.deepEqual(entered, ['would_you_rather'], 'Enter on focused SVG hitbox must trigger walkUpToCabinet');
+  assert.equal(prevented, 1, 'Enter on SVG hitbox must call preventDefault');
+
+  ctrl.returnToEntrance();
+  stageEl.trigger('keydown', { key: ' ', target: fakeHitbox, preventDefault() { prevented += 1; } });
+  assert.deepEqual(entered, ['would_you_rather', 'would_you_rather'], 'Space on focused SVG hitbox must trigger walkUpToCabinet');
+  assert.equal(prevented, 2, 'Space on SVG hitbox must call preventDefault');
+});

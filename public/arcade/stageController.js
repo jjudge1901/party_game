@@ -276,6 +276,16 @@
           walkUpToCabinet(hit.dataset.cabinet);
         });
 
+        stageEl.addEventListener('keydown', (ev) => {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          const hit = ev.target && typeof ev.target.closest === 'function'
+            ? ev.target.closest('[data-cabinet]')
+            : null;
+          if (!hit || (hit.tagName || '').toUpperCase() === 'BUTTON') return;
+          ev.preventDefault();
+          walkUpToCabinet(hit.dataset.cabinet);
+        });
+
         // Subtle pointer parallax (+/- 1.5%) when in ENTRANCE and motion allowed
         stageEl.addEventListener('pointermove', (ev) => {
           if (currentState !== STATES.ENTRANCE || lite || prefersReducedMotion()) return;
