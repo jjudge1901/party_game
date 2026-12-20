@@ -9,7 +9,11 @@
 
   const cfg = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
+  const audio = window.ArcadeAudio || null;
+  const stageMod = window.ArcadeStage || null;
   const {
+    BRAND_LABELS,
+    sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
     TOPOLOGIES,
@@ -20,6 +24,7 @@
   } = cfg;
 
   const $ = (id) => document.getElementById(id);
+  let stageCtrl = null;
 
   const state = {
     socket: null,
@@ -106,6 +111,9 @@
     $('entryScreen').classList.toggle('hidden', name !== 'entry');
     $('hostRoomScreen').classList.toggle('hidden', name !== 'host');
     $('playerRoomScreen').classList.toggle('hidden', name !== 'player');
+    if (name !== 'entry' && stageCtrl && typeof stageCtrl.enterTakeover === 'function') {
+      stageCtrl.enterTakeover();
+    }
   }
 
   function setAuthMode(mode) {
@@ -277,6 +285,7 @@
       $('playerAvatarBadge').textContent = payload.emoji || '🎮';
       $('playerNameBadge').textContent = payload.name || 'Player';
       $('playerRoomCodeBadge').textContent = payload.roomCode;
+      if (audio && typeof audio.playCoinDrop === 'function') audio.playCoinDrop();
       showMainScreen('player');
     });
 
@@ -406,6 +415,19 @@
     $('hostReturnLobbyBtn').classList.toggle('hidden', inLobby);
 
     if (inLobby) {
+      const lobbyCodeEl = $('hostLobbyCodeDisplay');
+      if (lobbyCodeEl) lobbyCodeEl.textContent = pub.roomCode;
+      const lobbyGameEl = $('hostLobbyGameLabel');
+      if (lobbyGameEl) {
+        const gameName = (BRAND_LABELS && BRAND_LABELS.games && BRAND_LABELS.games[pub.gameId]) || 'Split Decision';
+        lobbyGameEl.textContent = gameName.toUpperCase();
+      }
+      const lobbyRoundsEl = $('hostLobbyRoundsLabel');
+      const activeRounds = sanitizeRounds ? sanitizeRounds(pub.totalRounds, 5) : (pub.totalRounds || 5);
+      if (lobbyRoundsEl) lobbyRoundsEl.textContent = `${activeRounds} ROUNDS`;
+
+      syncOperatorSidebar(pub, activeRounds);
+
       $('hostSeatCount').textContent = String(pub.seats.length);
       $('hostStartGameBtn').disabled = !(mc && mc.canStart);
       if (pub.seats.length === 0) {
@@ -416,7 +438,7 @@
             ${s.isBot ? '' : `<button type="button" class="seat-kick-btn" data-kick-seat="${escapeHtml(s.seatId)}" title="Remove player" aria-label="Remove ${escapeHtml(s.name)}">×</button>`}
             <div class="seat-emoji">${escapeHtml(s.emoji)}</div>
             <div class="seat-name">${escapeHtml(s.name)}</div>
-            <div class="seat-tier">${escapeHtml((KNOWLEDGE_TIERS[s.tier] || {}).shortLabel || s.tier)}${s.connected ? '' : ' · offline'}</div>
+            <div class="seat-tier dj-seat-status-row"><span class="dj-led-dot${s.connected ? '' : ' offline'}" aria-hidden="true"></span>${escapeHtml((KNOWLEDGE_TIERS[s.tier] || {}).shortLabel || s.tier)}${s.connected ? ' · READY' : ' · offline'}</div>
           </div>`
         )).join('');
       }
@@ -425,6 +447,7 @@
 
     if (isGameOver && pub.game) {
       $('hostLeaderboardList').innerHTML = renderer.renderLeaderboardHtml(pub.game.leaderboard, escapeHtml);
+      if (audio && typeof audio.playHighScoreArpeggio === 'function') audio.playHighScoreArpeggio();
       return;
     }
 
@@ -472,6 +495,38 @@
         $('passAroundButtons').classList.toggle('hidden', !state.passAroundSelectedSeatId || lockedSet.has(state.passAroundSelectedSeatId));
       }
     }
+  }
+
+  function syncOperatorSidebar(pub, activeRounds) {
+    const syncGroup = (groupId, attr, currentVal, disabledCheck) => {
+      const group = $(groupId);
+      if (!group || typeof group.querySelectorAll !== 'function') return;
+      group.querySelectorAll('button').forEach((btn) => {
+        const val = btn.dataset ? btn.dataset[attr] : null;
+        btn.classList.toggle('active', String(val) === String(currentVal));
+        if (typeof disabledCheck === 'function') {
+          btn.disabled = Boolean(disabledCheck(val));
+        }
+      });
+    };
+    syncGroup('opRoundsGroup', 'opRounds', activeRounds);
+    syncGroup('opTierGroup', 'opTier', pub.tier);
+    syncGroup('opModifierGroup', 'opModifier', pub.modifier, (val) => val === 'spicy_18' && !pub.spicyAllowed);
+    syncGroup('opModeGroup', 'opMode', pub.mode);
+  }
+
+  function sendOperatorConfigUpdate(patch) {
+    if (!state.socket || !state.roomCode) return;
+    if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
+    state.socket.emit(
+      ARCADE_EVENTS.UPDATE_ROOM_CONFIG,
+      Object.assign({ roomCode: state.roomCode }, patch),
+      (ack) => {
+        if (ack && !ack.ok) {
+          showToast(ack.error || 'Could not update cabinet setting.');
+        }
+      }
+    );
   }
 
   function renderPlayerRoom() {
@@ -604,7 +659,7 @@
         topology: $('launchTopologySelect').value,
         tier: $('launchTierSelect').value,
         modifier: $('launchModifierSelect').value,
-        totalRounds: Number($('launchRoundsSelect').value),
+        totalRounds: sanitizeRounds ? sanitizeRounds($('launchRoundsSelect').value, 5) : Number($('launchRoundsSelect').value),
       }, (ack) => {
         if (!ack || !ack.ok) {
           showToast((ack && ack.error) || 'Could not create room.');
@@ -615,6 +670,7 @@
         if (ack.hostToken) {
           saveHost({ roomCode: ack.roomCode, hostToken: ack.hostToken });
         }
+        if (audio && typeof audio.playCoinDrop === 'function') audio.playCoinDrop();
         showMainScreen('host');
         if (state.publicState) scheduleRender();
         loadRoomQr(ack.roomCode);
@@ -660,8 +716,26 @@
     });
 
     $('hostStartGameBtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       state.socket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });
     });
+
+    const opSidebar = $('hostOperatorSidebar');
+    if (opSidebar && typeof opSidebar.addEventListener === 'function') {
+      opSidebar.addEventListener('click', (ev) => {
+        const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button') : null;
+        if (!btn || btn.disabled || !btn.dataset) return;
+        if (btn.dataset.opRounds) {
+          sendOperatorConfigUpdate({ totalRounds: sanitizeRounds ? sanitizeRounds(btn.dataset.opRounds, 5) : Number(btn.dataset.opRounds) });
+        } else if (btn.dataset.opTier) {
+          sendOperatorConfigUpdate({ tier: btn.dataset.opTier });
+        } else if (btn.dataset.opModifier) {
+          sendOperatorConfigUpdate({ modifier: btn.dataset.opModifier });
+        } else if (btn.dataset.opMode) {
+          sendOperatorConfigUpdate({ mode: btn.dataset.opMode });
+        }
+      });
+    }
 
     $('hostSeatsGrid').addEventListener('click', (ev) => {
       const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-kick-seat]') : null;
@@ -726,8 +800,44 @@
       $('joinCodeInput').value = match[1].toUpperCase();
       switchEntryTab('join');
       $('joinNameInput').focus();
+    } else if (location.hash === '#join') {
+      switchEntryTab('join');
     } else {
       switchEntryTab('host');
+    }
+
+    if (stageMod && typeof stageMod.createStageController === 'function') {
+      stageCtrl = stageMod.createStageController({
+        document,
+        audio,
+        canReturnToFloor: () => state.role === null,
+        onNavigateNav: (tab) => switchEntryTab(tab === 'join' ? 'join' : 'host'),
+        onEnterCabinet: (cabinetId) => {
+          if (cabinetId === 'buzzer_blitz') {
+            showToast('Buzzer Blitz cabinet is COMING SOON (Wave 1 · T5)!');
+            return;
+          }
+          if (cabinetId === 'wedge_wars') {
+            if (state.authInfo && state.authInfo.cloudMode) {
+              showToast('Wedge Wars TV is LAN-only in cloud mode — launch Split Decision or try /demo!');
+              switchEntryTab('host');
+              return;
+            }
+            if (typeof location !== 'undefined' && location.assign) {
+              location.assign('/wedge-wars/tv');
+            }
+            return;
+          }
+          $('launchGameSelect').value = 'would_you_rather';
+          switchEntryTab('host');
+        },
+      });
+      stageCtrl.init({
+        pathname: location.pathname || '',
+        hash: location.hash || '',
+        hasSavedHost: Boolean(loadSavedHost()),
+        hasSavedSeat: Boolean(loadSavedSeat()),
+      });
     }
   }
 
