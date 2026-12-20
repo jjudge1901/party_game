@@ -46,19 +46,19 @@ function loadServiceWorker({ fetchImpl, initialCache = {}, existingCacheNames = 
   return { listeners, cacheStore, deletedCaches, putKeys, swSrc };
 }
 
-test('Blind M7: sw.js bumps cache version, evicts legacy v1 cache on activate, and bypasses /arcade & /demo', async () => {
+test('Blind M7: sw.js bumps cache version, evicts legacy caches on activate, and bypasses /arcade & /demo', async () => {
   const { listeners, deletedCaches, swSrc } = loadServiceWorker({
-    existingCacheNames: ['game-arcade-car-v1', 'game-arcade-car-v3'],
+    existingCacheNames: ['game-arcade-car-v1', 'game-arcade-car-v3', 'game-arcade-car-v4'],
     fetchImpl: async () => ({ status: 200, type: 'basic', redirected: false, headers: { get: () => '' }, clone() { return this; } }),
   });
 
   assert.equal(swSrc.includes("CACHE_NAME = 'game-arcade-car-v1'"), false, 'Cache name must be bumped past v1');
 
-  // Activate evicts legacy v1 cache while keeping current v3 cache
+  // Activate evicts legacy caches while keeping current v4 cache
   let activatePromise = null;
   listeners.get('activate')({ waitUntil(p) { activatePromise = p; } });
   await activatePromise;
-  assert.deepEqual(deletedCaches, ['game-arcade-car-v1']);
+  assert.deepEqual(deletedCaches, ['game-arcade-car-v1', 'game-arcade-car-v3']);
 
   // Live WebSocket & auth paths bypass SW completely
   const onFetch = listeners.get('fetch');

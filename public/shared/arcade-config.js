@@ -139,6 +139,35 @@
     ERROR: 'arcade:error',
   });
 
+  const BRAND_LABELS = Object.freeze({
+    platform: "Double J's Arcade",
+    tagline: 'Retro 1980s Multiplayer Party Arcade',
+    games: Object.freeze({
+      would_you_rather: 'Split Decision',
+      wedge_wars: 'Wedge Wars',
+      buzzer_blitz: 'Buzzer Blitz',
+      sherlock_file: 'The Sherlock File',
+      out_of_context: 'Out of Context',
+      dont_say_it: "Don't Say It!",
+      midnight_howl: 'Midnight Howl',
+    }),
+    mechanics: Object.freeze({
+      switchagories: 'Double J Pick',
+      daily_double: 'Double J',
+      bonus_stamp: 'JJ',
+    }),
+  });
+
+  const ALLOWED_ROUNDS = Object.freeze([3, 5, 7]);
+
+  function sanitizeRounds(value, fallback = 5) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return ALLOWED_ROUNDS.includes(fallback) ? fallback : 5;
+    if (n <= 3) return 3;
+    if (n >= 7) return 7;
+    return 5;
+  }
+
   const AVATAR_CHOICES = Object.freeze([
     '🦊', '🚀', '🦉', '🦁', '🐙', '🦄', '🐼', '🐸', '🦖', '🐝', '🎸', '⚡',
   ]);
@@ -215,6 +244,9 @@
   }
 
   return {
+    BRAND_LABELS,
+    ALLOWED_ROUNDS,
+    sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
     TOPOLOGIES,

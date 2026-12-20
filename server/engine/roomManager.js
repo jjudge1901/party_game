@@ -17,6 +17,7 @@ const {
   isYouthTier,
   sanitizeTier,
   sanitizeTopology,
+  sanitizeRounds,
   canEnableSpicy,
   sanitizeModifier,
   shuffleArray,
@@ -399,7 +400,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       ? gameId
       : 'would_you_rather';
     const plugin = getPlugin(cleanGame);
-    const cleanRounds = Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5));
+    const cleanRounds = sanitizeRounds(parseSafeNumber(totalRounds, 5), 5);
 
     const code = generateRoomCode();
     const room = {
@@ -448,7 +449,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       ? plugin.sanitizeMode(mode)
       : room.mode;
     const nextTotalRounds = totalRounds !== undefined
-      ? Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5))
+      ? sanitizeRounds(parseSafeNumber(totalRounds, 5), 5)
       : room.totalRounds;
 
     const seatsArr = Array.from(room.seats.values());

@@ -5,12 +5,12 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('../arcade-config'));
   } else {
     root.ArcadeGames = root.ArcadeGames || {};
-    root.ArcadeGames.would_you_rather = factory();
+    root.ArcadeGames.would_you_rather = factory(root.ArcadeConfig);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
 
   const PHASES = Object.freeze({
@@ -20,6 +20,18 @@
   });
 
   const VOTE_DURATION_MS = 30 * 1000;
+  const ALLOWED_ROUNDS = (arcadeConfig && arcadeConfig.ALLOWED_ROUNDS) || Object.freeze([3, 5, 7]);
+
+  function normalizeTotalRounds(totalRounds) {
+    if (arcadeConfig && typeof arcadeConfig.sanitizeRounds === 'function') {
+      return arcadeConfig.sanitizeRounds(totalRounds, 5);
+    }
+    const n = Number(totalRounds);
+    if (!Number.isFinite(n)) return 5;
+    if (n <= 3) return 3;
+    if (n >= 7) return 7;
+    return 5;
+  }
 
   function computeVoteDeadline(topology, voteDurationMs, now) {
     if (topology === 'car_mode' || topology === 'pass_around') return null;
@@ -52,7 +64,7 @@
     const cleanVoteMs = (typeof voteDurationMs === 'number' && Number.isFinite(voteDurationMs) && voteDurationMs > 0)
       ? voteDurationMs
       : VOTE_DURATION_MS;
-    const roundLimit = Math.max(1, Math.min(Number(totalRounds) || 5, prompts.length));
+    const roundLimit = Math.max(1, Math.min(normalizeTotalRounds(totalRounds), prompts.length));
     const selectedPrompts = prompts.slice(0, roundLimit);
     const activeSeats = seats.map((s) => ({
       seatId: s.seatId,
@@ -399,7 +411,9 @@
 
   return {
     id: 'would_you_rather',
-    name: 'Would You Rather',
+    name: 'Split Decision',
+    ALLOWED_ROUNDS,
+    normalizeTotalRounds,
     PHASES,
     VOTE_DURATION_MS,
     createInitialState,
