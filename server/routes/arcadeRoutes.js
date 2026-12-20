@@ -205,6 +205,7 @@ function registerArcadeRoutes(app, {
 
   // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes server-only packs like jeopardyPack.json, *.sqlite*, or unauthenticated spicy_18)
   const CAR_MODE_PUBLIC_PACKS = new Set(['wouldYouRatherPack.json', 'triviaPack.json']);
+  const packCache = new Map();
   app.get('/api/packs/:file', async (req, res) => {
     const fileName = String(req.params.file || '');
     if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
@@ -213,31 +214,36 @@ function registerArcadeRoutes(app, {
     if (!CAR_MODE_PUBLIC_PACKS.has(fileName)) {
       return res.status(404).json({ error: 'Pack not found.' });
     }
-    const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
-    let raw;
-    try {
-      raw = await fs.promises.readFile(fullPath, 'utf8');
-    } catch (err) {
-      if (err && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'Pack not found.' });
+    let entry = packCache.get(fileName);
+    if (!entry) {
+      const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
+      let raw;
+      try {
+        raw = await fs.promises.readFile(fullPath, 'utf8');
+      } catch (err) {
+        if (err && err.code === 'ENOENT') {
+          return res.status(404).json({ error: 'Pack not found.' });
+        }
+        return res.status(500).json({ error: 'Failed to load content pack.' });
       }
-      return res.status(500).json({ error: 'Failed to load content pack.' });
+      try {
+        const parsed = JSON.parse(raw);
+        entry = { raw, stripped: stripSpicyFromPack(parsed) };
+        packCache.set(fileName, entry);
+      } catch (err) {
+        console.error(`[ArcadeRoutes] Failed to parse pack ${fileName}:`, err && err.message ? err.message : err);
+        return res.status(500).json({ error: 'Failed to load content pack.' });
+      }
     }
     const wantSpicy = req.query && req.query.includeSpicy === '1';
     const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
     if (allowSpicy) {
       res.setHeader('Cache-Control', 'private, no-store');
       res.type('application/json');
-      return res.send(raw);
+      return res.send(entry.raw);
     }
-    try {
-      const parsed = JSON.parse(raw);
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      return res.json(stripSpicyFromPack(parsed));
-    } catch (err) {
-      console.error(`[ArcadeRoutes] Failed to parse pack ${fileName}:`, err && err.message ? err.message : err);
-      return res.status(500).json({ error: 'Failed to load content pack.' });
-    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json(entry.stripped);
   });
 
   // Idempotent offline Car Mode stats sync (keyed per host by (host_id, client_game_uuid))
