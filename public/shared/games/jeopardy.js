@@ -9,7 +9,7 @@
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     const arcadeConfig = require('../arcade-config');
-    const hybridJudge = require('../../../server/engine/hybridJudge');
+    const hybridJudge = require('../hybridJudge');
     module.exports = factory(arcadeConfig, hybridJudge);
   } else {
     root.ArcadeGames = root.ArcadeGames || {};
