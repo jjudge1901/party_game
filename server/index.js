@@ -224,13 +224,18 @@ function registerHostSocket(socket, mode, suppliedToken) {
 }
 
 function safeSocketOn(socket, event, handler) {
+  const onError = (err) => {
+    const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
+    console.error(`[Server] Socket handler error on ${event}:`, msg);
+    if (event !== 'disconnect') socket.emit(EVENTS.GAME_ERROR, { message: 'Invalid request payload' });
+  };
   socket.on(event, (...args) => {
     try {
-      return handler(...args);
+      const result = handler(...args);
+      if (result && typeof result.then === 'function') result.catch(onError);
+      return result;
     } catch (err) {
-      const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
-      console.error(`[Server] Socket handler error on ${event}:`, msg);
-      if (event !== 'disconnect') socket.emit(EVENTS.GAME_ERROR, { message: 'Invalid request payload' });
+      onError(err);
       return undefined;
     }
   });
@@ -290,12 +295,12 @@ io.on('connection', (socket) => {
     if (gameManager.questions && Array.isArray(gameManager.questions.rounds) && gameManager.currentRound < gameManager.questions.rounds.length) {
       const roundData = gameManager.questions.rounds[gameManager.currentRound];
       if (roundData && roundData.roundType === 'grabBag') {
-        gameManager.submitGrabBagPick(socket.id, answer);
+        return gameManager.submitGrabBagPick(socket.id, answer);
       } else {
-        gameManager.submitAnswer(socket.id, answer, timestamp);
+        return gameManager.submitAnswer(socket.id, answer, timestamp);
       }
     } else {
-      gameManager.submitAnswer(socket.id, answer, timestamp);
+      return gameManager.submitAnswer(socket.id, answer, timestamp);
     }
   });
 
@@ -320,7 +325,7 @@ io.on('connection', (socket) => {
   safeSocketOn(socket, EVENTS.PLAYER_STEAL_ANSWER, (payload) => {
     if (imposterManager.isActive()) return;
     const { answer } = (payload && typeof payload === 'object') ? payload : {};
-    gameManager.submitStealAnswer(socket.id, answer);
+    return gameManager.submitStealAnswer(socket.id, answer);
   });
 
   // Final Wager player actions
@@ -394,7 +399,7 @@ io.on('connection', (socket) => {
         return;
       }
       imposterManager.returnToLobby();
-      gameManager.startGame(cfg);
+      return gameManager.startGame(cfg);
     }
   });
 
