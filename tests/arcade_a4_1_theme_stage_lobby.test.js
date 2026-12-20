@@ -12,6 +12,7 @@ const wyrRenderer = require('../public/arcade/wyrRenderer');
 const wouldYouRather = require('../public/shared/games/wouldYouRather');
 const arcadeAudio = require('../public/shared/arcade-audio');
 const arcadeStage = require('../public/arcade/stageController');
+const { createRoomManager } = require('../server/engine/roomManager');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -263,4 +264,21 @@ test('G2: keyboard Enter and Space activate focused SVG [data-cabinet] hitboxes'
   stageEl.trigger('keydown', { key: ' ', target: fakeHitbox, preventDefault() { prevented += 1; } });
   assert.deepEqual(entered, ['would_you_rather', 'would_you_rather'], 'Space on focused SVG hitbox must trigger walkUpToCabinet');
   assert.equal(prevented, 2, 'Space on SVG hitbox must call preventDefault');
+});
+
+test('G3: roomManager createRoom and updateRoomConfig normalize totalRounds to odd [3, 5, 7]', () => {
+  const rm = createRoomManager({ ioNamespace: null, db: null });
+  const hostSock = { id: 'host-g3', join() {}, emit() {} };
+
+  const created = rm.createRoom({ hostSocket: hostSock, totalRounds: 8 });
+  assert.equal(created.ok, true);
+  assert.equal(created.room.totalRounds, 7, 'createRoom must normalize even 8 to odd 7');
+
+  const updated = rm.updateRoomConfig({ socketId: hostSock.id, roomCode: created.room.code, totalRounds: 4 });
+  assert.equal(updated.ok, true);
+  assert.equal(updated.room.totalRounds, 5, 'updateRoomConfig must normalize even 4 to odd 5');
+
+  const updatedLow = rm.updateRoomConfig({ socketId: hostSock.id, roomCode: created.room.code, totalRounds: 2 });
+  assert.equal(updatedLow.ok, true);
+  assert.equal(updatedLow.room.totalRounds, 3, 'updateRoomConfig must normalize 2 to odd 3');
 });
