@@ -234,6 +234,34 @@
     return copy;
   }
 
+  const DJ_PREF_KEYS = Object.freeze({
+    theme: 'dj_theme',
+    lite: 'dj_lite',
+    sound: 'dj_sound',
+  });
+
+  function readLocalPref(win, key, fallback = null) {
+    try {
+      if (win && win.localStorage && typeof win.localStorage.getItem === 'function') {
+        const val = win.localStorage.getItem(key);
+        return val === null ? fallback : val;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return fallback;
+  }
+
+  function writeLocalPref(win, key, value) {
+    try {
+      if (win && win.localStorage && typeof win.localStorage.setItem === 'function') {
+        win.localStorage.setItem(key, String(value));
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -278,6 +306,9 @@
     sanitizeModifier,
     stripSpicyFromPack,
     shuffleArray,
+    DJ_PREF_KEYS,
+    readLocalPref,
+    writeLocalPref,
     escapeHtml,
     computePhaseDeadline,
     buildLeaderboard,

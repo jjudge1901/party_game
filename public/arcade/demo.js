@@ -7,13 +7,13 @@
 (function () {
   'use strict';
 
-  const { ARCADE_EVENTS, escapeHtml } = window.ArcadeConfig;
+  const { ARCADE_EVENTS, escapeHtml, DJ_PREF_KEYS, readLocalPref, writeLocalPref } = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
   const audio = window.ArcadeAudio || null;
   const $ = (id) => document.getElementById(id);
 
-  const THEME_KEY = 'dj_theme';
-  const LITE_KEY = 'dj_lite';
+  const THEME_KEY = (DJ_PREF_KEYS && DJ_PREF_KEYS.theme) || 'dj_theme';
+  const LITE_KEY = (DJ_PREF_KEYS && DJ_PREF_KEYS.lite) || 'dj_lite';
 
   const state = {
     sessionSeq: 0,
@@ -33,33 +33,12 @@
     lastPhase: null,
   };
 
-  function readStorage(key) {
-    try {
-      if (window.localStorage && typeof window.localStorage.getItem === 'function') {
-        return window.localStorage.getItem(key);
-      }
-    } catch {
-      // Ignore storage restrictions
-    }
-    return null;
-  }
-
-  function writeStorage(key, value) {
-    try {
-      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
-        window.localStorage.setItem(key, value);
-      }
-    } catch {
-      // Ignore storage restrictions
-    }
-  }
-
   function applyTheme(nextTheme) {
     state.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
     if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
       document.documentElement.setAttribute('data-theme', state.theme);
     }
-    writeStorage(THEME_KEY, state.theme);
+    writeLocalPref(window, THEME_KEY, state.theme);
     const btn = $('demoThemeToggleBtn');
     if (btn) {
       btn.textContent = state.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
@@ -73,7 +52,7 @@
     if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
       document.documentElement.setAttribute('data-lite', String(state.lite));
     }
-    writeStorage(LITE_KEY, String(state.lite));
+    writeLocalPref(window, LITE_KEY, String(state.lite));
     const btn = $('demoLiteToggleBtn');
     if (btn) {
       btn.textContent = state.lite ? 'LITE ON' : 'LITE';
@@ -92,8 +71,8 @@
   }
 
   function initThemeAndAudioControls() {
-    const savedTheme = readStorage(THEME_KEY);
-    const savedLite = readStorage(LITE_KEY);
+    const savedTheme = readLocalPref(window, THEME_KEY, 'analog');
+    const savedLite = readLocalPref(window, LITE_KEY, 'false');
     applyTheme(savedTheme === 'pixel' ? 'pixel' : 'analog');
     applyLite(savedLite === 'true');
     syncSoundButton();

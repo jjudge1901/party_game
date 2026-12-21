@@ -13,8 +13,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  const THEME_KEY = 'dj_theme';
-  const LITE_KEY = 'dj_lite';
+  const cfg = (root && root.ArcadeConfig) || null;
+  const THEME_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
+  const LITE_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
   const STATES = Object.freeze({
     ENTRANCE: 'ENTRANCE',
     CABINET_WALKUP: 'CABINET_WALKUP',
@@ -42,6 +43,7 @@
   }
 
   function readStorage(key, fallback) {
+    if (cfg && typeof cfg.readLocalPref === 'function') return cfg.readLocalPref(root, key, fallback);
     try {
       if (root && root.localStorage && typeof root.localStorage.getItem === 'function') {
         const val = root.localStorage.getItem(key);
@@ -54,6 +56,10 @@
   }
 
   function writeStorage(key, value) {
+    if (cfg && typeof cfg.writeLocalPref === 'function') {
+      cfg.writeLocalPref(root, key, value);
+      return;
+    }
     try {
       if (root && root.localStorage && typeof root.localStorage.setItem === 'function') {
         root.localStorage.setItem(key, value);
