@@ -161,8 +161,11 @@
   const ALLOWED_ROUNDS = Object.freeze([3, 5, 7]);
 
   function sanitizeRounds(value, fallback = 5) {
+    const safeFallback = ALLOWED_ROUNDS.includes(fallback) ? fallback : 5;
+    if (typeof value !== 'number' && typeof value !== 'string') return safeFallback;
+    if (typeof value === 'string' && value.trim() === '') return safeFallback;
     const n = Number(value);
-    if (!Number.isFinite(n)) return ALLOWED_ROUNDS.includes(fallback) ? fallback : 5;
+    if (!Number.isFinite(n)) return safeFallback;
     if (n <= 3) return 3;
     if (n >= 7) return 7;
     return 5;

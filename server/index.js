@@ -59,7 +59,8 @@ app.use((req, res, next) => {
   let normalizedPath;
   try {
     normalizedPath = decodeURIComponent(req.path).toLowerCase();
-  } catch {
+  } catch (err) {
+    console.warn('[HTTP] Malformed request path rejected:', err && err.message ? err.message : err);
     return res.status(400).type('text/plain').send('Bad request path.');
   }
   if (normalizedPath === '/host' || normalizedPath === '/host/') return res.redirect('/arcade');
