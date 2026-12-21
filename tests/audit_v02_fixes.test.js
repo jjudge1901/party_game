@@ -160,3 +160,37 @@ test('C15: async arcade routes catch arcadeDb throws and return HTTP 500 instead
   assert.equal(statusCode, 500);
   assert.equal(jsonBody && jsonBody.error, 'Registration failed.');
 });
+
+test('C16: startGame rejects duplicate mid-game launch and empty item pools without throwing', () => {
+  const hostSock = makeMockSocket('host-c16');
+  const p1 = makeMockSocket('p1-c16');
+  const p2 = makeMockSocket('p2-c16');
+  const ns = makeMockNamespace([hostSock, p1, p2]);
+  const emptyPlugin = {
+    id: 'empty_game',
+    allowedPlayerActions: new Set(),
+    allowedHostActions: new Set(),
+    sanitizeMode: () => 'standard',
+    selectItems: () => [],
+    createGameState: () => { throw new Error('Should not be called with 0 items'); },
+    reducer: { applyAction: (s) => s, projectPublic: () => ({}), projectPrivate: () => ({}), projectMc: () => ({}) },
+  };
+  const rm = createRoomManager({ namespace: ns, plugins: { empty_game: emptyPlugin } });
+
+  const r1 = rm.createRoom({ hostSocket: hostSock, hostUser: { id: 1, username: 'H1' } }).room;
+  rm.joinRoom({ socket: p1, roomCode: r1.code, name: 'A', tier: 'adult_standard' });
+  rm.joinRoom({ socket: p2, roomCode: r1.code, name: 'B', tier: 'adult_standard' });
+  assert.equal(rm.startGame({ socketId: hostSock.id, roomCode: r1.code }).ok, true);
+  const second = rm.startGame({ socketId: hostSock.id, roomCode: r1.code });
+  assert.equal(second.ok, false);
+  assert.equal(second.code, 'GAME_IN_PROGRESS');
+  rm.deleteRoom(r1.code);
+
+  const r2 = rm.createRoom({ hostSocket: hostSock, hostUser: { id: 2, username: 'H2' }, gameId: 'empty_game' }).room;
+  rm.joinRoom({ socket: p1, roomCode: r2.code, name: 'A', tier: 'adult_standard' });
+  rm.joinRoom({ socket: p2, roomCode: r2.code, name: 'B', tier: 'adult_standard' });
+  const emptyStart = rm.startGame({ socketId: hostSock.id, roomCode: r2.code });
+  assert.equal(emptyStart.ok, false);
+  assert.equal(emptyStart.code, 'NO_ELIGIBLE_ITEMS');
+  rm.deleteRoom(r2.code);
+});

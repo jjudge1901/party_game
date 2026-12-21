@@ -790,6 +790,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (room.hostSocketId !== socketId) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can start the game.' };
     }
+    if (room.gameState) {
+      return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Game is already in progress.' };
+    }
     const seatsArr = Array.from(room.seats.values());
     if (seatsArr.length < 2) {
       return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'At least 2 players are needed to start.' };
@@ -807,6 +810,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const plugin = getPlugin(room.gameId);
     const itemCount = typeof plugin.getItemCount === 'function' ? plugin.getItemCount(room) : room.totalRounds;
     const items = selectItemsForRoom(room, itemCount);
+    if (!Array.isArray(items) || items.length === 0) {
+      return { ok: false, code: 'NO_ELIGIBLE_ITEMS', error: 'No eligible content items available for these settings.' };
+    }
     room.gameState = plugin.createGameState({ seats: seatsArr, items, room, voteDurationMs });
 
     syncRoomTimer(room);
