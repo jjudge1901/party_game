@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
 const { createRoomManager } = require('../server/engine/roomManager');
 const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
@@ -193,4 +194,51 @@ test('C16: startGame rejects duplicate mid-game launch and empty item pools with
   assert.equal(emptyStart.ok, false);
   assert.equal(emptyStart.code, 'NO_ELIGIBLE_ITEMS');
   rm.deleteRoom(r2.code);
+});
+
+test('P11: GET /api/packs/:file caches raw and stripped JSON in memory after first disk read', async () => {
+  const routes = {};
+  const mockApp = {
+    get(p, ...fns) { routes[`GET ${p}`] = fns[fns.length - 1]; },
+    post(p, ...fns) { routes[`POST ${p}`] = fns[fns.length - 1]; },
+    delete(p, ...fns) { routes[`DELETE ${p}`] = fns[fns.length - 1]; },
+  };
+  registerArcadeRoutes(mockApp, {
+    auth,
+    arcadeDb: { getHostById: () => null },
+    roomManager: { roomCount: () => 0, getRoom: () => null },
+    sessionSecret: 'test-secret-key-for-p11-testing-only',
+    authRateLimiter: auth.createRateLimiter({ max: 10, windowMs: 60000 }),
+    joinRateLimiter: auth.createRateLimiter({ max: 10, windowMs: 60000 }),
+    getLocalOrigin: () => 'http://localhost:3000',
+  });
+
+  const origRead = fs.promises.readFile;
+  let readCalls = 0;
+  fs.promises.readFile = async (...args) => {
+    readCalls += 1;
+    return origRead.apply(fs.promises, args);
+  };
+  try {
+    const makeRes = () => {
+      const out = { status: 200, body: null };
+      return {
+        out,
+        status(c) { out.status = c; return this; },
+        setHeader() {},
+        type() { return this; },
+        send(b) { out.body = b; return this; },
+        json(b) { out.body = b; return this; },
+      };
+    };
+    const r1 = makeRes();
+    const r2 = makeRes();
+    await routes['GET /api/packs/:file']({ params: { file: 'tabooPack.json' }, headers: {}, query: {} }, r1);
+    await routes['GET /api/packs/:file']({ params: { file: 'tabooPack.json' }, headers: {}, query: {} }, r2);
+    assert.equal(r1.out.status, 200);
+    assert.equal(r2.out.status, 200);
+    assert.equal(readCalls, 1, 'Second request for same pack should serve from in-memory cache');
+  } finally {
+    fs.promises.readFile = origRead;
+  }
 });
