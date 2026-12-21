@@ -276,6 +276,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
   }
 
+  const pruneSweepInterval = setInterval(() => pruneExpiredRooms(), 5 * 60 * 1000);
+  if (typeof pruneSweepInterval.unref === 'function') pruneSweepInterval.unref();
+
   function selectItemsForRoom(room, count) {
     const plugin = getPlugin(room.gameId);
     const usedIds = db && room.hostId

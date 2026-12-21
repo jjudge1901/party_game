@@ -60,6 +60,9 @@ function registerArcadeRoutes(app, {
   }
 
   app.get('/api/health', (_req, res) => {
+    if (typeof roomManager.pruneExpiredRooms === 'function') {
+      roomManager.pruneExpiredRooms();
+    }
     res.json({
       ok: true,
       mode: auth.isCloudMode() ? 'cloud' : 'lan',
