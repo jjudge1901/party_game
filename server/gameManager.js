@@ -1642,6 +1642,7 @@ class GameManager {
     if (!roundData || roundData.roundType !== 'steal') return;
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
     if (!questionData) return;
+    if (!Number.isInteger(answer) || !Array.isArray(questionData.options) || answer < 0 || answer >= questionData.options.length) return;
 
     this._clearStealWindow();
     this.answers.set(playerId, { answer, timestamp: Date.now(), isSteal: true });
