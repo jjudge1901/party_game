@@ -396,7 +396,8 @@ class GameManager {
     }
 
     this.difficulty = settings.difficulty || 'Standard';
-    this.totalRounds = settings.totalRounds || 7;
+    const parsedRounds = Number(settings.totalRounds);
+    this.totalRounds = (settings.totalRounds !== undefined && settings.totalRounds !== '' && Number.isFinite(parsedRounds)) ? Math.max(1, Math.min(12, Math.trunc(parsedRounds))) : 7;
     this.testMode = testMode;
     this.customTopic = typeof settings.customTopic === 'string' ? settings.customTopic.trim().slice(0, 80) : '';
     this.allowOfflineFallback = Boolean(settings.allowOfflineFallback);
