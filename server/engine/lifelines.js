@@ -115,14 +115,6 @@ class LifelineManager {
     return w ? Object.assign({}, w) : null;
   }
 
-  getAllWallets() {
-    const out = {};
-    for (const [id, wallet] of this.wallets.entries()) {
-      out[id] = Object.assign({}, wallet);
-    }
-    return out;
-  }
-
   useHint({ playerId, questionData }) {
     const wallet = this.wallets.get(playerId);
     if (!wallet) return { ok: false, code: 'NO_WALLET', error: 'Player lifeline wallet not initialized.' };
