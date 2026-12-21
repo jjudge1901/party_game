@@ -43,7 +43,9 @@
     if (!enabled) return null;
     if (ctx) {
       if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        ctx.resume().catch(() => {});
+        ctx.resume().catch((err) => {
+          console.warn('[ArcadeAudio] AudioContext resume failed:', err && err.message ? err.message : err);
+        });
       }
       return ctx;
     }
@@ -52,7 +54,8 @@
     try {
       ctx = new AudioCtx();
       return ctx;
-    } catch {
+    } catch (err) {
+      console.warn('[ArcadeAudio] AudioContext init failed:', err && err.message ? err.message : err);
       return null;
     }
   }

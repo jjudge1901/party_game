@@ -153,7 +153,8 @@ function registerArcadeRoutes(app, {
         host: { id: host.id, username: host.username },
         profiles: arcadeDb.listProfiles(host.id),
       });
-    } catch {
+    } catch (err) {
+      console.error('[Arcade] Login error:', err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Login failed.' });
     }
   });
@@ -327,7 +328,8 @@ function registerArcadeRoutes(app, {
       }
       qrCache.set(joinUrl, dataUrl);
       return res.json({ roomCode: code, joinUrl, qrDataUrl: dataUrl });
-    } catch {
+    } catch (err) {
+      console.error('[Arcade] QR generation error:', err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Failed to generate room QR code.' });
     }
   });

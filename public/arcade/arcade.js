@@ -712,7 +712,8 @@
         await refreshAuthStatus();
         connectSocket(); // Reconnect so socket handshake sends the new HttpOnly cookie
         showToast(`Signed in as ${data.host.username}.`, true);
-      } catch {
+      } catch (err) {
+        console.warn('[Arcade] Sign-in error:', err && err.message ? err.message : err);
         showToast('Network error during sign-in.');
       }
     });
@@ -728,7 +729,8 @@
         await refreshAuthStatus();
         connectSocket();
         showToast('Signed out.', true);
-      } catch {
+      } catch (err) {
+        console.warn('[Arcade] Sign-out error:', err && err.message ? err.message : err);
         showToast('Network error during sign-out.');
       }
     });
@@ -753,7 +755,8 @@
         }
         $('profileNameInput').value = '';
         await refreshAuthStatus();
-      } catch {
+      } catch (err) {
+        console.warn('[Arcade] Add profile error:', err && err.message ? err.message : err);
         showToast('Network error while adding profile.');
       }
     });
@@ -769,7 +772,8 @@
           return;
         }
         await refreshAuthStatus();
-      } catch {
+      } catch (err) {
+        console.warn('[Arcade] Delete profile error:', err && err.message ? err.message : err);
         showToast('Network error while removing profile.');
       }
     });

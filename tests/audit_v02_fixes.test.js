@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 
 const { createRoomManager } = require('../server/engine/roomManager');
 const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
@@ -257,4 +258,13 @@ test('P12: db.markPromptsUsed deduplicates repeated (host_id, game_id, prompt_id
   } finally {
     arcadeDb.close();
   }
+});
+
+test('S20: arcadeRoutes, arcade-audio, and arcade.js log caught errors instead of silent bare catch blocks', () => {
+  const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'arcade-audio.js'), 'utf8');
+  const arcadeSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  assert.equal(/catch\s*\{/.test(routesSrc), false, 'arcadeRoutes.js should log caught errors with catch (err)');
+  assert.equal(audioSrc.includes('.catch(() => {})'), false, 'arcade-audio.js should log resume errors');
+  assert.equal(/catch\s*\{\s*showToast\('Network error/.test(arcadeSrc), false, 'arcade.js network catches should log err');
 });
