@@ -22,6 +22,31 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const ARCADE_GAME_UI = Object.freeze({
+    would_you_rather: Object.freeze({
+      startLabel: 'Start Would You Rather ▶',
+      playerTimerId: 'playerTimerBadge',
+      modes: [
+        { value: 'split_vote', label: 'Room Split Vote' },
+        { value: 'predict_spotlight', label: 'Predict the Spotlight' },
+      ],
+    }),
+    out_of_context: Object.freeze({
+      startLabel: 'Start Out of Context ▶',
+      playerTimerId: 'oocPlayerTimerBadge',
+      modes: [
+        { value: 'judge_pick', label: 'Rotating Card Judge' },
+        { value: 'crowd_vote', label: 'Crowd Vote (All Vote)' },
+      ],
+    }),
+  });
+
+  function getGameUiMeta(gameId) {
+    return (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(ARCADE_GAME_UI, gameId))
+      ? ARCADE_GAME_UI[gameId]
+      : ARCADE_GAME_UI.would_you_rather;
+  }
+
   const state = {
     socket: null,
     role: null, // 'host' | 'player'
@@ -84,19 +109,10 @@
   }
 
   function updateLaunchModeOptions() {
-    const gameId = $('launchGameSelect').value;
-    const modeSelect = $('launchModeSelect');
-    if (gameId === 'out_of_context') {
-      modeSelect.innerHTML = [
-        '<option value="judge_pick">Rotating Card Judge</option>',
-        '<option value="crowd_vote">Crowd Vote (All Vote)</option>',
-      ].join('');
-    } else {
-      modeSelect.innerHTML = [
-        '<option value="split_vote">Room Split Vote</option>',
-        '<option value="predict_spotlight">Predict the Spotlight</option>',
-      ].join('');
-    }
+    const meta = getGameUiMeta($('launchGameSelect').value);
+    $('launchModeSelect').innerHTML = meta.modes
+      .map((m) => `<option value="${escapeHtml(m.value)}">${escapeHtml(m.label)}</option>`)
+      .join('');
   }
 
   function updateSpicyOptionAvailability() {
@@ -200,8 +216,10 @@
           countdownInterval = null;
           return;
         }
-        const isOocPlayer = state.role === 'player' && state.privateState && state.privateState.gameId === 'out_of_context';
-        const el = state.role === 'host' ? $('boardTimerBadge') : (isOocPlayer ? $('oocPlayerTimerBadge') : $('playerTimerBadge'));
+        const timerId = state.role === 'host'
+          ? 'boardTimerBadge'
+          : getGameUiMeta(state.privateState && state.privateState.gameId).playerTimerId;
+        const el = $(timerId);
         if (typeof renderer.renderCountdownBadge === 'function') {
           renderer.renderCountdownBadge(el, activeEndsAt);
         }
@@ -429,7 +447,7 @@
       $('hostSeatCount').textContent = String(pub.seats.length);
       const startBtn = $('hostStartGameBtn');
       startBtn.disabled = !(mc && mc.canStart);
-      startBtn.textContent = pub.gameId === 'out_of_context' ? 'Start Out of Context ▶' : 'Start Would You Rather ▶';
+      startBtn.textContent = getGameUiMeta(pub.gameId).startLabel;
       if (pub.seats.length === 0) {
         $('hostSeatsGrid').innerHTML = '<div class="muted">Waiting for players to join with code <strong>' + escapeHtml(pub.roomCode) + '</strong>...</div>';
       } else {
@@ -452,7 +470,7 @@
 
     if (inGame && pub.game) {
       const g = pub.game;
-      const isOoc = pub.gameId === 'out_of_context' || g.gameId === 'out_of_context';
+      const isOoc = ((g && g.gameId) || pub.gameId) === 'out_of_context';
       const wyrStage = $('wyrDilemmaStage');
       const oocStage = $('oocBoardStage');
       if (wyrStage) wyrStage.classList.toggle('hidden', isOoc);
@@ -530,10 +548,8 @@
   }
 
   function renderPlayerRoom() {
-    const isOoc = Boolean(
-      (state.privateState && state.privateState.gameId === 'out_of_context') ||
-      (state.publicState && state.publicState.gameId === 'out_of_context')
-    );
+    const activeGameId = (state.privateState && state.privateState.gameId) || (state.publicState && state.publicState.gameId);
+    const isOoc = activeGameId === 'out_of_context';
     if (isOoc && oocRenderer) {
       const priv = state.privateState;
       if (!priv || priv.screenMode !== 'INPUT') {
