@@ -356,6 +356,16 @@
         scheduleDemoRender(false, true);
       });
 
+      phoneSocket.on(ARCADE_EVENTS.ERROR, (err) => {
+        if (seq !== state.sessionSeq) return;
+        showDemoError((err && err.error) || 'Phone sandbox error.');
+      });
+
+      phoneSocket.on('connect_error', () => {
+        if (seq !== state.sessionSeq) return;
+        showDemoError('Phone socket connection failed.');
+      });
+
       phoneSocket.once('connect', () => {
         if (seq !== state.sessionSeq) return;
         phoneSocket.emit(ARCADE_EVENTS.JOIN_ROOM, {
@@ -401,6 +411,11 @@
     tvSocket.on(ARCADE_EVENTS.INSPECTOR_EVENT, (ev) => {
       if (tvSocket !== state.tvSocket) return;
       renderInspector(ev);
+    });
+
+    tvSocket.on(ARCADE_EVENTS.ERROR, (err) => {
+      if (tvSocket !== state.tvSocket) return;
+      showDemoError((err && err.error) || 'Demo room error.');
     });
 
     tvSocket.on('connect_error', () => {
