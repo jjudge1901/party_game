@@ -688,17 +688,40 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     return { ok: true, room, seat };
   }
 
+  function failJoinRateLimit(clientIp, rateMsg, fallback) {
+    if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
+    }
+    return fallback;
+  }
+
+  function rebindSocketToRoom(oldSocketId, newSocket, code, mapping) {
+    if (oldSocketId && oldSocketId !== newSocket.id) {
+      socketToRoom.delete(oldSocketId);
+      leaveSocketRoom(getSocketById(namespace, oldSocketId), code);
+    }
+    joinSocketRoom(newSocket, code);
+    socketToRoom.set(newSocket.id, mapping);
+  }
+
+  function dispatchReducerAction(room, plugin, reducerAction) {
+    const nextState = plugin.reducer.applyAction(room.gameState, reducerAction);
+    if (nextState === room.gameState) return { ok: true, room };
+    room.gameState = nextState;
+    syncRoomTimer(room);
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
   function rejoinRoom({ socket, roomCode, seatId, reconnectToken, clientIp = 'unknown' }) {
+    const rateMsg = 'Too many invalid reconnect attempts. Wait 1 minute and try again.';
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
     }
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' });
     }
 
     const seat = typeof seatId === 'string' ? room.seats.get(seatId) : null;
@@ -711,21 +734,13 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       constantTimeEquals(reconnectToken, seat.reconnectToken)
     );
     if (!validToken) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' });
     }
 
     // L6: Evict stale socket control and room membership before rebinding seat to new socket
-    if (seat.socketId && seat.socketId !== socket.id) {
-      socketToRoom.delete(seat.socketId);
-      leaveSocketRoom(getSocketById(namespace, seat.socketId), code);
-    }
+    rebindSocketToRoom(seat.socketId, socket, code, { roomCode: code, role: 'player', seatId });
     seat.socketId = socket.id;
     seat.connected = true;
-    joinSocketRoom(socket, code);
-    socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
     socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
       roomCode: code,
       seatId,
@@ -740,16 +755,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   }
 
   function reclaimHost({ socket, roomCode, hostToken, hostUser = null, requireHostSession = false, clientIp = 'unknown' }) {
+    const rateMsg = 'Too many invalid host reclaim attempts. Wait 1 minute and try again.';
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
     }
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room || room.isDemo) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' });
     }
 
     const ownerOk = Boolean(hostUser && room.hostId != null && hostUser.id === room.hostId);
@@ -758,20 +771,12 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const missingRequiredSession = Boolean(requireHostSession && room.hostId != null && !ownerOk);
 
     if (wrongHostSession || missingRequiredSession || (!tokenOk && !ownerOk)) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' });
     }
 
-    if (room.hostSocketId && room.hostSocketId !== socket.id) {
-      socketToRoom.delete(room.hostSocketId);
-      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
-    }
+    rebindSocketToRoom(room.hostSocketId, socket, room.code, { roomCode: room.code, role: 'host' });
     room.hostSocketId = socket.id;
     room.lastActivityAt = Date.now();
-    joinSocketRoom(socket, room.code);
-    socketToRoom.set(socket.id, { roomCode: room.code, role: 'host' });
     emitChannels(room);
     return { ok: true, room };
   }
@@ -835,12 +840,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
     }
 
-    const nextState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
-    if (nextState === room.gameState) return { ok: true, room };
-    room.gameState = nextState;
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    return dispatchReducerAction(room, plugin, Object.assign({}, action, { seatId: actingSeatId }));
   }
 
   function applyBotAction({ roomCode, seatId, action }) {
@@ -858,12 +858,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Seat is not a bot.' };
     }
 
-    const nextState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
-    if (nextState === room.gameState) return { ok: true, room };
-    room.gameState = nextState;
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    return dispatchReducerAction(room, plugin, Object.assign({}, action, { seatId }));
   }
 
   function applyHostAction({ socketId, roomCode, action }) {
@@ -927,12 +922,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const sanitizedAction = typeof plugin.sanitizeHostAction === 'function'
       ? plugin.sanitizeHostAction(action)
       : { type: action.type };
-    const nextState = plugin.reducer.applyAction(room.gameState, sanitizedAction);
-    if (nextState === room.gameState) return { ok: true, room };
-    room.gameState = nextState;
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    return dispatchReducerAction(room, plugin, sanitizedAction);
   }
 
   function handleDisconnect(socketId) {
