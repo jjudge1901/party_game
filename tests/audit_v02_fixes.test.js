@@ -83,3 +83,40 @@ test('X13: joinRoom detaches prior socket membership (no ghost seats, no cross-r
   rm.deleteRoom(roomA.code);
   rm.deleteRoom(roomB.code);
 });
+
+test('C14: syncRoomTimer catches synchronous throws inside setTimeout without crashing Node', async () => {
+  const hostSock = makeMockSocket('host-c14');
+  const p1 = makeMockSocket('p1-c14');
+  const p2 = makeMockSocket('p2-c14');
+  const ns = makeMockNamespace([hostSock, p1, p2]);
+  let timerFired = false;
+  const throwingPlugin = {
+    id: 'throw_timer',
+    allowedPlayerActions: new Set(['VOTE']),
+    allowedHostActions: new Set(['TIMER_EXPIRED']),
+    sanitizeMode: () => 'standard',
+    selectItems: () => [{ id: 'i1' }],
+    createGameState: () => ({ phase: 'ACTIVE', phaseEndsAt: Date.now() + 15 }),
+    reducer: {
+      applyAction: (st, act) => {
+        if (act.type === 'TIMER_EXPIRED') {
+          timerFired = true;
+          throw new Error('Simulated timer crash');
+        }
+        return st;
+      },
+      projectPublic: () => ({ phase: 'ACTIVE' }),
+      projectPrivate: () => ({ screenMode: 'LOOK_UP' }),
+      projectMc: () => ({ phase: 'ACTIVE' }),
+    },
+  };
+  const rm = createRoomManager({ namespace: ns, plugins: { throw_timer: throwingPlugin } });
+  const { room } = rm.createRoom({ hostSocket: hostSock, hostUser: { id: 1, username: 'Host' }, gameId: 'throw_timer' });
+  rm.joinRoom({ socket: p1, roomCode: room.code, name: 'A', tier: 'adult_standard' });
+  rm.joinRoom({ socket: p2, roomCode: room.code, name: 'B', tier: 'adult_standard' });
+  rm.startGame({ socketId: hostSock.id, roomCode: room.code });
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(timerFired, true, 'Timer callback must have fired and caught the synchronous throw safely');
+  rm.deleteRoom(room.code);
+});

@@ -222,15 +222,19 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const expectedPhase = room.gameState.phase;
     const delayMs = Math.max(0, endsAt - Date.now());
     const timer = setTimeout(() => {
-      if (roomTimers.get(room.code) !== timer) return;
-      roomTimers.delete(room.code);
-      const current = rooms.get(room.code);
-      if (!current || !current.gameState) return;
-      if (current.gameState.phase !== expectedPhase || current.gameState.phaseEndsAt !== endsAt) return;
-      const plugin = getPlugin(current.gameId);
-      current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
-      syncRoomTimer(current);
-      emitChannels(current);
+      try {
+        if (roomTimers.get(room.code) !== timer) return;
+        roomTimers.delete(room.code);
+        const current = rooms.get(room.code);
+        if (!current || !current.gameState) return;
+        if (current.gameState.phase !== expectedPhase || current.gameState.phaseEndsAt !== endsAt) return;
+        const plugin = getPlugin(current.gameId);
+        current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
+        syncRoomTimer(current);
+        emitChannels(current);
+      } catch (err) {
+        console.error(`[RoomManager] Timer callback error for room ${room.code}:`, err && err.message ? err.message : err);
+      }
     }, delayMs);
     if (typeof timer.unref === 'function') timer.unref();
     roomTimers.set(room.code, timer);

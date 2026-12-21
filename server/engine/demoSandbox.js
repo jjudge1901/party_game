@@ -86,19 +86,23 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       const botDef = DEMO_BOTS[idx] || { delayMs: 900 + idx * 500 };
       const waitMs = Math.max(20, Math.round(botDef.delayMs * botDelayScale));
       const timer = setTimeout(() => {
-        meta.timers.delete(timer);
-        const currentRoom = roomManager.getRoom(roomCode);
-        if (!currentRoom || !currentRoom.gameState) return;
-        if (currentRoom.gameState.phase !== 'PROMPT_VOTE' || currentRoom.gameState.roundIndex !== roundIdx) return;
-        if (currentRoom.gameState.votes && currentRoom.gameState.votes[botSeatId]) return;
+        try {
+          meta.timers.delete(timer);
+          const currentRoom = roomManager.getRoom(roomCode);
+          if (!currentRoom || !currentRoom.gameState) return;
+          if (currentRoom.gameState.phase !== 'PROMPT_VOTE' || currentRoom.gameState.roundIndex !== roundIdx) return;
+          if (currentRoom.gameState.votes && currentRoom.gameState.votes[botSeatId]) return;
 
-        // Deterministic-feeling varied split so rooms show engaging debates
-        const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
-        roomManager.applyBotAction({
-          roomCode,
-          seatId: botSeatId,
-          action: { type: 'VOTE', choice: pick },
-        });
+          // Deterministic-feeling varied split so rooms show engaging debates
+          const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
+          roomManager.applyBotAction({
+            roomCode,
+            seatId: botSeatId,
+            action: { type: 'VOTE', choice: pick },
+          });
+        } catch (err) {
+          console.error(`[DemoSandbox] Bot timer error for room ${roomCode}:`, err && err.message ? err.message : err);
+        }
       }, waitMs);
       if (typeof timer.unref === 'function') timer.unref();
       meta.timers.add(timer);
