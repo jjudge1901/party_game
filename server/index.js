@@ -67,8 +67,15 @@ app.use((req, res, next) => {
   return next();
 });
 
-// Serve static files from /public
-app.use(express.static(path.join(__dirname, '..', 'public')));
+// Serve static files from /public (short cache on assets; no-cache on HTML & sw.js)
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  maxAge: '5m',
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html') || filePath.endsWith(`${path.sep}sw.js`)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
 
 // Route "/" → /arcade in cloud mode, or player join page on LAN
 app.get('/', (_req, res) => (auth.isCloudMode() ? res.redirect('/arcade') : sendLegacyPage(res, 'player', 'index.html')));
