@@ -376,6 +376,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
   }
 
+  function detachSocket(socket) {
+    if (!socket || !socket.id) return;
+    const prev = socketToRoom.get(socket.id);
+    if (!prev) return;
+    leaveSocketRoom(socket, prev.roomCode);
+    handleDisconnect(socket.id);
+  }
+
   function emitChannels(room) {
     room.lastActivityAt = Date.now();
     const seats = serializeSeatsPublic(room);
@@ -652,6 +660,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     if (socket) {
+      detachSocket(socket);
       joinSocketRoom(socket, code);
       socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
       socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
@@ -695,6 +704,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
     }
 
+    detachSocket(socket);
     // L6: Evict stale socket control and room membership before rebinding seat to new socket
     if (seat.socketId && seat.socketId !== socket.id) {
       socketToRoom.delete(seat.socketId);
@@ -742,6 +752,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
     }
 
+    detachSocket(socket);
     if (room.hostSocketId && room.hostSocketId !== socket.id) {
       socketToRoom.delete(room.hostSocketId);
       leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
