@@ -208,6 +208,7 @@
                 <span>Cabinet Game</span>
                 <select id="launchGameSelect">
                   <option value="would_you_rather">Split Decision (Ready)</option>
+                  <option value="dont_say_it">Don't Say It! (Team Words)</option>
                 </select>
               </label>
               <label class="field">
@@ -431,6 +432,44 @@
         </div>
       </section>
 
+      <!-- Host Active Game Stage: Don't Say It! (publicBoardState) -->
+      <section id="hostDontSayItStage" class="dsi-stage hidden">
+        <div class="game-header-bar glass-panel">
+          <span class="category-pill">DON'T SAY IT!</span>
+          <span id="dsiRoundBadge" class="round-pill">Round 1 / 5</span>
+          <span id="dsiTurnBadge" class="progress-pill">Turn 1 / 10</span>
+          <span id="dsiTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+
+        <div id="dsiJjBanner" class="dsi-jj-banner hidden" role="status">
+          <span class="dj-coin-badge" aria-hidden="true">JJ</span>
+          <strong>DOUBLE POINTS ACTIVE! Every card scored this turn earns 2×!</strong>
+        </div>
+
+        <div id="dsiTeamsRow" class="dsi-teams-row"></div>
+
+        <div class="glass-panel-strong panel-card dsi-center-card">
+          <h2 id="dsiStatusHeadline" class="dsi-headline">Get Ready!</h2>
+          <p id="dsiStatusSub" class="muted"></p>
+          <div id="dsiTallyRow" class="dsi-tally-row"></div>
+          <div id="dsiSummaryCards" class="dsi-summary-grid hidden"></div>
+        </div>
+
+        <div class="mc-bar glass-panel">
+          <span class="mc-label">MC Controls</span>
+          <div class="mc-buttons">
+            <button id="dsiMcStartBtn" type="button" class="btn-primary hidden">▶ Start Turn</button>
+            <button id="dsiMcJjBtn" type="button" class="btn-secondary dsi-btn-jj hidden">🪙 JJ 2×</button>
+            <button id="dsiMcCorrectBtn" type="button" class="btn-secondary dsi-btn-ok hidden">✓ Got It</button>
+            <button id="dsiMcBuzzBtn" type="button" class="btn-secondary dsi-btn-buzz hidden">🚨 Buzz</button>
+            <button id="dsiMcSkipBtn" type="button" class="btn-secondary hidden">⏭ Skip</button>
+            <button id="dsiMcEndTurnBtn" type="button" class="btn-ghost hidden">End Turn</button>
+            <button id="dsiMcNextTurnBtn" type="button" class="btn-primary hidden">Next Team Turn →</button>
+            <button id="dsiMcEndGameBtn" type="button" class="btn-ghost">End Game</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Host Game Over Podium -->
       <section id="hostGameOverStage" class="glass-panel-strong panel-card gameover-card hidden">
         <div class="gameover-trophy" aria-hidden="true">🏆</div>
@@ -482,6 +521,32 @@
         </div>
       </section>
 
+      <!-- Active Don't Say It! Clue Giver / Watchdog Buzzer Card -->
+      <section id="playerDontSayItCard" class="glass-panel-strong panel-card dsi-player-card hidden">
+        <div class="player-input-head">
+          <span id="dsiPlayerRoleBadge" class="category-pill">CLUE GIVER</span>
+          <span id="dsiPlayerTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+        <p id="dsiPlayerInstruction" class="player-instruction"></p>
+        <div id="dsiPlayerJjActive" class="dsi-jj-banner hidden">
+          <span class="dj-coin-badge" aria-hidden="true">JJ</span>
+          <strong>JJ 2× ACTIVE — DOUBLE POINTS!</strong>
+        </div>
+        <div id="dsiPlayerCardBox" class="dsi-word-card hidden">
+          <div class="dsi-word-label">GET YOUR TEAM TO SAY</div>
+          <h2 id="dsiTargetWord" class="dsi-target-word"></h2>
+          <div class="dsi-forbidden-label">DON'T SAY THESE WORDS</div>
+          <ul id="dsiForbiddenList" class="dsi-forbidden-list"></ul>
+        </div>
+        <div class="dsi-player-actions">
+          <button id="dsiPlayerStartBtn" type="button" class="btn-primary btn-lg hidden">▶ START TURN</button>
+          <button id="dsiPlayerJjBtn" type="button" class="btn-secondary btn-lg dsi-btn-jj hidden">🪙 ACTIVATE JJ 2× COIN</button>
+          <button id="dsiPlayerCorrectBtn" type="button" class="btn-primary btn-lg dsi-btn-ok hidden">✓ GOT IT!</button>
+          <button id="dsiPlayerSkipBtn" type="button" class="btn-secondary btn-lg hidden">⏭ SKIP</button>
+          <button id="dsiPlayerBuzzBtn" type="button" class="btn-primary btn-lg dsi-btn-buzz hidden">🚨 BUZZ! (FORBIDDEN WORD)</button>
+        </div>
+      </section>
+
       <!-- Eyes-Up "LOOK UP!" Blackout Overlay (Living Room idle lock) -->
       <section id="lookUpScreen" class="lookup-blackout hidden" aria-live="polite">
         <div class="lookup-content">
@@ -505,6 +570,7 @@
   <script src="/shared/arcade-audio.js"></script>
   <script src="/arcade/stageController.js"></script>
   <script src="/arcade/wyrRenderer.js"></script>
+  <script src="/arcade/dontSayItRenderer.js"></script>
   <script src="/arcade/arcade.js"></script>
 </body>
 </html>

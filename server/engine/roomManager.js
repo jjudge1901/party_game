@@ -23,6 +23,7 @@ const {
   shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
+const dontSayIt = require('../../public/shared/games/dontSayIt');
 const { constantTimeEquals, createRateLimiter } = require('../auth');
 
 const MAX_ROOMS = 25;
@@ -37,6 +38,57 @@ function loadWouldYouRatherPack(packPath) {
   const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
   const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
   return Array.isArray(parsed.prompts) ? parsed.prompts : [];
+}
+
+function loadTabooPack(packPath) {
+  const target = packPath || path.join(__dirname, '..', '..', 'data', 'tabooPack.json');
+  const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+  return Array.isArray(parsed.cards) ? parsed.cards : [];
+}
+
+function selectPackItems(pool, { room, count, usedIds, db }) {
+  const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+  const eligible = pool.filter((p) => {
+    const isItemSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+    if (isItemSpicy && !allowSpicy) return false;
+    if (allowSpicy) return isItemSpicy;
+    const tierMatch = Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+    const modMatch = Array.isArray(p.modifiers) && p.modifiers.includes(room.modifier);
+    return tierMatch && modMatch;
+  });
+  if (eligible.length < count && !allowSpicy) {
+    const fallback = pool.filter((p) => {
+      const isItemSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+      return !isItemSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+    });
+    const existingIds = new Set(eligible.map((p) => p.id));
+    for (const p of fallback) {
+      if (!existingIds.has(p.id)) eligible.push(p);
+    }
+  }
+  if (eligible.length < count && !allowSpicy) {
+    const youthRoom = isYouthTier(room.tier);
+    const broadFallback = pool.filter((p) => {
+      if (Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18')) return false;
+      if (youthRoom) return Array.isArray(p.tiers) && p.tiers.some((t) => isYouthTier(t));
+      return true;
+    });
+    const existingIds = new Set(eligible.map((p) => p.id));
+    for (const p of broadFallback) {
+      if (!existingIds.has(p.id)) eligible.push(p);
+    }
+  }
+  const unseen = eligible.filter((p) => !usedIds.has(p.id));
+  let selected = shuffleArray(unseen).slice(0, count);
+  if (selected.length < count) {
+    if (db && room.hostId && unseen.length === 0) {
+      db.clearUsedPrompts(room.hostId, room.gameId);
+    }
+    const chosenIds = new Set(selected.map((p) => p.id));
+    const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
+    selected = selected.concat(remainder.slice(0, count - selected.length));
+  }
+  return selected;
 }
 
 function getSocketById(namespace, socketId) {
@@ -55,37 +107,8 @@ function createWouldYouRatherPlugin(packPath) {
     allowedPlayerActions: PLAYER_ACTION_TYPES,
     allowedHostActions: HOST_ACTION_TYPES,
     sanitizeMode: (mode) => (mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote'),
-    selectItems({ room, count, usedIds, db }) {
-      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
-      const eligible = prompts.filter((p) => {
-        const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-        if (isPromptSpicy && !allowSpicy) return false;
-        if (allowSpicy) return isPromptSpicy;
-        const tierMatch = Array.isArray(p.tiers) && p.tiers.includes(room.tier);
-        const modMatch = Array.isArray(p.modifiers) && p.modifiers.includes(room.modifier);
-        return tierMatch && modMatch;
-      });
-      if (eligible.length < count && !allowSpicy) {
-        const fallback = prompts.filter((p) => {
-          const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-          return !isPromptSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
-        });
-        const existingIds = new Set(eligible.map((p) => p.id));
-        for (const p of fallback) {
-          if (!existingIds.has(p.id)) eligible.push(p);
-        }
-      }
-      const unseen = eligible.filter((p) => !usedIds.has(p.id));
-      let selected = shuffleArray(unseen).slice(0, count);
-      if (selected.length < count) {
-        if (db && room.hostId && unseen.length === 0) {
-          db.clearUsedPrompts(room.hostId, room.gameId);
-        }
-        const chosenIds = new Set(selected.map((p) => p.id));
-        const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
-        selected = selected.concat(remainder.slice(0, count - selected.length));
-      }
-      return selected;
+    selectItems(ctx) {
+      return selectPackItems(prompts, ctx);
     },
     createGameState({ seats, items, room, voteDurationMs }) {
       return wouldYouRather.createInitialState({
@@ -97,6 +120,32 @@ function createWouldYouRatherPlugin(packPath) {
         modifier: room.modifier,
         totalRounds: room.totalRounds,
         voteDurationMs,
+      });
+    },
+  };
+}
+
+function createDontSayItPlugin(packPath) {
+  const cards = loadTabooPack(packPath);
+  return {
+    id: 'dont_say_it',
+    reducer: dontSayIt,
+    allowedPlayerActions: new Set(['START_TURN', 'CORRECT', 'BUZZ', 'SKIP', 'ACTIVATE_JJ']),
+    allowedHostActions: new Set(['START_TURN', 'CORRECT', 'BUZZ', 'SKIP', 'ACTIVATE_JJ', 'END_TURN', 'NEXT_TURN', 'END_GAME', 'TIMER_EXPIRED']),
+    sanitizeMode: dontSayIt.sanitizeMode,
+    getItemCount: (room) => Math.max(24, room.totalRounds * 6),
+    selectItems(ctx) {
+      return selectPackItems(cards, ctx);
+    },
+    createGameState({ seats, items, room }) {
+      return dontSayIt.createInitialState({
+        seats,
+        cards: items,
+        mode: room.mode,
+        topology: room.topology,
+        tier: room.tier,
+        modifier: room.modifier,
+        totalRounds: room.totalRounds,
       });
     },
   };
@@ -115,7 +164,7 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, tabooPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
@@ -123,7 +172,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
   const pluginRegistry = Object.assign(
-    { would_you_rather: createWouldYouRatherPlugin(wyrPackPath) },
+    {
+      would_you_rather: createWouldYouRatherPlugin(wyrPackPath),
+      dont_say_it: createDontSayItPlugin(tabooPackPath),
+    },
     plugins && typeof plugins === 'object' ? plugins : {}
   );
 
@@ -706,7 +758,8 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     const plugin = getPlugin(room.gameId);
-    const items = selectItemsForRoom(room, room.totalRounds);
+    const itemCount = typeof plugin.getItemCount === 'function' ? plugin.getItemCount(room) : room.totalRounds;
+    const items = selectItemsForRoom(room, itemCount);
     room.gameState = plugin.createGameState({ seats: seatsArr, items, room, voteDurationMs });
 
     syncRoomTimer(room);
@@ -741,7 +794,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
+    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId, isHost: false }));
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
@@ -762,7 +815,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Seat is not a bot.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
+    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId, isHost: false }));
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };
@@ -824,7 +877,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (!action || typeof action !== 'object' || !allowedHostActions.has(action.type)) {
       return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for Host MC controls.' };
     }
-    room.gameState = plugin.reducer.applyAction(room.gameState, { type: action.type });
+    room.gameState = plugin.reducer.applyAction(room.gameState, { type: action.type, isHost: true });
     syncRoomTimer(room);
     emitChannels(room);
     return { ok: true, room };

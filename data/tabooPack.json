@@ -1,0 +1,258 @@
+{
+  "gameId": "taboo",
+  "version": "1.0.0",
+  "cards": [
+    {
+      "id": "dsi_001",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Volcano",
+      "forbiddenWords": ["Lava", "Erupt", "Mountain", "Ash", "Hot"]
+    },
+    {
+      "id": "dsi_002",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "targetWord": "Astronaut",
+      "forbiddenWords": ["Space", "Moon", "Rocket", "NASA", "Helmet"]
+    },
+    {
+      "id": "dsi_003",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Pizza",
+      "forbiddenWords": ["Cheese", "Slice", "Pepperoni", "Oven", "Dough"]
+    },
+    {
+      "id": "dsi_004",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "weird_wild"],
+      "targetWord": "Dinosaur",
+      "forbiddenWords": ["Fossil", "Extinct", "Rex", "Giant", "Reptile"]
+    },
+    {
+      "id": "dsi_005",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Rainbow",
+      "forbiddenWords": ["Colors", "Sky", "Rain", "Sun", "Arc"]
+    },
+    {
+      "id": "dsi_006",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "targetWord": "Roller Coaster",
+      "forbiddenWords": ["Ride", "Track", "Park", "Loop", "Fast"]
+    },
+    {
+      "id": "dsi_007",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Pirate",
+      "forbiddenWords": ["Ship", "Treasure", "Parrot", "Eye", "Captain"]
+    },
+    {
+      "id": "dsi_008",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Campfire",
+      "forbiddenWords": ["Wood", "Marshmallow", "Tent", "Flame", "Smoke"]
+    },
+    {
+      "id": "dsi_009",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Trampoline",
+      "forbiddenWords": ["Jump", "Bounce", "Spring", "Backyard", "Air"]
+    },
+    {
+      "id": "dsi_010",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Penguin",
+      "forbiddenWords": ["Ice", "Bird", "Antarctica", "Tuxedo", "Waddle"]
+    },
+    {
+      "id": "dsi_011",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "targetWord": "Skateboard",
+      "forbiddenWords": ["Wheels", "Trick", "Ramp", "Deck", "Ride"]
+    },
+    {
+      "id": "dsi_012",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Submarine",
+      "forbiddenWords": ["Underwater", "Ocean", "Navy", "Periscope", "Dive"]
+    },
+    {
+      "id": "dsi_013",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Time Machine",
+      "forbiddenWords": ["Past", "Future", "Clock", "Travel", "History"]
+    },
+    {
+      "id": "dsi_014",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "targetWord": "Arcade",
+      "forbiddenWords": ["Games", "Token", "Joystick", "Cabinet", "Quarter"]
+    },
+    {
+      "id": "dsi_015",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Library",
+      "forbiddenWords": ["Books", "Quiet", "Read", "Shelf", "Borrow"]
+    },
+    {
+      "id": "dsi_016",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild", "action_twist"],
+      "targetWord": "Escape Room",
+      "forbiddenWords": ["Puzzle", "Locked", "Clue", "Door", "Timer"]
+    },
+    {
+      "id": "dsi_017",
+      "tiers": ["family_5_12", "adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Compass",
+      "forbiddenWords": ["North", "Direction", "Needle", "Map", "Magnet"]
+    },
+    {
+      "id": "dsi_018",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Invisible Cloak",
+      "forbiddenWords": ["Hide", "Magic", "See", "Cape", "Disappear"]
+    },
+    {
+      "id": "dsi_019",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "weird_wild"],
+      "targetWord": "Algorithm",
+      "forbiddenWords": ["Code", "Computer", "Math", "Social", "Feed"]
+    },
+    {
+      "id": "dsi_020",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Espresso",
+      "forbiddenWords": ["Coffee", "Shot", "Caffeine", "Latte", "Bean"]
+    },
+    {
+      "id": "dsi_021",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "action_twist"],
+      "targetWord": "Karaoke",
+      "forbiddenWords": ["Sing", "Microphone", "Song", "Bar", "Lyrics"]
+    },
+    {
+      "id": "dsi_022",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Deja Vu",
+      "forbiddenWords": ["Again", "Before", "Memory", "Feeling", "Repeat"]
+    },
+    {
+      "id": "dsi_023",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Podcast",
+      "forbiddenWords": ["Audio", "Episode", "Host", "Listen", "Radio"]
+    },
+    {
+      "id": "dsi_024",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Photobomb",
+      "forbiddenWords": ["Picture", "Camera", "Ruin", "Background", "Jump"]
+    },
+    {
+      "id": "dsi_025",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Mortgage",
+      "forbiddenWords": ["House", "Bank", "Loan", "Payment", "Interest"]
+    },
+    {
+      "id": "dsi_026",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Conspiracy",
+      "forbiddenWords": ["Secret", "Theory", "Plot", "Alien", "Coverup"]
+    },
+    {
+      "id": "dsi_027",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Photosynthesis",
+      "forbiddenWords": ["Plant", "Sunlight", "Leaf", "Oxygen", "Green"]
+    },
+    {
+      "id": "dsi_028",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic", "weird_wild"],
+      "targetWord": "Schrodinger",
+      "forbiddenWords": ["Cat", "Box", "Quantum", "Alive", "Dead"]
+    },
+    {
+      "id": "dsi_029",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Palindrome",
+      "forbiddenWords": ["Backward", "Forward", "Word", "Racecar", "Spell"]
+    },
+    {
+      "id": "dsi_030",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Filibuster",
+      "forbiddenWords": ["Senate", "Talk", "Delay", "Vote", "Speech"]
+    },
+    {
+      "id": "dsi_031",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Gaslighting",
+      "forbiddenWords": ["Lie", "Crazy", "Doubt", "Manipulate", "Truth"]
+    },
+    {
+      "id": "dsi_032",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Renaissance",
+      "forbiddenWords": ["Art", "Italy", "Rebirth", "History", "Leonardo"]
+    },
+    {
+      "id": "dsi_033",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Walk of Shame",
+      "forbiddenWords": ["Morning", "Clothes", "Home", "Night", "Date"]
+    },
+    {
+      "id": "dsi_034",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Ghosting",
+      "forbiddenWords": ["Text", "Ignore", "Date", "Disappear", "Reply"]
+    },
+    {
+      "id": "dsi_035",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Hangover",
+      "forbiddenWords": ["Drink", "Headache", "Alcohol", "Morning", "Party"]
+    },
+    {
+      "id": "dsi_036",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Wingman",
+      "forbiddenWords": ["Friend", "Bar", "Flirt", "Help", "Date"]
+    }
+  ]
+}

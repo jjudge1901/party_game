@@ -9,6 +9,7 @@
 
   const cfg = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
+  const dsiRenderer = window.DontSayItRenderer || null;
   const audio = window.ArcadeAudio || null;
   const stageMod = window.ArcadeStage || null;
   const {
@@ -40,6 +41,7 @@
     mcState: null,
     passAroundSelectedSeatId: null,
     lastHostPhase: null,
+    lastJjActive: false,
   };
 
   function showToast(message, isOk = false) {
@@ -84,6 +86,22 @@
     });
 
     updateSpicyOptionAvailability();
+  }
+
+  function syncLaunchModesForGame() {
+    const gameId = $('launchGameSelect').value;
+    const modeSelect = $('launchModeSelect');
+    if (gameId === 'dont_say_it') {
+      modeSelect.innerHTML = [
+        '<option value="classic_team">Classic Team (60s Turns)</option>',
+        '<option value="lightning_45">Lightning (45s Turns)</option>',
+      ].join('');
+    } else {
+      modeSelect.innerHTML = [
+        '<option value="split_vote">Room Split Vote</option>',
+        '<option value="predict_spotlight">Predict the Spotlight</option>',
+      ].join('');
+    }
   }
 
   function updateSpicyOptionAvailability() {
@@ -169,11 +187,25 @@
   let renderScheduled = false;
   let countdownInterval = null;
 
+  function getActiveCountdownTarget() {
+    const isDsi = Boolean(state.publicState && state.publicState.gameId === 'dont_say_it');
+    if (state.role === 'host') {
+      return {
+        endsAt: state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt,
+        el: isDsi ? $('dsiTimerBadge') : $('boardTimerBadge'),
+      };
+    }
+    const priv = state.privateState;
+    const activePriv = priv && (priv.screenMode === 'INPUT' || priv.screenMode === 'CLUE_GIVER' || priv.screenMode === 'BUZZER');
+    return {
+      endsAt: activePriv ? priv.phaseEndsAt : null,
+      el: isDsi ? $('dsiPlayerTimerBadge') : $('playerTimerBadge'),
+    };
+  }
+
   function syncCountdownLoop() {
-    const endsAt = state.role === 'host'
-      ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-      : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
-    if (typeof endsAt !== 'number') {
+    const target = getActiveCountdownTarget();
+    if (typeof target.endsAt !== 'number') {
       if (countdownInterval && typeof clearInterval === 'function') {
         clearInterval(countdownInterval);
         countdownInterval = null;
@@ -182,17 +214,14 @@
     }
     if (!countdownInterval && typeof setInterval === 'function') {
       countdownInterval = setInterval(() => {
-        const activeEndsAt = state.role === 'host'
-          ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-          : (state.privateState && state.privateState.screenMode === 'INPUT' ? state.privateState.phaseEndsAt : null);
-        if (typeof activeEndsAt !== 'number') {
+        const live = getActiveCountdownTarget();
+        if (typeof live.endsAt !== 'number') {
           clearInterval(countdownInterval);
           countdownInterval = null;
           return;
         }
-        const el = state.role === 'host' ? $('boardTimerBadge') : $('playerTimerBadge');
         if (typeof renderer.renderCountdownBadge === 'function') {
-          renderer.renderCountdownBadge(el, activeEndsAt);
+          renderer.renderCountdownBadge(live.el, live.endsAt);
         }
       }, 250);
     }
@@ -413,8 +442,10 @@
     const prevPhase = state.lastHostPhase;
     state.lastHostPhase = currentPhase;
 
+    const isDsi = pub.gameId === 'dont_say_it';
     $('hostLobbyStage').classList.toggle('hidden', !inLobby);
-    $('hostGameStage').classList.toggle('hidden', !inGame);
+    $('hostGameStage').classList.toggle('hidden', !(inGame && !isDsi));
+    if ($('hostDontSayItStage')) $('hostDontSayItStage').classList.toggle('hidden', !(inGame && isDsi));
     $('hostGameOverStage').classList.toggle('hidden', !isGameOver);
     $('hostReturnLobbyBtn').classList.toggle('hidden', inLobby);
 
@@ -459,6 +490,39 @@
 
     if (inGame && pub.game) {
       const g = pub.game;
+      const nowJj = Boolean(g.jjActive);
+      if (nowJj && !state.lastJjActive && audio && typeof audio.playJJStinger === 'function') {
+        audio.playJJStinger();
+      }
+      state.lastJjActive = nowJj;
+
+      if (isDsi && dsiRenderer) {
+        dsiRenderer.renderHostBoard({
+          pub,
+          mc,
+          escapeHtml,
+          els: {
+            roundBadge: $('dsiRoundBadge'),
+            turnBadge: $('dsiTurnBadge'),
+            timerBadge: $('dsiTimerBadge'),
+            jjBanner: $('dsiJjBanner'),
+            teamsRow: $('dsiTeamsRow'),
+            statusHeadline: $('dsiStatusHeadline'),
+            statusSub: $('dsiStatusSub'),
+            tallyRow: $('dsiTallyRow'),
+            summaryCards: $('dsiSummaryCards'),
+            mcStartBtn: $('dsiMcStartBtn'),
+            mcJjBtn: $('dsiMcJjBtn'),
+            mcCorrectBtn: $('dsiMcCorrectBtn'),
+            mcBuzzBtn: $('dsiMcBuzzBtn'),
+            mcSkipBtn: $('dsiMcSkipBtn'),
+            mcEndTurnBtn: $('dsiMcEndTurnBtn'),
+            mcNextTurnBtn: $('dsiMcNextTurnBtn'),
+          },
+        });
+        return;
+      }
+
       renderer.renderWyrBoard({
         pub,
         mc,
@@ -515,6 +579,17 @@
         }
       });
     };
+    const modeGroup = $('opModeGroup');
+    if (modeGroup) {
+      const isDsi = pub.gameId === 'dont_say_it';
+      const buttons = modeGroup.querySelectorAll('button');
+      if (buttons.length >= 2) {
+        buttons[0].dataset.opMode = isDsi ? 'classic_team' : 'split_vote';
+        buttons[0].textContent = isDsi ? 'CLASSIC 60S' : 'SPLIT VOTE';
+        buttons[1].dataset.opMode = isDsi ? 'lightning_45' : 'predict_spotlight';
+        buttons[1].textContent = isDsi ? 'LIGHTNING 45S' : 'SPOTLIGHT';
+      }
+    }
     syncGroup('opRoundsGroup', 'opRounds', activeRounds);
     syncGroup('opTierGroup', 'opTier', pub.tier);
     syncGroup('opModifierGroup', 'opModifier', pub.modifier, (val) => val === 'spicy_18' && !pub.spicyAllowed);
@@ -536,6 +611,48 @@
   }
 
   function renderPlayerRoom() {
+    const isDsi = Boolean(
+      (state.privateState && state.privateState.gameId === 'dont_say_it') ||
+      (state.publicState && state.publicState.gameId === 'dont_say_it' && state.publicState.status === 'PLAYING')
+    );
+    if (isDsi && dsiRenderer) {
+      dsiRenderer.renderPlayerPhone({
+        pub: state.publicState,
+        priv: state.privateState,
+        seatId: state.seatId,
+        escapeHtml,
+        els: {
+          scorePill: $('playerScorePill'),
+          airportStrip: $('airportTopStrip'),
+          airportRound: $('airportRoundPill'),
+          airportStatus: $('airportStatusText'),
+          airportSummary: $('airportBoardSummary'),
+          wyrInputWrap: $('playerInputCard'),
+          dsiWrap: $('playerDontSayItCard'),
+          lookUpWrap: $('lookUpScreen'),
+          statusWrap: $('playerStatusCard'),
+          roleBadge: $('dsiPlayerRoleBadge'),
+          timerBadge: $('dsiPlayerTimerBadge'),
+          instruction: $('dsiPlayerInstruction'),
+          jjActiveBadge: $('dsiPlayerJjActive'),
+          cardBox: $('dsiPlayerCardBox'),
+          targetWord: $('dsiTargetWord'),
+          forbiddenList: $('dsiForbiddenList'),
+          startTurnBtn: $('dsiPlayerStartBtn'),
+          jjBtn: $('dsiPlayerJjBtn'),
+          correctBtn: $('dsiPlayerCorrectBtn'),
+          skipBtn: $('dsiPlayerSkipBtn'),
+          buzzBtn: $('dsiPlayerBuzzBtn'),
+          lookUpMsg: $('lookUpMessage'),
+          lookUpBadge: $('lookUpBadge'),
+          statusHead: $('playerStatusHeading'),
+          statusBody: $('playerStatusBody'),
+        },
+      });
+      return;
+    }
+
+    if ($('playerDontSayItCard')) $('playerDontSayItCard').classList.add('hidden');
     renderer.renderWyrPhone({
       pub: state.publicState,
       priv: state.privateState,
@@ -564,6 +681,7 @@
   function wireEvents() {
     $('tabJoinBtn').addEventListener('click', () => switchEntryTab('join'));
     $('tabHostBtn').addEventListener('click', () => switchEntryTab('host'));
+    $('launchGameSelect').addEventListener('change', syncLaunchModesForGame);
     $('launchTierSelect').addEventListener('change', updateSpicyOptionAvailability);
     $('authModeLoginBtn').addEventListener('click', () => setAuthMode('login'));
     $('authModeRegisterBtn').addEventListener('click', () => setAuthMode('register'));
@@ -798,6 +916,39 @@
     $('playerVoteBBtn').addEventListener('click', () => {
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type: 'VOTE', choice: 'B' } });
     });
+
+    // Don't Say It! Host MC & Player controls
+    const emitHostDsi = (type) => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
+      state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type } });
+    };
+    const emitPlayerDsi = (type) => {
+      if (type === 'ACTIVATE_JJ' && audio && typeof audio.playJJStinger === 'function') {
+        audio.playJJStinger();
+      } else if (audio && typeof audio.playButtonClack === 'function') {
+        audio.playButtonClack();
+      }
+      state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type } });
+    };
+
+    const bindDsi = (id, fn) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', fn);
+    };
+    bindDsi('dsiMcStartBtn', () => emitHostDsi('START_TURN'));
+    bindDsi('dsiMcJjBtn', () => emitHostDsi('ACTIVATE_JJ'));
+    bindDsi('dsiMcCorrectBtn', () => emitHostDsi('CORRECT'));
+    bindDsi('dsiMcBuzzBtn', () => emitHostDsi('BUZZ'));
+    bindDsi('dsiMcSkipBtn', () => emitHostDsi('SKIP'));
+    bindDsi('dsiMcEndTurnBtn', () => emitHostDsi('END_TURN'));
+    bindDsi('dsiMcNextTurnBtn', () => emitHostDsi('NEXT_TURN'));
+    bindDsi('dsiMcEndGameBtn', () => emitHostDsi('END_GAME'));
+
+    bindDsi('dsiPlayerStartBtn', () => emitPlayerDsi('START_TURN'));
+    bindDsi('dsiPlayerJjBtn', () => emitPlayerDsi('ACTIVATE_JJ'));
+    bindDsi('dsiPlayerCorrectBtn', () => emitPlayerDsi('CORRECT'));
+    bindDsi('dsiPlayerSkipBtn', () => emitPlayerDsi('SKIP'));
+    bindDsi('dsiPlayerBuzzBtn', () => emitPlayerDsi('BUZZ'));
   }
 
   function initFromRoute() {
@@ -835,6 +986,7 @@
             return;
           }
           $('launchGameSelect').value = 'would_you_rather';
+          syncLaunchModesForGame();
           switchEntryTab('host');
         },
       });

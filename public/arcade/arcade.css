@@ -1438,3 +1438,197 @@ button, a.btn-ghost {
     padding: 0.3rem 0.52rem;
   }
 }
+
+/* ─── Don't Say It! (T8) Team Forbidden-Word Stage & Phone Card ─── */
+.dsi-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.dsi-jj-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(242, 182, 50, 0.18);
+  border: 2px solid var(--dj-gold, #f2b632);
+  color: var(--dj-ink, #f8f1df);
+  text-align: center;
+}
+
+.dsi-teams-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dsi-team-card {
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 19, 26, 0.85);
+}
+
+.dsi-team-card.team-gold.active {
+  border-color: var(--dj-gold, #f2b632);
+  box-shadow: 0 0 0 2px rgba(242, 182, 50, 0.3);
+}
+
+.dsi-team-card.team-cobalt.active {
+  border-color: var(--dj-blue, #2574d8);
+  box-shadow: 0 0 0 2px rgba(37, 116, 216, 0.3);
+}
+
+.dsi-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.dsi-team-score {
+  font-size: 1.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsi-jj-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: rgba(242, 182, 50, 0.2);
+  border: 1px solid var(--dj-gold, #f2b632);
+  color: var(--dj-gold, #f2b632);
+}
+
+.dsi-jj-chip.used {
+  opacity: 0.45;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--color-text-muted);
+}
+
+.dsi-center-card {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dsi-headline {
+  font-size: clamp(1.3rem, 2.8vw, 2rem);
+}
+
+.dsi-tally-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.dsi-summary-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.dsi-summary-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.9rem;
+}
+
+.dsi-summary-chip.outcome-ok {
+  border-color: var(--dj-green, #38c96b);
+}
+
+.dsi-summary-chip.outcome-buzz {
+  border-color: var(--dj-red, #d93b34);
+}
+
+.dsi-player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.dsi-word-card {
+  padding: 1.1rem;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--dj-gold, #f2b632);
+  background: rgba(16, 19, 26, 0.92);
+  text-align: center;
+}
+
+.dsi-word-label,
+.dsi-forbidden-label {
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.dsi-target-word {
+  font-size: clamp(1.6rem, 6vw, 2.3rem);
+  margin: 0.3rem 0 0.85rem;
+  color: var(--dj-gold, #f2b632);
+}
+
+.dsi-forbidden-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.dsi-forbidden-item {
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: rgba(217, 59, 52, 0.16);
+  border: 1px solid rgba(217, 59, 52, 0.45);
+  font-weight: 700;
+}
+
+.dsi-player-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.dsi-btn-ok {
+  background: var(--dj-green, #38c96b);
+  color: #0b0c10;
+  border-color: var(--dj-green, #38c96b);
+}
+
+.dsi-btn-buzz {
+  background: var(--dj-red, #d93b34);
+  color: #ffffff;
+  border-color: var(--dj-red, #d93b34);
+}
+
+.dsi-btn-jj {
+  background: rgba(242, 182, 50, 0.22);
+  color: var(--dj-gold, #f2b632);
+  border-color: var(--dj-gold, #f2b632);
+}
+
+@media (max-width: 600px) {
+  .dsi-teams-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
