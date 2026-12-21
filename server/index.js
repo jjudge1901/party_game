@@ -173,7 +173,6 @@ const demoSandbox = createDemoSandbox({
   namespace: arcadeNamespace,
   rateLimiter: demoRateLimiter,
 });
-roomManager.addChannelListener(demoSandbox.onChannelEmit);
 
 const arcadeDeps = {
   auth, arcadeDb, roomManager, demoSandbox,
