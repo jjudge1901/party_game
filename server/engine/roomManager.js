@@ -187,7 +187,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
   const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 8, windowMs: 60 * 1000 });
   const channelListeners = new Set();
-  if (typeof onChannelEmit === 'function') channelListeners.add(onChannelEmit);
+  if (typeof onChannelEmit === 'function') channelListeners.add({ fn: onChannelEmit, demoOnly: false });
   const pluginRegistry = Object.assign(
     {
       would_you_rather: createWouldYouRatherPlugin(wyrPackPath),
@@ -203,10 +203,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     return pluginRegistry.would_you_rather;
   }
 
-  function addChannelListener(listener) {
+  function addChannelListener(listener, { demoOnly = false } = {}) {
     if (typeof listener !== 'function') return () => {};
-    channelListeners.add(listener);
-    return () => { channelListeners.delete(listener); };
+    const entry = { fn: listener, demoOnly: Boolean(demoOnly) };
+    channelListeners.add(entry);
+    return () => { channelListeners.delete(entry); };
   }
 
   function generateRoomCode() {
@@ -407,7 +408,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     // 2. Private player state goes ONLY to each individual player socket
-    const hasObserver = channelListeners.size > 0;
+    const activeListeners = [];
+    for (const entry of channelListeners) {
+      if (!entry.demoOnly || room.isDemo) activeListeners.push(entry.fn);
+    }
+    const hasObserver = activeListeners.length > 0;
     const privateSnapshots = hasObserver ? {} : null;
     for (const seat of room.seats.values()) {
       const pSock = getSocketById(namespace, seat.socketId);
@@ -428,7 +433,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         privatePlayerStates: privateSnapshots,
         mcControlState: mcPayload,
       };
-      for (const listener of channelListeners) {
+      for (const listener of activeListeners) {
         listener(snapshot);
       }
     }
