@@ -259,12 +259,14 @@
 
   function connectSocket() {
     if (state.socket) {
+      if (typeof state.socket.removeAllListeners === 'function') state.socket.removeAllListeners();
       state.socket.disconnect();
     }
     const socket = window.io('/arcade', { transports: ['websocket', 'polling'] });
     state.socket = socket;
 
     socket.on('connect', () => {
+      if (socket !== state.socket) return;
       const pill = $('connectionPill');
       pill.textContent = 'Connected';
       pill.className = 'status-pill status-online';
@@ -297,6 +299,7 @@
     });
 
     socket.on('disconnect', () => {
+      if (socket !== state.socket) return;
       const pill = $('connectionPill');
       pill.textContent = 'Reconnecting...';
       pill.className = 'status-pill status-offline';
@@ -743,6 +746,14 @@
           return;
         }
         clearSavedHost();
+        if (state.role === 'host') {
+          state.role = null;
+          state.roomCode = null;
+          state.publicState = null;
+          state.mcState = null;
+          syncCountdownLoop();
+          showMainScreen('entry');
+        }
         await refreshAuthStatus();
         connectSocket();
         showToast('Signed out.', true);

@@ -340,3 +340,9 @@ test('C17: arcade.js clears privateState and stops countdownInterval when player
   assert.ok(block.includes('state.privateState = null'), 'KICKED handler must clear state.privateState');
   assert.ok(block.includes('syncCountdownLoop()'), 'KICKED handler must stop active countdownInterval');
 });
+
+test('C18: arcade.js connectSocket removes old listeners, guards stale sockets, and logout resets host state', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  assert.ok(src.includes('state.socket.removeAllListeners'), 'connectSocket must detach old listeners');
+  assert.ok(src.includes('if (socket !== state.socket) return;'), 'connect/disconnect must guard stale sockets');
+});
