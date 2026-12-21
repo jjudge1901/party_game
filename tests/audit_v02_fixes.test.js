@@ -346,3 +346,9 @@ test('C18: arcade.js connectSocket removes old listeners, guards stale sockets, 
   assert.ok(src.includes('state.socket.removeAllListeners'), 'connectSocket must detach old listeners');
   assert.ok(src.includes('if (socket !== state.socket) return;'), 'connect/disconnect must guard stale sockets');
 });
+
+test('C19: public/sw.js wraps cache.put in event.waitUntil with rejection catch', () => {
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+  assert.match(swSrc, /caches\.open\(CACHE_NAME\)\.then\(\(cache\)\s*=>\s*cache\.put\(cacheKey,\s*clone\)\)\.catch\(/);
+  assert.ok(swSrc.includes('event.waitUntil(cacheWrite)'));
+});
