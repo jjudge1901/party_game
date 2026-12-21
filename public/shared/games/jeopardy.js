@@ -380,275 +380,214 @@
     return reopened;
   }
 
-  function applyAction(state, action, now = Date.now()) {
-    if (!state || !action || typeof action !== 'object') return state;
+  function handleEndGame(state, _action, now) {
+    return Object.assign({}, state, { phase: PHASES.GAME_OVER, phaseStartedAt: now, phaseEndsAt: null });
+  }
 
-    if (action.type === 'END_GAME') {
-      return Object.assign({}, state, {
-        phase: PHASES.GAME_OVER,
-        phaseStartedAt: now,
-        phaseEndsAt: null,
-      });
+  function handleSelectClue(state, action, now) {
+    if (state.phase !== PHASES.BOARD_SELECT) return state;
+    if (action.seatId && state.controlSeatId && action.seatId !== state.controlSeatId) return state;
+    const cIdx = Number(action.categoryIndex);
+    const rIdx = Number(action.clueIndex);
+    if (!Number.isInteger(cIdx) || !Number.isInteger(rIdx)) return state;
+    const cat = state.board.categories[cIdx];
+    const clue = cat && cat.clues[rIdx];
+    if (!clue || clue.used) return state;
+
+    const base = Object.assign({}, state, {
+      activeClueRef: { categoryIndex: cIdx, clueIndex: rIdx },
+      activeWager: clue.value,
+      buzzedSeatId: null,
+      buzzLockouts: {},
+      attemptedSeatIds: [],
+      revealedHints: [],
+      activeConsult: null,
+      submittedAnswer: null,
+      lastOutcome: null,
+      phaseStartedAt: now,
+    });
+
+    if (clue.isDoubleJ) {
+      return Object.assign(base, { phase: PHASES.DOUBLE_J_WAGER, buzzOpenAt: null, buzzNonce: null, phaseEndsAt: null });
     }
+    const buzzOpenAt = now + state.readWindowMs;
+    if (state.readWindowMs <= 0) return openBuzzers(Object.assign(base, { buzzOpenAt: now }), now);
+    return Object.assign(base, { phase: PHASES.CLUE_READING, buzzOpenAt, buzzNonce: null, phaseEndsAt: buzzOpenAt });
+  }
 
-    if (action.type === 'SELECT_CLUE') {
-      if (state.phase !== PHASES.BOARD_SELECT) return state;
-      // If submitted by a player, only the controlling seat can pick
-      if (action.seatId && state.controlSeatId && action.seatId !== state.controlSeatId) {
-        return state;
-      }
-      const cIdx = Number(action.categoryIndex);
-      const rIdx = Number(action.clueIndex);
-      if (!Number.isInteger(cIdx) || !Number.isInteger(rIdx)) return state;
-      const cat = state.board.categories[cIdx];
-      const clue = cat && cat.clues[rIdx];
-      if (!clue || clue.used) return state;
+  function handleSubmitWager(state, action, now) {
+    if (state.phase !== PHASES.DOUBLE_J_WAGER) return state;
+    if (action.seatId && state.controlSeatId && action.seatId !== state.controlSeatId) return state;
+    const seatId = state.controlSeatId || action.seatId;
+    const bounds = getWagerBounds(state, seatId);
+    const rawAmount = Number(action.amount);
+    if (!Number.isFinite(rawAmount)) return state;
+    const clamped = Math.max(bounds.min, Math.min(bounds.max, Math.round(rawAmount)));
+    const endsAt = state.topology === 'pass_around' ? null : now + state.answerWindowMs;
+    return Object.assign({}, state, {
+      phase: PHASES.ANSWER_PENDING,
+      activeWager: clamped,
+      buzzedSeatId: seatId,
+      phaseStartedAt: now,
+      phaseEndsAt: endsAt,
+    });
+  }
 
-      const base = Object.assign({}, state, {
-        activeClueRef: { categoryIndex: cIdx, clueIndex: rIdx },
-        activeWager: clue.value,
-        buzzedSeatId: null,
-        buzzLockouts: {},
-        attemptedSeatIds: [],
-        revealedHints: [],
-        activeConsult: null,
-        submittedAnswer: null,
-        lastOutcome: null,
-        phaseStartedAt: now,
-      });
+  function handleOpenBuzz(state, _action, now) {
+    return state.phase === PHASES.CLUE_READING ? openBuzzers(state, now) : state;
+  }
 
-      if (clue.isDoubleJ) {
-        return Object.assign(base, {
-          phase: PHASES.DOUBLE_J_WAGER,
-          buzzOpenAt: null,
-          buzzNonce: null,
-          phaseEndsAt: null,
+  function handleBuzz(state, action, now) {
+    const seat = getSeat(state, action.seatId);
+    if (!seat || state.attemptedSeatIds.includes(seat.seatId)) return state;
+
+    if (state.phase === PHASES.CLUE_READING) {
+      if (typeof state.buzzOpenAt === 'number' && now < state.buzzOpenAt) {
+        return Object.assign({}, state, {
+          buzzLockouts: Object.assign({}, state.buzzLockouts, { [seat.seatId]: now + EARLY_BUZZ_LOCKOUT_MS }),
         });
       }
-
-      const buzzOpenAt = now + state.readWindowMs;
-      if (state.readWindowMs <= 0) {
-        return openBuzzers(Object.assign(base, { buzzOpenAt: now }), now);
-      }
-      return Object.assign(base, {
-        phase: PHASES.CLUE_READING,
-        buzzOpenAt,
-        buzzNonce: null,
-        phaseEndsAt: buzzOpenAt,
-      });
+      const opened = openBuzzers(state, now);
+      if (now < (opened.buzzLockouts[seat.seatId] || 0)) return opened;
+      const endsAt = opened.topology === 'pass_around' ? null : now + opened.answerWindowMs;
+      return Object.assign({}, opened, { phase: PHASES.ANSWER_PENDING, buzzedSeatId: seat.seatId, phaseStartedAt: now, phaseEndsAt: endsAt });
     }
 
-    if (action.type === 'SUBMIT_WAGER') {
-      if (state.phase !== PHASES.DOUBLE_J_WAGER) return state;
-      if (action.seatId && state.controlSeatId && action.seatId !== state.controlSeatId) {
-        return state;
-      }
-      const seatId = state.controlSeatId || action.seatId;
-      const bounds = getWagerBounds(state, seatId);
-      const rawAmount = Number(action.amount);
-      if (!Number.isFinite(rawAmount)) return state;
-      const clamped = Math.max(bounds.min, Math.min(bounds.max, Math.round(rawAmount)));
-      const endsAt = state.topology === 'pass_around' ? null : now + state.answerWindowMs;
-      return Object.assign({}, state, {
-        phase: PHASES.ANSWER_PENDING,
-        activeWager: clamped,
-        buzzedSeatId: seatId,
-        phaseStartedAt: now,
-        phaseEndsAt: endsAt,
-      });
-    }
+    if (state.phase !== PHASES.BUZZ_OPEN) return state;
+    if (state.buzzNonce && action.nonce !== state.buzzNonce) return state;
+    if (now < (state.buzzLockouts[seat.seatId] || 0)) return state;
 
-    if (action.type === 'OPEN_BUZZ') {
-      if (state.phase !== PHASES.CLUE_READING) return state;
-      return openBuzzers(state, now);
-    }
+    const endsAt = state.topology === 'pass_around' ? null : now + state.answerWindowMs;
+    return Object.assign({}, state, { phase: PHASES.ANSWER_PENDING, buzzedSeatId: seat.seatId, phaseStartedAt: now, phaseEndsAt: endsAt });
+  }
 
-    if (action.type === 'BUZZ') {
-      const seat = getSeat(state, action.seatId);
-      if (!seat) return state;
-      if (state.attemptedSeatIds.includes(seat.seatId)) return state;
+  function handleUseHint(state, action) {
+    if (state.phase !== PHASES.ANSWER_PENDING || !action.seatId || action.seatId !== state.buzzedSeatId) return state;
+    const wallet = state.lifelines[action.seatId];
+    if (!wallet || wallet.hints <= 0 || state.revealedHints.length >= 2) return state;
+    const active = getActiveClue(state);
+    if (!active) return state;
 
-      // Eyes-up early-tap lockout before buzzOpenAt
-      if (state.phase === PHASES.CLUE_READING) {
-        if (typeof state.buzzOpenAt === 'number' && now < state.buzzOpenAt) {
-          const nextLockouts = Object.assign({}, state.buzzLockouts, {
-            [seat.seatId]: now + EARLY_BUZZ_LOCKOUT_MS,
-          });
-          return Object.assign({}, state, { buzzLockouts: nextLockouts });
-        }
-        // If clock already reached buzzOpenAt before timer callback fired, open buzzers first and still honor lockout
-        const opened = openBuzzers(state, now);
-        const lockoutUntil = opened.buzzLockouts[seat.seatId] || 0;
-        if (now < lockoutUntil) return opened;
-        const endsAt = opened.topology === 'pass_around' ? null : now + opened.answerWindowMs;
-        return Object.assign({}, opened, {
-          phase: PHASES.ANSWER_PENDING,
-          buzzedSeatId: seat.seatId,
-          phaseStartedAt: now,
-          phaseEndsAt: endsAt,
-        });
-      }
+    const step = state.revealedHints.length + 1;
+    const rawAns = String(active.clue.answer || '').trim();
+    const hintText = step === 1
+      ? (active.clue.hint1 || `Starts with "${rawAns.slice(0, 1).toUpperCase()}" (${rawAns.length} characters).`)
+      : (active.clue.hint2 || `Starts with "${rawAns.slice(0, 2).toUpperCase()}..." (${rawAns.split(/\s+/).length} word${rawAns.includes(' ') ? 's' : ''}).`);
 
-      if (state.phase !== PHASES.BUZZ_OPEN) return state;
-      if (state.buzzNonce && action.nonce !== state.buzzNonce) return state;
+    return Object.assign({}, state, {
+      lifelines: Object.assign({}, state.lifelines, { [action.seatId]: Object.assign({}, wallet, { hints: wallet.hints - 1 }) }),
+      revealedHints: state.revealedHints.concat([{ step, text: hintText }]),
+    });
+  }
 
-      const lockoutUntil = state.buzzLockouts[seat.seatId] || 0;
-      if (now < lockoutUntil) return state;
+  function handlePhoneAFriend(state, action, now) {
+    if (state.phase !== PHASES.ANSWER_PENDING || !action.seatId || action.seatId !== state.buzzedSeatId || state.activeConsult) return state;
+    const wallet = state.lifelines[action.seatId];
+    if (!wallet || wallet.phoneAFriend <= 0) return state;
+    const helper = getSeat(state, action.helperSeatId);
+    if (!helper || helper.seatId === action.seatId) return state;
 
-      const endsAt = state.topology === 'pass_around' ? null : now + state.answerWindowMs;
-      return Object.assign({}, state, {
-        phase: PHASES.ANSWER_PENDING,
-        buzzedSeatId: seat.seatId,
-        phaseStartedAt: now,
-        phaseEndsAt: endsAt,
-      });
-    }
+    const extendedEndsAt = typeof state.phaseEndsAt === 'number' ? Math.max(state.phaseEndsAt, now + 20000) : null;
+    return Object.assign({}, state, {
+      lifelines: Object.assign({}, state.lifelines, { [action.seatId]: Object.assign({}, wallet, { phoneAFriend: wallet.phoneAFriend - 1 }) }),
+      activeConsult: { callerSeatId: action.seatId, helperSeatId: helper.seatId },
+      phaseEndsAt: extendedEndsAt,
+    });
+  }
 
-    if (action.type === 'USE_HINT') {
-      if (state.phase !== PHASES.ANSWER_PENDING) return state;
-      if (!action.seatId || action.seatId !== state.buzzedSeatId) return state;
-      const wallet = state.lifelines[action.seatId];
-      if (!wallet || wallet.hints <= 0) return state;
-      if (state.revealedHints.length >= 2) return state;
-      const active = getActiveClue(state);
-      if (!active) return state;
+  function handleSubmitAnswer(state, action, now) {
+    if (state.phase !== PHASES.ANSWER_PENDING || !action.seatId || action.seatId !== state.buzzedSeatId) return state;
+    const active = getActiveClue(state);
+    if (!active) return state;
+    const text = typeof action.text === 'string' ? action.text.trim().slice(0, 200) : '';
+    if (!text) return state;
 
-      const step = state.revealedHints.length + 1;
-      const rawAns = String(active.clue.answer || '').trim();
-      const hintText = step === 1
-        ? (active.clue.hint1 || `Starts with "${rawAns.slice(0, 1).toUpperCase()}" (${rawAns.length} characters).`)
-        : (active.clue.hint2 || `Starts with "${rawAns.slice(0, 2).toUpperCase()}..." (${rawAns.split(/\s+/).length} word${rawAns.includes(' ') ? 's' : ''}).`);
+    const seat = getSeat(state, action.seatId);
+    const localVerdict = runLocalJudge({
+      answer: active.clue.answer,
+      acceptableAnswers: active.clue.acceptableAnswers,
+      playerAnswer: text,
+      tier: (seat && seat.tier) || state.tier,
+    });
+    return resolveAnswerVerdict(
+      Object.assign({}, state, { submittedAnswer: { seatId: action.seatId, text, localVerdict } }),
+      { correct: Boolean(localVerdict.correct), judgedBy: `hybridJudge:${localVerdict.method}`, answerText: text },
+      now
+    );
+  }
 
-      const nextLifelines = Object.assign({}, state.lifelines, {
-        [action.seatId]: Object.assign({}, wallet, { hints: wallet.hints - 1 }),
-      });
-      return Object.assign({}, state, {
-        lifelines: nextLifelines,
-        revealedHints: state.revealedHints.concat([{ step, text: hintText }]),
-      });
-    }
+  function handleJudgeAnswer(state, action, now) {
+    if (state.phase !== PHASES.ANSWER_PENDING || typeof action.correct !== 'boolean') return state;
+    return resolveAnswerVerdict(state, { correct: action.correct, judgedBy: 'host_mc' }, now);
+  }
 
-    if (action.type === 'PHONE_A_FRIEND') {
-      if (state.phase !== PHASES.ANSWER_PENDING) return state;
-      if (!action.seatId || action.seatId !== state.buzzedSeatId) return state;
-      if (state.activeConsult) return state;
-      const wallet = state.lifelines[action.seatId];
-      if (!wallet || wallet.phoneAFriend <= 0) return state;
-      const helper = getSeat(state, action.helperSeatId);
-      if (!helper || helper.seatId === action.seatId) return state;
+  function handleRevealClue(state, _action, now) {
+    if (state.phase !== PHASES.CLUE_READING && state.phase !== PHASES.BUZZ_OPEN && state.phase !== PHASES.ANSWER_PENDING) return state;
+    return finalizeClueReveal(
+      state,
+      { correct: false, seatId: null, pointsDelta: 0, judgedBy: 'host_reveal', headline: 'Time up — answer revealed!' },
+      now
+    );
+  }
 
-      const nextLifelines = Object.assign({}, state.lifelines, {
-        [action.seatId]: Object.assign({}, wallet, { phoneAFriend: wallet.phoneAFriend - 1 }),
-      });
-      const extendedEndsAt = typeof state.phaseEndsAt === 'number'
-        ? Math.max(state.phaseEndsAt, now + 20000)
-        : null;
-      return Object.assign({}, state, {
-        lifelines: nextLifelines,
-        activeConsult: { callerSeatId: action.seatId, helperSeatId: helper.seatId },
-        phaseEndsAt: extendedEndsAt,
-      });
-    }
-
-    if (action.type === 'SUBMIT_ANSWER') {
-      if (state.phase !== PHASES.ANSWER_PENDING) return state;
-      if (!action.seatId || action.seatId !== state.buzzedSeatId) return state;
-      const active = getActiveClue(state);
-      if (!active) return state;
-      const text = typeof action.text === 'string' ? action.text.trim().slice(0, 200) : '';
-      if (!text) return state;
-
-      const seat = getSeat(state, action.seatId);
-      const localVerdict = runLocalJudge({
-        answer: active.clue.answer,
-        acceptableAnswers: active.clue.acceptableAnswers,
-        playerAnswer: text,
-        tier: (seat && seat.tier) || state.tier,
-      });
-
-      return resolveAnswerVerdict(
-        Object.assign({}, state, {
-          submittedAnswer: { seatId: action.seatId, text, localVerdict },
-        }),
-        { correct: Boolean(localVerdict.correct), judgedBy: `hybridJudge:${localVerdict.method}`, answerText: text },
+  function handleTimerExpired(state, _action, now) {
+    if (state.phase === PHASES.CLUE_READING) return openBuzzers(state, now);
+    if (state.phase === PHASES.BUZZ_OPEN) {
+      return finalizeClueReveal(
+        state,
+        { correct: false, seatId: null, pointsDelta: 0, judgedBy: 'timer', headline: 'Nobody buzzed in!' },
         now
       );
     }
-
-    if (action.type === 'JUDGE_ANSWER') {
-      if (state.phase !== PHASES.ANSWER_PENDING) return state;
-      if (typeof action.correct !== 'boolean') return state;
-      return resolveAnswerVerdict(state, { correct: action.correct, judgedBy: 'host_mc' }, now);
+    if (state.phase === PHASES.ANSWER_PENDING) {
+      return resolveAnswerVerdict(state, { correct: false, judgedBy: 'timer_timeout' }, now);
     }
-
-    if (action.type === 'REVEAL_CLUE' || action.type === 'REVEAL_NOW') {
-      if (state.phase === PHASES.CLUE_READING || state.phase === PHASES.BUZZ_OPEN || state.phase === PHASES.ANSWER_PENDING) {
-        return finalizeClueReveal(
-          state,
-          {
-            correct: false,
-            seatId: null,
-            pointsDelta: 0,
-            judgedBy: 'host_reveal',
-            headline: 'Time up — answer revealed!',
-          },
-          now
-        );
-      }
-      return state;
-    }
-
-    if (action.type === 'TIMER_EXPIRED') {
-      if (state.phase === PHASES.CLUE_READING) {
-        return openBuzzers(state, now);
-      }
-      if (state.phase === PHASES.BUZZ_OPEN) {
-        return finalizeClueReveal(
-          state,
-          {
-            correct: false,
-            seatId: null,
-            pointsDelta: 0,
-            judgedBy: 'timer',
-            headline: 'Nobody buzzed in!',
-          },
-          now
-        );
-      }
-      if (state.phase === PHASES.ANSWER_PENDING) {
-        return resolveAnswerVerdict(state, { correct: false, judgedBy: 'timer_timeout' }, now);
-      }
-      return state;
-    }
-
-    if (action.type === 'RETURN_TO_BOARD' || action.type === 'NEXT_ROUND') {
-      if (state.phase !== PHASES.CLUE_REVEAL) return state;
-      if (state.cluesPlayed >= state.clueLimit) {
-        return Object.assign({}, state, {
-          phase: PHASES.GAME_OVER,
-          activeClueRef: null,
-          phaseStartedAt: now,
-          phaseEndsAt: null,
-        });
-      }
-      return Object.assign({}, state, {
-        phase: PHASES.BOARD_SELECT,
-        activeClueRef: null,
-        activeWager: 0,
-        buzzedSeatId: null,
-        buzzOpenAt: null,
-        buzzNonce: null,
-        buzzLockouts: {},
-        attemptedSeatIds: [],
-        revealedHints: [],
-        activeConsult: null,
-        submittedAnswer: null,
-        phaseStartedAt: now,
-        phaseEndsAt: null,
-      });
-    }
-
     return state;
+  }
+
+  function handleReturnToBoard(state, _action, now) {
+    if (state.phase !== PHASES.CLUE_REVEAL) return state;
+    if (state.cluesPlayed >= state.clueLimit) {
+      return Object.assign({}, state, { phase: PHASES.GAME_OVER, activeClueRef: null, phaseStartedAt: now, phaseEndsAt: null });
+    }
+    return Object.assign({}, state, {
+      phase: PHASES.BOARD_SELECT,
+      activeClueRef: null,
+      activeWager: 0,
+      buzzedSeatId: null,
+      buzzOpenAt: null,
+      buzzNonce: null,
+      buzzLockouts: {},
+      attemptedSeatIds: [],
+      revealedHints: [],
+      activeConsult: null,
+      submittedAnswer: null,
+      phaseStartedAt: now,
+      phaseEndsAt: null,
+    });
+  }
+
+  const ACTION_HANDLERS = Object.freeze({
+    END_GAME: handleEndGame,
+    SELECT_CLUE: handleSelectClue,
+    SUBMIT_WAGER: handleSubmitWager,
+    OPEN_BUZZ: handleOpenBuzz,
+    BUZZ: handleBuzz,
+    USE_HINT: handleUseHint,
+    PHONE_A_FRIEND: handlePhoneAFriend,
+    SUBMIT_ANSWER: handleSubmitAnswer,
+    JUDGE_ANSWER: handleJudgeAnswer,
+    REVEAL_CLUE: handleRevealClue,
+    REVEAL_NOW: handleRevealClue,
+    TIMER_EXPIRED: handleTimerExpired,
+    RETURN_TO_BOARD: handleReturnToBoard,
+    NEXT_ROUND: handleReturnToBoard,
+  });
+
+  function applyAction(state, action, now = Date.now()) {
+    if (!state || !action || typeof action !== 'object') return state;
+    const handler = Object.prototype.hasOwnProperty.call(ACTION_HANDLERS, action.type) ? ACTION_HANDLERS[action.type] : null;
+    return handler ? handler(state, action, now) : state;
   }
 
   function buildLeaderboard(state) {
