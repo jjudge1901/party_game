@@ -172,6 +172,12 @@ function createArcadeDb(customPath, options = {}) {
     insertUsedPrompt: db.prepare(
       'INSERT INTO used_prompts (host_id, game_id, prompt_id, used_at) VALUES (?, ?, ?, ?)'
     ),
+    deleteUsedPromptId: db.prepare(
+      'DELETE FROM used_prompts WHERE host_id = ? AND game_id = ? AND prompt_id = ?'
+    ),
+    pruneUsedPrompts: db.prepare(
+      'DELETE FROM used_prompts WHERE host_id = ? AND game_id = ? AND id NOT IN (SELECT id FROM used_prompts WHERE host_id = ? AND game_id = ? ORDER BY id DESC LIMIT ?)'
+    ),
     listUsedPrompts: db.prepare(
       'SELECT prompt_id FROM used_prompts WHERE host_id = ? AND game_id = ? ORDER BY id DESC LIMIT ?'
     ),
@@ -297,8 +303,11 @@ function createArcadeDb(customPath, options = {}) {
     db.exec('BEGIN');
     try {
       for (const pid of validIds) {
-        stmts.insertUsedPrompt.run(numericHostId, gameKey, String(pid), now);
+        const cleanPid = String(pid);
+        stmts.deleteUsedPromptId.run(numericHostId, gameKey, cleanPid);
+        stmts.insertUsedPrompt.run(numericHostId, gameKey, cleanPid, now);
       }
+      stmts.pruneUsedPrompts.run(numericHostId, gameKey, numericHostId, gameKey, 500);
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
