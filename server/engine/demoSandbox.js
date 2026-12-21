@@ -7,7 +7,7 @@
    the Hood" inspector without weakening /arcade Host Auth.
    ============================================================ */
 
-const { ARCADE_EVENTS } = require('../../public/shared/arcade-config');
+const { ARCADE_EVENTS, sanitizeRounds } = require('../../public/shared/arcade-config');
 const { getSocketById } = require('./roomManager');
 
 const DEMO_BOTS = Object.freeze([
@@ -26,12 +26,7 @@ function normalizeCode(value) {
 }
 
 function parseDemoRounds(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(3, Math.min(8, value || 5));
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) return Math.max(3, Math.min(8, parsed || 5));
-  }
-  return 5;
+  return sanitizeRounds(value, 5);
 }
 
 function hasNestedKey(value, targetKey) {
