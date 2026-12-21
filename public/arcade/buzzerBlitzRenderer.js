@@ -44,9 +44,9 @@
     }
     renderCountdown(els.timerBadge, g.phaseEndsAt);
 
-    // Mini scoreboard strip
+    // Mini scoreboard strip (memoized to avoid redundant DOM rebuilds across paired Socket.IO frames)
     if (els.scoreboard) {
-      els.scoreboard.innerHTML = (g.leaderboard || []).map((row) => {
+      const scoreHtml = (g.leaderboard || []).map((row) => {
         const isBuzzed = g.buzzedSeat && g.buzzedSeat.seatId === row.seatId;
         const isCtrl = g.controlSeat && g.controlSeat.seatId === row.seatId;
         return `<div class="bb-score-chip${isBuzzed ? ' bb-buzzed' : ''}${isCtrl ? ' bb-control' : ''}">
@@ -54,6 +54,7 @@
           <strong class="bb-score-pts">${row.score}</strong>
         </div>`;
       }).join('');
+      if (els.scoreboard.innerHTML !== scoreHtml) els.scoreboard.innerHTML = scoreHtml;
     }
 
     const isBoardSelect = g.phase === 'BOARD_SELECT';
@@ -82,7 +83,8 @@
           }
         }
       }
-      els.gridWrap.innerHTML = headers + cells.join('');
+      const gridHtml = headers + cells.join('');
+      if (els.gridWrap.innerHTML !== gridHtml) els.gridWrap.innerHTML = gridHtml;
     }
 
     if (!isBoardSelect && g.activeClue) {
@@ -227,7 +229,7 @@
     if (els.bbPhoneAnswerWrap) els.bbPhoneAnswerWrap.classList.toggle('hidden', mode !== 'ANSWER_INPUT');
 
     if (mode === 'BOARD_PICK' && els.bbPhonePickWrap) {
-      els.bbPhonePickWrap.innerHTML = (priv.categories || []).map((cat) => (
+      const pickHtml = (priv.categories || []).map((cat) => (
         `<div class="bb-phone-cat">
           <div class="bb-phone-cat-name">${escapeHtml(cat.name)}</div>
           <div class="bb-phone-cat-row">
@@ -239,6 +241,7 @@
           </div>
         </div>`
       )).join('');
+      if (els.bbPhonePickWrap.innerHTML !== pickHtml) els.bbPhonePickWrap.innerHTML = pickHtml;
     }
 
     if (mode === 'DOUBLE_J_WAGER' && priv.wagerBounds) {
