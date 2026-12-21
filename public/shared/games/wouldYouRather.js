@@ -5,12 +5,12 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('../arcade-config'));
   } else {
     root.ArcadeGames = root.ArcadeGames || {};
-    root.ArcadeGames.would_you_rather = factory();
+    root.ArcadeGames.would_you_rather = factory(root.ArcadeConfig);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
 
   const PHASES = Object.freeze({
@@ -20,11 +20,7 @@
   });
 
   const VOTE_DURATION_MS = 30 * 1000;
-
-  function computeVoteDeadline(topology, voteDurationMs, now) {
-    if (topology === 'car_mode' || topology === 'pass_around') return null;
-    return now + voteDurationMs;
-  }
+  const computeVoteDeadline = arcadeConfig.computePhaseDeadline;
 
   function cloneScores(seats) {
     const scores = {};
@@ -246,14 +242,7 @@
   }
 
   function buildLeaderboard(state) {
-    return state.seats
-      .map((s) => ({
-        seatId: s.seatId,
-        name: s.name,
-        emoji: s.emoji,
-        score: state.scores[s.seatId] || 0,
-      }))
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    return arcadeConfig.buildLeaderboard(state.seats, state.scores);
   }
 
   // Channel 1: Shared TV / Airport board — NEVER exposes unrevealed votes!

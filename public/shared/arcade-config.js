@@ -214,6 +214,22 @@
       .replace(/'/g, '&#39;');
   }
 
+  function computePhaseDeadline(topology, durationMs, now = Date.now()) {
+    if (topology === 'car_mode' || topology === 'pass_around') return null;
+    return now + durationMs;
+  }
+
+  function buildLeaderboard(seats, scores) {
+    return (Array.isArray(seats) ? seats : [])
+      .map((s) => ({
+        seatId: s.seatId,
+        name: s.name,
+        emoji: s.emoji,
+        score: (scores && scores[s.seatId]) || 0,
+      }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  }
+
   return {
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -230,5 +246,7 @@
     stripSpicyFromPack,
     shuffleArray,
     escapeHtml,
+    computePhaseDeadline,
+    buildLeaderboard,
   };
 }));
