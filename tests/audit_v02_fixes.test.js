@@ -331,3 +331,12 @@ test('X14: revoked session cookie blocks UPDATE_ROOM_CONFIG, START_GAME, and HOS
   assert.equal(ack3.ok, false);
   assert.equal(called, 0, 'Revoked session must block host actions on already-open socket');
 });
+
+test('C17: arcade.js clears privateState and stops countdownInterval when player is KICKED', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  const kickedIdx = src.indexOf("err.code === 'KICKED'");
+  assert.ok(kickedIdx > 0);
+  const block = src.slice(kickedIdx, kickedIdx + 360);
+  assert.ok(block.includes('state.privateState = null'), 'KICKED handler must clear state.privateState');
+  assert.ok(block.includes('syncCountdownLoop()'), 'KICKED handler must stop active countdownInterval');
+});

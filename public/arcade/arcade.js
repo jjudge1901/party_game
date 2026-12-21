@@ -312,6 +312,8 @@
         state.roomCode = null;
         state.seatId = null;
         state.reconnectToken = null;
+        state.privateState = null;
+        syncCountdownLoop();
         clearSavedSeat();
         showMainScreen('entry');
       }
