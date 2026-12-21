@@ -164,14 +164,14 @@ function createArcadeClientHarness({ pathname = '/arcade', initialStorage = {} }
   return { getEl, sockets, storage };
 }
 
-test('Blind H2: disconnected Host reclaims live room via arcade:reclaimHost, regains MC control and TV broadcasts, and never leaks hostToken', () => {
+test('Blind H2: disconnected Host reclaims live room via arcade:reclaimHost, regains MC control and TV broadcasts, and never leaks hostToken', async () => {
   const origTrustProxy = process.env.TRUST_PROXY;
   process.env.TRUST_PROXY = '1';
   const db = createArcadeDb(':memory:');
   try {
     const secret = 'test_reclaim_secret_value_1234567890';
-    const hostA = db.createHost('coach', auth.hashPassword('pass1234'));
-    const hostB = db.createHost('other', auth.hashPassword('pass5678'));
+    const hostA = db.createHost('coach', await auth.hashPasswordAsync('pass1234'));
+    const hostB = db.createHost('other', await auth.hashPasswordAsync('pass5678'));
     const tokenA = auth.signSessionToken({ hostId: hostA.id, username: hostA.username }, secret);
     const tokenB = auth.signSessionToken({ hostId: hostB.id, username: hostB.username }, secret);
     const cookieA = `${auth.SESSION_COOKIE_NAME}=${encodeURIComponent(tokenA)}`;

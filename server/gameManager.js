@@ -246,7 +246,7 @@ class GameManager {
     if (!player) return;
 
     if (isExternalGameActive) {
-      // Preserve player entry during external game (e.g. Imposter) so brief phone sleep can reconnect
+      // Preserve player entry during external game so brief phone sleep can reconnect
       player.disconnected = true;
       player.disconnectedAt = Date.now();
       this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, playerId: socketId, name: player.name, disconnected: true });
@@ -396,7 +396,8 @@ class GameManager {
     }
 
     this.difficulty = settings.difficulty || 'Standard';
-    this.totalRounds = settings.totalRounds || 7;
+    const parsedRounds = Number(settings.totalRounds);
+    this.totalRounds = (settings.totalRounds !== undefined && settings.totalRounds !== '' && Number.isFinite(parsedRounds)) ? Math.max(1, Math.min(12, Math.trunc(parsedRounds))) : 7;
     this.testMode = testMode;
     this.customTopic = typeof settings.customTopic === 'string' ? settings.customTopic.trim().slice(0, 80) : '';
     this.allowOfflineFallback = Boolean(settings.allowOfflineFallback);
@@ -493,7 +494,7 @@ class GameManager {
         this.roundStream = null;
       }
       this.state = GAME_STATES.LOBBY;
-      this._emitError(`Failed to generate questions: ${err.message}`);
+      this._emitError('Failed to generate questions. Check server logs or enable offline fallback.');
       const lobbyPlayers = Array.from(this.players.values())
         .filter(p => !p.disconnected)
         .map(p => ({
@@ -542,10 +543,11 @@ class GameManager {
         if (epoch !== this.sessionEpoch) return;
         console.error(`Failed to load Round ${targetIdx + 1}:`, err.message);
         this.returnToLobby();
-        this._emitError(`Failed to load Round ${targetIdx + 1}: ${err.message}`);
+        this._emitError(`Failed to load Round ${targetIdx + 1}. Please try again.`);
       });
       return;
     }
+    if (!readyRound) { this.returnToLobby(); this._emitError(`Missing round data for Round ${this.currentRound + 1}`); return; }
 
     this.state = GAME_STATES.ROUND_INTRO;
     this.currentQuestionIndex = 0;
@@ -829,7 +831,8 @@ class GameManager {
           const judgment = await geminiClient.judgeAnswer(
             questionData.question,
             questionData.answer,
-            rawAnswer
+            rawAnswer,
+            this.difficulty
           );
           return { playerId, player, answerData, judgment };
         } catch (err) {
@@ -1639,6 +1642,7 @@ class GameManager {
     if (!roundData || roundData.roundType !== 'steal') return;
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
     if (!questionData) return;
+    if (!Number.isInteger(answer) || !Array.isArray(questionData.options) || answer < 0 || answer >= questionData.options.length) return;
 
     this._clearStealWindow();
     this.answers.set(playerId, { answer, timestamp: Date.now(), isSteal: true });
@@ -1663,6 +1667,7 @@ class GameManager {
     const roundModule = roundTypeModules[roundData.roundType];
     const questionData = roundData.questions && roundData.questions[this.currentQuestionIndex];
     if (!questionData) return;
+    if (!Number.isInteger(optionIndex) || !Array.isArray(questionData.allOptions) || optionIndex < 0 || optionIndex >= questionData.allOptions.length) return;
 
     const scoreResult = roundModule.scoreAnswer(optionIndex, questionData, 0);
     pickedIndices.add(optionIndex);
@@ -1848,7 +1853,7 @@ class GameManager {
       this.timer = null;
       this.timerEndTime = null;
       this.timerCallback = null;
-      callback();
+      Promise.resolve().then(callback).catch((err) => console.error('[GameManager] Timer callback error:', err && err.message ? err.message : err));
     }, delayMs);
   }
 
@@ -1860,7 +1865,7 @@ class GameManager {
       this.stealWindow = null;
       this.stealEndTime = null;
       this.stealCallback = null;
-      callback();
+      Promise.resolve().then(callback).catch((err) => console.error('[GameManager] Steal timer callback error:', err && err.message ? err.message : err));
     }, delayMs);
   }
 

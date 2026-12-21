@@ -9,12 +9,13 @@
 
   const cfg = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
-  const dsiRenderer = window.DontSayItRenderer || null;
+  const oocRenderer = window.OocRenderer;
   const audio = window.ArcadeAudio || null;
   const stageMod = window.ArcadeStage || null;
+  const bbRenderer = window.BuzzerBlitzRenderer;
+  const dsiRenderer = window.DontSayItRenderer || null;
   const {
     BRAND_LABELS,
-    JOIN_ROUTE_REGEX,
     sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -27,31 +28,6 @@
 
   const $ = (id) => document.getElementById(id);
   let stageCtrl = null;
-
-  const GAME_UI_REGISTRY = Object.freeze({
-    would_you_rather: Object.freeze({
-      hostTimerId: 'boardTimerBadge',
-      playerTimerId: 'playerTimerBadge',
-      modes: [
-        { value: 'split_vote', label: 'Room Split Vote', opLabel: 'SPLIT VOTE' },
-        { value: 'predict_spotlight', label: 'Predict the Spotlight', opLabel: 'SPOTLIGHT' },
-      ],
-    }),
-    dont_say_it: Object.freeze({
-      hostTimerId: 'dsiTimerBadge',
-      playerTimerId: 'dsiPlayerTimerBadge',
-      modes: [
-        { value: 'classic_team', label: 'Classic Team (60s Turns)', opLabel: 'CLASSIC 60S' },
-        { value: 'lightning_45', label: 'Lightning (45s Turns)', opLabel: 'LIGHTNING 45S' },
-      ],
-    }),
-  });
-
-  function getGameUiConfig(gameId) {
-    return (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(GAME_UI_REGISTRY, gameId))
-      ? GAME_UI_REGISTRY[gameId]
-      : GAME_UI_REGISTRY.would_you_rather;
-  }
 
   const state = {
     socket: null,
@@ -66,17 +42,13 @@
     privateState: null,
     mcState: null,
     passAroundSelectedSeatId: null,
+    oocSelectedCardIds: [],
     lastHostPhase: null,
     lastJjActive: false,
   };
 
   function showToast(message, isOk = false) {
-    const el = $('toastBanner');
-    el.textContent = message;
-    el.classList.toggle('toast-ok', isOk);
-    el.classList.remove('hidden');
-    clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.classList.add('hidden'), 4500);
+    cfg.showToastBanner($('toastBanner'), message, { isOk, durationMs: 4500 });
   }
 
   function populateSelects() {
@@ -112,13 +84,11 @@
     });
 
     updateSpicyOptionAvailability();
+    updateLaunchModeOptions();
   }
 
-  function syncLaunchModesForGame() {
-    const uiCfg = getGameUiConfig($('launchGameSelect').value);
-    $('launchModeSelect').innerHTML = uiCfg.modes
-      .map((m) => `<option value="${escapeHtml(m.value)}">${escapeHtml(m.label)}</option>`)
-      .join('');
+  function updateLaunchModeOptions() {
+    $('launchModeSelect').innerHTML = getGameAdapter($('launchGameSelect').value).modeOptionsHtml;
   }
 
   function updateSpicyOptionAvailability() {
@@ -201,28 +171,57 @@
     }
   }
 
+  const GAME_UI_ADAPTERS = Object.freeze({
+    would_you_rather: {
+      hostStageId: 'hostGameStage',
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'playerTimerBadge',
+      startLabel: 'Start Split Decision ▶',
+      modeOptionsHtml: '<option value="split_vote">Room Split Vote</option><option value="predict_spotlight">Predict the Spotlight</option>',
+    },
+    jeopardy: {
+      hostStageId: 'bbHostStage',
+      hostTimerId: 'bbTimerBadge',
+      playerTimerId: 'bbPhoneTimer',
+      startLabel: 'Start Buzzer Blitz ▶',
+      modeOptionsHtml: '<option value="host_mc">Host MC Judge + Auto-Judge</option><option value="auto_judge">Auto-Judge Priority</option>',
+    },
+    out_of_context: {
+      hostStageId: 'hostGameStage',
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'oocPlayerTimerBadge',
+      startLabel: 'Start Out of Context ▶',
+      modeOptionsHtml: '<option value="judge_pick">Rotating Card Judge</option><option value="crowd_vote">Crowd Vote (All Vote)</option>',
+    },
+    dont_say_it: {
+      hostStageId: 'hostDontSayItStage',
+      hostTimerId: 'dsiTimerBadge',
+      playerTimerId: 'dsiPlayerTimerBadge',
+      startLabel: "Start Don't Say It! ▶",
+      modeOptionsHtml: '<option value="classic_team">Classic Team (60s Turns)</option><option value="lightning_45">Lightning (45s Turns)</option>',
+    },
+  });
+
+  const ARCADE_GAME_UI = Object.freeze(GAME_UI_ADAPTERS);
+
+  function getGameAdapter(gameId) {
+    return Object.prototype.hasOwnProperty.call(GAME_UI_ADAPTERS, gameId)
+      ? GAME_UI_ADAPTERS[gameId]
+      : GAME_UI_ADAPTERS.would_you_rather;
+  }
+
+  function getGameUiMeta(gameId) {
+    return getGameAdapter(gameId);
+  }
+
   let renderScheduled = false;
   let countdownInterval = null;
 
-  function getActiveCountdownTarget() {
-    const uiCfg = getGameUiConfig(state.publicState && state.publicState.gameId);
-    if (state.role === 'host') {
-      return {
-        endsAt: state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt,
-        el: $(uiCfg.hostTimerId),
-      };
-    }
-    const priv = state.privateState;
-    const activePriv = state.role === 'player' && priv && (priv.screenMode === 'INPUT' || priv.screenMode === 'CLUE_GIVER' || priv.screenMode === 'BUZZER');
-    return {
-      endsAt: activePriv ? priv.phaseEndsAt : null,
-      el: $(uiCfg.playerTimerId),
-    };
-  }
-
   function syncCountdownLoop() {
-    const target = getActiveCountdownTarget();
-    if (typeof target.endsAt !== 'number') {
+    const endsAt = state.role === 'host'
+      ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
+      : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE' || state.privateState.screenMode === 'BUZZER' || state.privateState.screenMode === 'ANSWER_INPUT' || state.privateState.screenMode === 'CLUE_GIVER') ? state.privateState.phaseEndsAt : null);
+    if (typeof endsAt !== 'number') {
       if (countdownInterval && typeof clearInterval === 'function') {
         clearInterval(countdownInterval);
         countdownInterval = null;
@@ -231,14 +230,19 @@
     }
     if (!countdownInterval && typeof setInterval === 'function') {
       countdownInterval = setInterval(() => {
-        const live = getActiveCountdownTarget();
-        if (typeof live.endsAt !== 'number') {
+        const activeGameId = state.publicState && state.publicState.game && state.publicState.game.gameId;
+        const adapter = getGameAdapter(activeGameId);
+        const activeEndsAt = state.role === 'host'
+          ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
+          : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE' || state.privateState.screenMode === 'BUZZER' || state.privateState.screenMode === 'ANSWER_INPUT' || state.privateState.screenMode === 'CLUE_GIVER') ? state.privateState.phaseEndsAt : null);
+        if (typeof activeEndsAt !== 'number') {
           clearInterval(countdownInterval);
           countdownInterval = null;
           return;
         }
+        const el = $(state.role === 'host' ? adapter.hostTimerId : adapter.playerTimerId);
         if (typeof renderer.renderCountdownBadge === 'function') {
-          renderer.renderCountdownBadge(live.el, live.endsAt);
+          renderer.renderCountdownBadge(el, activeEndsAt);
         }
       }, 250);
     }
@@ -267,13 +271,12 @@
     state.socket = socket;
 
     socket.on('connect', () => {
-      if (socket !== state.socket) return;
       const pill = $('connectionPill');
       pill.textContent = 'Connected';
       pill.className = 'status-pill status-online';
 
       // Auto-reclaim host room or rejoin player seat after reconnect/reload
-      const isJoinRoute = JOIN_ROUTE_REGEX.test(location.pathname);
+      const isJoinRoute = /^\/join\/([a-zA-Z]{4})\/?$/.test(location.pathname);
       const savedHost = loadSavedHost();
       const savedSeat = loadSavedSeat();
       if (savedHost && (state.role === 'host' || (!state.role && !isJoinRoute))) {
@@ -300,7 +303,6 @@
     });
 
     socket.on('disconnect', () => {
-      if (socket !== state.socket) return;
       const pill = $('connectionPill');
       pill.textContent = 'Reconnecting...';
       pill.className = 'status-pill status-offline';
@@ -317,8 +319,9 @@
         state.seatId = null;
         state.reconnectToken = null;
         state.privateState = null;
-        syncCountdownLoop();
+        state.publicState = null;
         clearSavedSeat();
+        syncCountdownLoop();
         showMainScreen('entry');
       }
       showToast(err.error || 'Action failed.');
@@ -363,42 +366,45 @@
     });
   }
 
-  function writeSessionJson(key, label, value) {
-    try {
-      sessionStorage.setItem(key, JSON.stringify(value));
-    } catch (err) {
-      console.warn(`[Arcade] Could not persist ${label}:`, err && err.message ? err.message : err);
-    }
+  function createSessionStore(key, label, validator) {
+    return {
+      save(value) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          console.warn(`[Arcade] Could not persist ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+      load() {
+        try {
+          const raw = sessionStorage.getItem(key);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return validator ? (validator(parsed) ? parsed : null) : parsed;
+        } catch (err) {
+          console.warn(`[Arcade] Could not read saved ${label}:`, err && err.message ? err.message : err);
+          return null;
+        }
+      },
+      clear() {
+        try {
+          if (typeof sessionStorage.removeItem === 'function') sessionStorage.removeItem(key);
+          else sessionStorage.setItem(key, '');
+        } catch (err) {
+          console.warn(`[Arcade] Could not clear saved ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+    };
   }
 
-  function readSessionJson(key, label) {
-    try {
-      const raw = sessionStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch (err) {
-      console.warn(`[Arcade] Could not read saved ${label}:`, err && err.message ? err.message : err);
-      return null;
-    }
-  }
-
-  function clearSessionJson(key, label) {
-    try {
-      if (typeof sessionStorage.removeItem === 'function') sessionStorage.removeItem(key);
-      else sessionStorage.setItem(key, '');
-    } catch (err) {
-      console.warn(`[Arcade] Could not clear saved ${label}:`, err && err.message ? err.message : err);
-    }
-  }
-
-  const saveSeat = (seat) => writeSessionJson('arcade_seat', 'seat token', seat);
-  const loadSavedSeat = () => readSessionJson('arcade_seat', 'seat token');
-  const clearSavedSeat = () => clearSessionJson('arcade_seat', 'seat token');
-  const saveHost = (hostSession) => writeSessionJson('arcade_host', 'host reclaim token', hostSession);
-  const loadSavedHost = () => {
-    const parsed = readSessionJson('arcade_host', 'host reclaim token');
-    return parsed && parsed.roomCode && parsed.hostToken ? parsed : null;
-  };
-  const clearSavedHost = () => clearSessionJson('arcade_host', 'host reclaim token');
+  const seatStore = createSessionStore('arcade_seat', 'seat token');
+  const hostStore = createSessionStore('arcade_host', 'host reclaim token', (p) => Boolean(p && p.roomCode && p.hostToken));
+  const saveSeat = seatStore.save;
+  const loadSavedSeat = seatStore.load;
+  const clearSavedSeat = seatStore.clear;
+  const saveHost = hostStore.save;
+  const loadSavedHost = hostStore.load;
+  const clearSavedHost = hostStore.clear;
 
   async function loadRoomQr(roomCode) {
     try {
@@ -438,11 +444,15 @@
     const currentPhase = inLobby ? 'LOBBY' : (pub.game ? pub.game.phase : null);
     const prevPhase = state.lastHostPhase;
     state.lastHostPhase = currentPhase;
+    const activeGameId = (pub.game && pub.game.gameId) || pub.gameId;
+    const adapter = getGameAdapter(activeGameId);
+    const isJeopardy = activeGameId === 'jeopardy';
 
-    const isDsi = pub.gameId === 'dont_say_it';
     $('hostLobbyStage').classList.toggle('hidden', !inLobby);
-    $('hostGameStage').classList.toggle('hidden', !(inGame && !isDsi));
-    if ($('hostDontSayItStage')) $('hostDontSayItStage').classList.toggle('hidden', !(inGame && isDsi));
+    for (const ad of Object.values(GAME_UI_ADAPTERS)) {
+      const stageEl = $(ad.hostStageId);
+      if (stageEl) stageEl.classList.toggle('hidden', !(inGame && ad === adapter));
+    }
     $('hostGameOverStage').classList.toggle('hidden', !isGameOver);
     $('hostReturnLobbyBtn').classList.toggle('hidden', inLobby);
 
@@ -460,8 +470,10 @@
 
       syncOperatorSidebar(pub, activeRounds);
 
+      const startBtn = $('hostStartGameBtn');
+      startBtn.textContent = adapter.startLabel;
       $('hostSeatCount').textContent = String(pub.seats.length);
-      $('hostStartGameBtn').disabled = !(mc && mc.canStart);
+      startBtn.disabled = !(mc && mc.canStart);
       if (pub.seats.length === 0) {
         $('hostSeatsGrid').innerHTML = '<div class="muted">Waiting for players to join with code <strong>' + escapeHtml(pub.roomCode) + '</strong>...</div>';
       } else {
@@ -487,13 +499,13 @@
 
     if (inGame && pub.game) {
       const g = pub.game;
-      const nowJj = Boolean(g.jjActive);
-      if (nowJj && !state.lastJjActive && audio && typeof audio.playJJStinger === 'function') {
-        audio.playJJStinger();
-      }
-      state.lastJjActive = nowJj;
-
+      const isDsi = activeGameId === 'dont_say_it';
       if (isDsi && dsiRenderer) {
+        const nowJj = Boolean(g.jjActive);
+        if (nowJj && !state.lastJjActive && audio && typeof audio.playJJStinger === 'function') {
+          audio.playJJStinger();
+        }
+        state.lastJjActive = nowJj;
         dsiRenderer.renderHostBoard({
           pub,
           mc,
@@ -520,6 +532,70 @@
         return;
       }
 
+      const isOoc = ((g && g.gameId) || pub.gameId) === 'out_of_context';
+      const wyrStage = $('wyrDilemmaStage');
+      const oocStage = $('oocBoardStage');
+      if (wyrStage) wyrStage.classList.toggle('hidden', isOoc);
+      if (oocStage) oocStage.classList.toggle('hidden', !isOoc);
+
+      if (isJeopardy && bbRenderer) {
+        bbRenderer.renderHostBoard({
+          pub,
+          mc,
+          escapeHtml,
+          els: {
+            titleBadge: $('bbBoardTitle'),
+            controlBadge: $('bbControlBadge'),
+            timerBadge: $('bbTimerBadge'),
+            progressBadge: $('bbProgressBadge'),
+            scoreboard: $('bbScoreboardStrip'),
+            gridWrap: $('bbGridWrap'),
+            clueStage: $('bbClueStage'),
+            doubleJBanner: $('bbDoubleJBanner'),
+            clueMeta: $('bbClueMeta'),
+            clueText: $('bbClueText'),
+            hintsBox: $('bbHintsBox'),
+            clueStatus: $('bbClueStatus'),
+            revealAnswerBox: $('bbRevealAnswerBox'),
+            mcBar: $('bbMcBar'),
+            mcAnswerBox: $('bbMcAnswerBox'),
+            mcOpenBuzzBtn: $('bbMcOpenBuzzBtn'),
+            mcJudgeCorrectBtn: $('bbMcJudgeCorrectBtn'),
+            mcJudgeWrongBtn: $('bbMcJudgeWrongBtn'),
+            mcRevealBtn: $('bbMcRevealBtn'),
+            mcBackBoardBtn: $('bbMcBackBoardBtn'),
+          },
+        });
+        return;
+      }
+
+      if (isOoc && oocRenderer) {
+        $('passAroundTray').classList.add('hidden');
+        oocRenderer.renderOocBoard({
+          pub,
+          mc,
+          escapeHtml,
+          renderCountdownBadge: renderer.renderCountdownBadge,
+          els: {
+            categoryBadge: $('boardCategoryBadge'),
+            roundBadge: $('boardRoundBadge'),
+            timerBadge: $('boardTimerBadge'),
+            progressBadge: $('boardProgressBadge'),
+            spotlightBanner: $('boardSpotlightBanner'),
+            promptCard: $('oocPromptCard'),
+            pickCountPill: $('oocPickCountPill'),
+            entriesGrid: $('oocEntriesGrid'),
+            revealCallout: $('boardRevealCallout'),
+            revealHeadline: $('revealHeadline'),
+            revealTip: $('revealDebateTip'),
+            revealBtn: $('mcRevealNowBtn'),
+            nextBtn: $('mcNextRoundBtn'),
+          },
+        });
+        return;
+      }
+
+      if ($('boardCategoryBadge')) $('boardCategoryBadge').classList.remove('ooc-jj-badge');
       renderer.renderWyrBoard({
         pub,
         mc,
@@ -576,17 +652,6 @@
         }
       });
     };
-    const modeGroup = $('opModeGroup');
-    if (modeGroup) {
-      const uiCfg = getGameUiConfig(pub.gameId);
-      const buttons = modeGroup.querySelectorAll('button');
-      uiCfg.modes.forEach((m, idx) => {
-        if (buttons[idx]) {
-          buttons[idx].dataset.opMode = m.value;
-          buttons[idx].textContent = m.opLabel;
-        }
-      });
-    }
     syncGroup('opRoundsGroup', 'opRounds', activeRounds);
     syncGroup('opTierGroup', 'opTier', pub.tier);
     syncGroup('opModifierGroup', 'opModifier', pub.modifier, (val) => val === 'spicy_18' && !pub.spicyAllowed);
@@ -608,10 +673,10 @@
   }
 
   function renderPlayerRoom() {
-    const activeGameId = (state.privateState && state.privateState.gameId)
-      || (state.publicState && state.publicState.status === 'PLAYING' ? state.publicState.gameId : null);
-    const isDsi = activeGameId === 'dont_say_it';
-    if (isDsi && dsiRenderer) {
+    const activeGameId = (state.privateState && state.privateState.gameId) || (state.publicState && state.publicState.gameId);
+    if (activeGameId === 'dont_say_it' && dsiRenderer) {
+      if ($('oocPhonePanel')) $('oocPhonePanel').classList.add('hidden');
+      if ($('bbPhoneCard')) $('bbPhoneCard').classList.add('hidden');
       dsiRenderer.renderPlayerPhone({
         pub: state.publicState,
         priv: state.privateState,
@@ -649,6 +714,87 @@
     }
 
     if ($('playerDontSayItCard')) $('playerDontSayItCard').classList.add('hidden');
+    if (activeGameId === 'jeopardy' && bbRenderer) {
+      if ($('oocPhonePanel')) $('oocPhonePanel').classList.add('hidden');
+      bbRenderer.renderPlayerPhone({
+        pub: state.publicState,
+        priv: state.privateState,
+        seatId: state.seatId,
+        escapeHtml,
+        els: {
+          scorePill: $('playerScorePill'),
+          airportStrip: $('airportTopStrip'),
+          airportRound: $('airportRoundPill'),
+          airportStatus: $('airportStatusText'),
+          airportSummary: $('airportBoardSummary'),
+          wyrInputWrap: $('playerInputCard'),
+          bbPhoneCard: $('bbPhoneCard'),
+          lookUpWrap: $('lookUpScreen'),
+          statusWrap: $('playerStatusCard'),
+          lookUpMsg: $('lookUpMessage'),
+          lookUpBadge: $('lookUpBadge'),
+          statusHead: $('playerStatusHeading'),
+          statusBody: $('playerStatusBody'),
+          bbPhoneInstruction: $('bbPhoneInstruction'),
+          bbPhoneTimer: $('bbPhoneTimer'),
+          bbPhonePickWrap: $('bbPhonePickWrap'),
+          bbPhoneWagerWrap: $('bbPhoneWagerWrap'),
+          bbWagerInput: $('bbWagerInput'),
+          bbWagerRangeHint: $('bbWagerRangeHint'),
+          bbPhoneBuzzerWrap: $('bbPhoneBuzzerWrap'),
+          bbBuzzBtn: $('bbBuzzBtn'),
+          bbPhoneAnswerWrap: $('bbPhoneAnswerWrap'),
+          bbAnswerClue: $('bbAnswerClue'),
+          bbPhoneHintsList: $('bbPhoneHintsList'),
+          bbHintBtn: $('bbHintBtn'),
+          bbPhoneFriendBtn: $('bbPhoneFriendBtn'),
+        },
+      });
+      return;
+    }
+
+    if (activeGameId === 'out_of_context' && oocRenderer) {
+      if ($('bbPhoneCard')) $('bbPhoneCard').classList.add('hidden');
+      const priv = state.privateState;
+      if (!priv || priv.screenMode !== 'INPUT') {
+        state.oocSelectedCardIds = [];
+      } else if (Array.isArray(priv.hand)) {
+        const handIds = new Set(priv.hand.map((c) => c.id));
+        state.oocSelectedCardIds = state.oocSelectedCardIds.filter((id) => handIds.has(id));
+      }
+      oocRenderer.renderOocPhone({
+        pub: state.publicState,
+        priv,
+        seatId: state.seatId,
+        selectedCardIds: state.oocSelectedCardIds,
+        escapeHtml,
+        renderCountdownBadge: renderer.renderCountdownBadge,
+        els: {
+          scorePill: $('playerScorePill'),
+          airportStrip: $('airportTopStrip'),
+          airportRound: $('airportRoundPill'),
+          airportStatus: $('airportStatusText'),
+          airportSummary: $('airportBoardSummary'),
+          wyrInputWrap: $('playerInputCard'),
+          oocInputWrap: $('oocPhonePanel'),
+          lookUpWrap: $('lookUpScreen'),
+          statusWrap: $('playerStatusCard'),
+          oocInstruction: $('oocPlayerInstruction'),
+          oocTimerBadge: $('oocPlayerTimerBadge'),
+          oocPromptPreview: $('oocPlayerPromptPreview'),
+          oocCardList: $('oocPlayerCardList'),
+          oocSubmitBtn: $('oocSubmitCardsBtn'),
+          lookUpMsg: $('lookUpMessage'),
+          lookUpBadge: $('lookUpBadge'),
+          statusHead: $('playerStatusHeading'),
+          statusBody: $('playerStatusBody'),
+        },
+      });
+      return;
+    }
+
+    if ($('oocPhonePanel')) $('oocPhonePanel').classList.add('hidden');
+    if ($('bbPhoneCard')) $('bbPhoneCard').classList.add('hidden');
     renderer.renderWyrPhone({
       pub: state.publicState,
       priv: state.privateState,
@@ -677,8 +823,8 @@
   function wireEvents() {
     $('tabJoinBtn').addEventListener('click', () => switchEntryTab('join'));
     $('tabHostBtn').addEventListener('click', () => switchEntryTab('host'));
-    $('launchGameSelect').addEventListener('change', syncLaunchModesForGame);
     $('launchTierSelect').addEventListener('change', updateSpicyOptionAvailability);
+    $('launchGameSelect').addEventListener('change', updateLaunchModeOptions);
     $('authModeLoginBtn').addEventListener('click', () => setAuthMode('login'));
     $('authModeRegisterBtn').addEventListener('click', () => setAuthMode('register'));
 
@@ -699,7 +845,8 @@
           credentials: 'same-origin',
           body: JSON.stringify(body),
         });
-        const data = await res.json();
+        let data = {};
+        try { data = await res.json(); } catch { data = {}; }
         if (!res.ok) {
           showToast(data.error || 'Authentication failed.');
           return;
@@ -708,8 +855,7 @@
         await refreshAuthStatus();
         connectSocket(); // Reconnect so socket handshake sends the new HttpOnly cookie
         showToast(`Signed in as ${data.host.username}.`, true);
-      } catch (err) {
-        console.warn('[Arcade] Sign-in error:', err && err.message ? err.message : err);
+      } catch {
         showToast('Network error during sign-in.');
       }
     });
@@ -722,19 +868,10 @@
           return;
         }
         clearSavedHost();
-        if (state.role === 'host') {
-          state.role = null;
-          state.roomCode = null;
-          state.publicState = null;
-          state.mcState = null;
-          syncCountdownLoop();
-          showMainScreen('entry');
-        }
         await refreshAuthStatus();
         connectSocket();
         showToast('Signed out.', true);
-      } catch (err) {
-        console.warn('[Arcade] Sign-out error:', err && err.message ? err.message : err);
+      } catch {
         showToast('Network error during sign-out.');
       }
     });
@@ -759,8 +896,7 @@
         }
         $('profileNameInput').value = '';
         await refreshAuthStatus();
-      } catch (err) {
-        console.warn('[Arcade] Add profile error:', err && err.message ? err.message : err);
+      } catch {
         showToast('Network error while adding profile.');
       }
     });
@@ -776,8 +912,7 @@
           return;
         }
         await refreshAuthStatus();
-      } catch (err) {
-        console.warn('[Arcade] Delete profile error:', err && err.message ? err.message : err);
+      } catch {
         showToast('Network error while removing profile.');
       }
     });
@@ -925,27 +1060,193 @@
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type: 'VOTE', choice: 'B' } });
     });
 
+    const oocList = $('oocPlayerCardList');
+    if (oocList) {
+      oocList.addEventListener('click', (ev) => {
+        const cardBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-ooc-card]') : null;
+        if (cardBtn && state.privateState && state.privateState.screenMode === 'INPUT') {
+          const cardId = cardBtn.dataset.oocCard;
+          const pickCount = state.privateState.pickCount === 2 ? 2 : 1;
+          const existingIdx = state.oocSelectedCardIds.indexOf(cardId);
+          if (existingIdx !== -1) {
+            state.oocSelectedCardIds.splice(existingIdx, 1);
+          } else if (pickCount === 1) {
+            state.oocSelectedCardIds = [cardId];
+          } else if (state.oocSelectedCardIds.length < pickCount) {
+            state.oocSelectedCardIds.push(cardId);
+          }
+          renderPlayerRoom();
+          return;
+        }
+        const entryBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-ooc-entry]') : null;
+        if (entryBtn && !entryBtn.disabled && state.privateState && state.privateState.screenMode === 'JUDGE') {
+          const entryId = entryBtn.dataset.oocEntry;
+          const actionType = state.privateState.mode === 'crowd_vote' ? 'VOTE_ENTRY' : 'PICK_WINNER';
+          state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+            roomCode: state.roomCode,
+            action: { type: actionType, entryId },
+          });
+        }
+      });
+    }
+
+    const oocSubmitBtn = $('oocSubmitCardsBtn');
+    if (oocSubmitBtn) {
+      oocSubmitBtn.addEventListener('click', () => {
+        if (!state.privateState || state.privateState.screenMode !== 'INPUT') return;
+        const pickCount = state.privateState.pickCount === 2 ? 2 : 1;
+        if (state.oocSelectedCardIds.length !== pickCount) return;
+        const cardIds = state.oocSelectedCardIds.slice();
+        state.oocSelectedCardIds = [];
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_CARDS', cardIds },
+        });
+      });
+    }
+
+    wireBuzzerBlitzEvents();
+  }
+
+  function wireBuzzerBlitzEvents() {
+
+    if ($('bbGridWrap')) {
+      $('bbGridWrap').addEventListener('click', (ev) => {
+        const cell = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-bb-cat]') : null;
+        if (!cell || !state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, {
+          roomCode: state.roomCode,
+          action: {
+            type: 'SELECT_CLUE',
+            categoryIndex: Number(cell.dataset.bbCat),
+            clueIndex: Number(cell.dataset.bbClue),
+          },
+        });
+      });
+    }
+    if ($('bbMcOpenBuzzBtn')) {
+      $('bbMcOpenBuzzBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'OPEN_BUZZ' } });
+      });
+    }
+    if ($('bbMcJudgeCorrectBtn')) {
+      $('bbMcJudgeCorrectBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: true } });
+      });
+    }
+    if ($('bbMcJudgeWrongBtn')) {
+      $('bbMcJudgeWrongBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: false } });
+      });
+    }
+    if ($('bbMcRevealBtn')) {
+      $('bbMcRevealBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'REVEAL_CLUE' } });
+      });
+    }
+    if ($('bbMcBackBoardBtn')) {
+      $('bbMcBackBoardBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'RETURN_TO_BOARD' } });
+      });
+    }
+    if ($('bbMcEndGameBtn')) {
+      $('bbMcEndGameBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'END_GAME' } });
+      });
+    }
+    if ($('bbPhonePickWrap')) {
+      $('bbPhonePickWrap').addEventListener('click', (ev) => {
+        const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-bb-pick-cat]') : null;
+        if (!btn || !state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: {
+            type: 'SELECT_CLUE',
+            categoryIndex: Number(btn.dataset.bbPickCat),
+            clueIndex: Number(btn.dataset.bbPickClue),
+          },
+        });
+      });
+    }
+    if ($('bbPhoneWagerWrap')) {
+      $('bbPhoneWagerWrap').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_WAGER', amount: Number($('bbWagerInput').value) },
+        });
+      });
+    }
+    if ($('bbBuzzBtn')) {
+      $('bbBuzzBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        const nonce = $('bbBuzzBtn').dataset.buzzNonce || undefined;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'BUZZ', nonce },
+        });
+      });
+    }
+    if ($('bbHintBtn')) {
+      $('bbHintBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'USE_HINT' },
+        });
+      });
+    }
+    if ($('bbPhoneFriendBtn')) {
+      $('bbPhoneFriendBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode || !state.privateState) return;
+        const helpers = state.privateState.helperChoices || [];
+        if (helpers.length === 0) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'PHONE_A_FRIEND', helperSeatId: helpers[0].seatId },
+        });
+      });
+    }
+    if ($('bbPhoneAnswerWrap')) {
+      $('bbPhoneAnswerWrap').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!state.socket || !state.roomCode) return;
+        const text = $('bbAnswerInput').value.trim();
+        if (!text) return;
+        $('bbAnswerInput').value = '';
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_ANSWER', text },
+        });
+      });
+    }
+
     // Don't Say It! Host MC & Player controls
     const emitHostDsi = (type) => {
+      if (!state.socket || !state.roomCode) return;
       if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type } });
     };
     const emitPlayerDsi = (type) => {
-      if (type === 'ACTIVATE_JJ' && audio && typeof audio.playJJStinger === 'function') {
-        audio.playJJStinger();
-      } else if (audio && typeof audio.playButtonClack === 'function') {
-        audio.playButtonClack();
-      }
+      if (!state.socket || !state.roomCode) return;
+      if (type === 'ACTIVATE_JJ' && audio && typeof audio.playJJStinger === 'function') audio.playJJStinger();
+      else if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type } });
     };
-
-    const bindActionMap = (entries, emitFn) => {
+    const bindDsiActions = (entries, fn) => {
       entries.forEach(([id, actionType]) => {
         const el = $(id);
-        if (el) el.addEventListener('click', () => emitFn(actionType));
+        if (el) el.addEventListener('click', () => fn(actionType));
       });
     };
-    bindActionMap([
+    bindDsiActions([
       ['dsiMcStartBtn', 'START_TURN'],
       ['dsiMcJjBtn', 'ACTIVATE_JJ'],
       ['dsiMcCorrectBtn', 'CORRECT'],
@@ -955,7 +1256,7 @@
       ['dsiMcNextTurnBtn', 'NEXT_TURN'],
       ['dsiMcEndGameBtn', 'END_GAME'],
     ], emitHostDsi);
-    bindActionMap([
+    bindDsiActions([
       ['dsiPlayerStartBtn', 'START_TURN'],
       ['dsiPlayerJjBtn', 'ACTIVATE_JJ'],
       ['dsiPlayerCorrectBtn', 'CORRECT'],
@@ -965,7 +1266,7 @@
   }
 
   function initFromRoute() {
-    const match = location.pathname.match(JOIN_ROUTE_REGEX);
+    const match = location.pathname.match(/^\/join\/([a-zA-Z]{4})\/?$/);
     if (match) {
       $('joinCodeInput').value = match[1].toUpperCase();
       switchEntryTab('join');
@@ -999,7 +1300,7 @@
             return;
           }
           $('launchGameSelect').value = 'would_you_rather';
-          syncLaunchModesForGame();
+          updateLaunchModeOptions();
           switchEntryTab('host');
         },
       });

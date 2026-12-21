@@ -6,16 +6,16 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(root, require('../shared/arcade-config'));
+    module.exports = factory(root);
   } else {
-    root.ArcadeStage = factory(root, root.ArcadeConfig);
+    root.ArcadeStage = factory(root);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function (root, arcadeConfig) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  const THEME_KEY = 'dj_theme';
-  const LITE_KEY = 'dj_lite';
-  const JOIN_ROUTE_REGEX = (arcadeConfig && arcadeConfig.JOIN_ROUTE_REGEX) || new RegExp('^/join/[a-zA-Z]{4}/?$');
+  const cfg = (root && root.ArcadeConfig) || null;
+  const THEME_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
+  const LITE_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
   const STATES = Object.freeze({
     ENTRANCE: 'ENTRANCE',
     CABINET_WALKUP: 'CABINET_WALKUP',
@@ -43,6 +43,7 @@
   }
 
   function readStorage(key, fallback) {
+    if (cfg && typeof cfg.readLocalPref === 'function') return cfg.readLocalPref(root, key, fallback);
     try {
       if (root && root.localStorage && typeof root.localStorage.getItem === 'function') {
         const val = root.localStorage.getItem(key);
@@ -55,6 +56,10 @@
   }
 
   function writeStorage(key, value) {
+    if (cfg && typeof cfg.writeLocalPref === 'function') {
+      cfg.writeLocalPref(root, key, value);
+      return;
+    }
     try {
       if (root && root.localStorage && typeof root.localStorage.setItem === 'function') {
         root.localStorage.setItem(key, value);
@@ -73,7 +78,7 @@
   }
 
   function shouldBypassEntrance({ pathname = '', hash = '', hasSavedHost = false, hasSavedSeat = false } = {}) {
-    if (JOIN_ROUTE_REGEX.test(pathname)) return true;
+    if (/^\/join\/[a-zA-Z]{4}\/?$/.test(pathname)) return true;
     if (hasSavedHost || hasSavedSeat) return true;
     if (hash === '#host' || hash === '#join') return true;
     return false;

@@ -7,9 +7,13 @@
 (function () {
   'use strict';
 
-  const { ARCADE_EVENTS, escapeHtml } = window.ArcadeConfig;
+  const { ARCADE_EVENTS, escapeHtml, DJ_PREF_KEYS, readLocalPref, writeLocalPref } = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
+  const audio = window.ArcadeAudio || null;
   const $ = (id) => document.getElementById(id);
+
+  const THEME_KEY = (DJ_PREF_KEYS && DJ_PREF_KEYS.theme) || 'dj_theme';
+  const LITE_KEY = (DJ_PREF_KEYS && DJ_PREF_KEYS.lite) || 'dj_lite';
 
   const state = {
     sessionSeq: 0,
@@ -23,7 +27,56 @@
     latestInspectorEvent: null,
     packetCount: 0,
     eventLog: [],
+    theme: 'analog',
+    lite: false,
+    lastRevealKey: null,
+    lastPhase: null,
   };
+
+  function applyTheme(nextTheme) {
+    state.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-theme', state.theme);
+    }
+    writeLocalPref(window, THEME_KEY, state.theme);
+    const btn = $('demoThemeToggleBtn');
+    if (btn) {
+      btn.textContent = state.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
+      btn.setAttribute('aria-pressed', String(state.theme === 'pixel'));
+      btn.classList.toggle('active', state.theme === 'pixel');
+    }
+  }
+
+  function applyLite(nextLite) {
+    state.lite = Boolean(nextLite);
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-lite', String(state.lite));
+    }
+    writeLocalPref(window, LITE_KEY, String(state.lite));
+    const btn = $('demoLiteToggleBtn');
+    if (btn) {
+      btn.textContent = state.lite ? 'LITE ON' : 'LITE';
+      btn.setAttribute('aria-pressed', String(state.lite));
+      btn.classList.toggle('active', state.lite);
+    }
+  }
+
+  function syncSoundButton() {
+    const btn = $('demoSoundToggleBtn');
+    if (!btn) return;
+    const on = Boolean(audio && typeof audio.isEnabled === 'function' && audio.isEnabled());
+    btn.textContent = on ? 'SOUND ON' : 'SOUND OFF';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('active', on);
+  }
+
+  function initThemeAndAudioControls() {
+    const savedTheme = readLocalPref(window, THEME_KEY, 'analog');
+    const savedLite = readLocalPref(window, LITE_KEY, 'false');
+    applyTheme(savedTheme === 'pixel' ? 'pixel' : 'analog');
+    applyLite(savedLite === 'true');
+    syncSoundButton();
+  }
 
   let pendingTvRender = false;
   let pendingPhoneRender = false;
@@ -109,7 +162,16 @@
     $('tvPlayArea').classList.toggle('hidden', isGameOver);
     $('tvGameOverArea').classList.toggle('hidden', !isGameOver);
 
+    const prevPhase = state.lastPhase;
+    state.lastPhase = g ? g.phase : null;
+
     if (isGameOver) {
+      if (prevPhase !== 'GAME_OVER' && audio && typeof audio.playHighScoreArpeggio === 'function') {
+        audio.playHighScoreArpeggio();
+      }
+      if (typeof renderer.renderPlayerSidebarHtml === 'function') {
+        $('tvRosterRow').innerHTML = renderer.renderPlayerSidebarHtml(pub.seats, [], g.leaderboard, escapeHtml, 'FINAL');
+      }
       $('tvFinalBoard').innerHTML = renderer.renderLeaderboardHtml(g.leaderboard, escapeHtml);
       $('demoRevealBtn').classList.add('hidden');
       $('demoNextBtn').classList.add('hidden');
@@ -118,11 +180,30 @@
 
     if (!g) return;
 
-    const lockedSet = new Set(g.lockedSeatIds || []);
-    $('tvRosterRow').innerHTML = (pub.seats || []).map((s) => {
-      const isLocked = lockedSet.has(s.seatId);
-      return `<span class="roster-pill${isLocked ? ' locked' : ''}">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${isLocked ? ' ✓' : ''}</span>`;
-    }).join('');
+    if (g.phase === 'REVEAL_DEBATE' && g.reveal) {
+      const revealKey = `${g.roundNumber}:${g.phase}`;
+      if (state.lastRevealKey !== revealKey) {
+        state.lastRevealKey = revealKey;
+        if (audio && typeof audio.playJJStinger === 'function') {
+          audio.playJJStinger();
+        }
+      }
+    }
+
+    if (typeof renderer.renderPlayerSidebarHtml === 'function') {
+      $('tvRosterRow').innerHTML = renderer.renderPlayerSidebarHtml(
+        pub.seats,
+        g.lockedSeatIds,
+        g.leaderboard,
+        escapeHtml
+      );
+    } else {
+      const lockedSet = new Set(g.lockedSeatIds || []);
+      $('tvRosterRow').innerHTML = (pub.seats || []).map((s) => {
+        const isLocked = lockedSet.has(s.seatId);
+        return `<span class="roster-pill${isLocked ? ' locked' : ''}">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${isLocked ? ' ✓' : ''}</span>`;
+      }).join('');
+    }
 
     renderer.renderWyrBoard({
       pub,
@@ -135,6 +216,7 @@
         progressBadge: $('demoLockPill'),
         progressSuffix: 'Locked',
         spotlightBanner: $('tvSpotlightBanner'),
+        jjRevealCue: $('tvJjRevealCue'),
         optionA: $('tvOptionA'),
         optionB: $('tvOptionB'),
         revealBarA: $('tvRevealBarA'),
@@ -185,17 +267,6 @@
     $('jsonPublic').textContent = JSON.stringify(ev.publicBoardState, null, 2);
     $('jsonPrivate').textContent = JSON.stringify(ev.privatePlayerState, null, 2);
     $('jsonMc').textContent = JSON.stringify(ev.mcControlState, null, 2);
-  }
-
-  function renderInspector(ev) {
-    state.packetCount += 1;
-    state.latestInspectorEvent = ev;
-    $('packetCounterBadge').textContent = String(state.packetCount);
-
-    const drawer = $('inspectorDrawer');
-    if (!drawer || !drawer.classList.contains('hidden')) {
-      renderInspectorJson(ev);
-    }
 
     const assertions = ev.securityAssertions || {};
     const leakPill = $('assertNoLeakPill');
@@ -208,12 +279,24 @@
     lookUpPill.textContent = assertions.lookUpLockActive ? '👀 LOOK UP Lock: ACTIVE' : '📱 Phone Input: ACTIVE';
     lookUpPill.className = `assert-pill ${assertions.lookUpLockActive ? 'assert-active' : ''}`;
 
-    const timeStr = new Date(ev.timestamp || Date.now()).toTimeString().slice(0, 8);
-    state.eventLog.unshift(`[${timeStr}] ${ev.phase}`);
-    state.eventLog = state.eventLog.slice(0, 8);
     $('inspectorEventLog').innerHTML = state.eventLog
       .map((entry) => `<span class="event-chip">${escapeHtml(entry)}</span>`)
       .join('');
+  }
+
+  function renderInspector(ev) {
+    state.packetCount += 1;
+    state.latestInspectorEvent = ev;
+    $('packetCounterBadge').textContent = String(state.packetCount);
+
+    const timeStr = new Date(ev.timestamp || Date.now()).toTimeString().slice(0, 8);
+    state.eventLog.unshift(`[${timeStr}] ${ev.phase}`);
+    state.eventLog = state.eventLog.slice(0, 8);
+
+    const drawer = $('inspectorDrawer');
+    if (!drawer || !drawer.classList.contains('hidden')) {
+      renderInspectorJson(ev);
+    }
   }
 
   function resetSessionViewState() {
@@ -225,6 +308,8 @@
     state.latestInspectorEvent = null;
     state.packetCount = 0;
     state.eventLog = [];
+    state.lastRevealKey = null;
+    state.lastPhase = null;
     $('packetCounterBadge').textContent = '0';
   }
 
@@ -250,9 +335,14 @@
         scheduleDemoRender(false, true);
       });
 
+      phoneSocket.on(ARCADE_EVENTS.ERROR, (err) => {
+        if (seq !== state.sessionSeq) return;
+        showDemoError((err && err.error) || 'Phone sandbox error.');
+      });
+
       phoneSocket.on('connect_error', () => {
         if (seq !== state.sessionSeq) return;
-        showDemoError('Phone controller connection to server failed.');
+        showDemoError('Phone socket connection failed.');
       });
 
       phoneSocket.once('connect', () => {
@@ -302,6 +392,11 @@
       renderInspector(ev);
     });
 
+    tvSocket.on(ARCADE_EVENTS.ERROR, (err) => {
+      if (tvSocket !== state.tvSocket) return;
+      showDemoError((err && err.error) || 'Demo room error.');
+    });
+
     tvSocket.on('connect_error', () => {
       if (tvSocket !== state.tvSocket) return;
       showDemoError('Connection to GameArcade server failed.');
@@ -317,7 +412,6 @@
     if (state.tvSocket && state.tvSocket.connected) {
       const seq = ++state.sessionSeq;
       if (state.phoneSocket) {
-        if (typeof state.phoneSocket.removeAllListeners === 'function') state.phoneSocket.removeAllListeners();
         state.phoneSocket.disconnect();
         state.phoneSocket = null;
       }
@@ -334,16 +428,44 @@
     $('demoModeSelect').addEventListener('change', reconfigureDemoSession);
     $('demoTopologySelect').addEventListener('change', reconfigureDemoSession);
 
+    const themeBtn = $('demoThemeToggleBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        applyTheme(state.theme === 'pixel' ? 'analog' : 'pixel');
+      });
+    }
+
+    const liteBtn = $('demoLiteToggleBtn');
+    if (liteBtn) {
+      liteBtn.addEventListener('click', () => {
+        applyLite(!state.lite);
+      });
+    }
+
+    const soundBtn = $('demoSoundToggleBtn');
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => {
+        if (audio && typeof audio.toggle === 'function') {
+          audio.toggle();
+          syncSoundButton();
+        }
+      });
+    }
+
     $('toggleInspectorBtn').addEventListener('click', () => {
       const drawer = $('inspectorDrawer');
       const nowHidden = drawer.classList.toggle('hidden');
       $('toggleInspectorBtn').setAttribute('aria-expanded', String(!nowHidden));
-      if (!nowHidden && state.latestInspectorEvent) {
-        renderInspectorJson(state.latestInspectorEvent);
+      if (!nowHidden) {
+        if (state.latestInspectorEvent) renderInspectorJson(state.latestInspectorEvent);
+        if (typeof drawer.scrollIntoView === 'function') {
+          drawer.scrollIntoView({ behavior: state.lite ? 'auto' : 'smooth', block: 'nearest' });
+        }
       }
     });
 
     $('demoVoteABtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       if (!state.phoneSocket || !state.roomCode) return;
       state.phoneSocket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
         roomCode: state.roomCode,
@@ -352,6 +474,7 @@
     });
 
     $('demoVoteBBtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       if (!state.phoneSocket || !state.roomCode) return;
       state.phoneSocket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
         roomCode: state.roomCode,
@@ -376,6 +499,7 @@
     });
   }
 
+  initThemeAndAudioControls();
   wireUi();
   launchDemoSession();
 })();

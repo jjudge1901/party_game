@@ -162,8 +162,11 @@
   const JOIN_ROUTE_REGEX = /^\/join\/([a-zA-Z]{4})\/?$/;
 
   function sanitizeRounds(value, fallback = 5) {
+    const safeFallback = ALLOWED_ROUNDS.includes(fallback) ? fallback : 5;
+    if (typeof value !== 'number' && typeof value !== 'string') return safeFallback;
+    if (typeof value === 'string' && value.trim() === '') return safeFallback;
     const n = Number(value);
-    if (!Number.isFinite(n)) return ALLOWED_ROUNDS.includes(fallback) ? fallback : 5;
+    if (!Number.isFinite(n)) return safeFallback;
     if (n <= 3) return 3;
     if (n >= 7) return 7;
     return 5;
@@ -235,6 +238,49 @@
     return copy;
   }
 
+  const DJ_PREF_KEYS = Object.freeze({
+    theme: 'dj_theme',
+    lite: 'dj_lite',
+    sound: 'dj_sound',
+  });
+
+  function readLocalPref(win, key, fallback = null) {
+    try {
+      if (win && win.localStorage && typeof win.localStorage.getItem === 'function') {
+        const val = win.localStorage.getItem(key);
+        return val === null ? fallback : val;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return fallback;
+  }
+
+  function writeLocalPref(win, key, value) {
+    try {
+      if (win && win.localStorage && typeof win.localStorage.setItem === 'function') {
+        win.localStorage.setItem(key, String(value));
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  function showToastBanner(el, message, { isOk = false, durationMs = 4500 } = {}) {
+    if (!el) return;
+    el.textContent = message;
+    if (el.classList) {
+      el.classList.toggle('toast-ok', Boolean(isOk));
+      el.classList.remove('hidden');
+    }
+    if (typeof clearTimeout === 'function' && el._djToastTimer) clearTimeout(el._djToastTimer);
+    if (typeof setTimeout === 'function') {
+      el._djToastTimer = setTimeout(() => {
+        if (el.classList) el.classList.add('hidden');
+      }, durationMs);
+    }
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -254,15 +300,36 @@
     if (!el) return;
     if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
       if (!el.classList.contains('hidden')) el.classList.add('hidden');
-      el.classList.remove('timer-urgent');
+      if (el.classList.contains('timer-urgent')) el.classList.remove('timer-urgent');
       if (el.textContent !== '') el.textContent = '';
       return;
     }
     const sec = Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
     const nextLabel = `⏱ ${sec}s`;
+    const isUrgent = sec <= 5;
+    if (el.textContent === nextLabel && !el.classList.contains('hidden') && el.classList.contains('timer-urgent') === isUrgent) {
+      return;
+    }
     if (el.textContent !== nextLabel) el.textContent = nextLabel;
-    el.classList.remove('hidden');
-    el.classList.toggle('timer-urgent', sec <= 5);
+    if (el.classList.contains('hidden')) el.classList.remove('hidden');
+    if (el.classList.contains('timer-urgent') !== isUrgent) el.classList.toggle('timer-urgent', isUrgent);
+  }
+
+  function computePhaseDeadline(topology, durationMs, now = Date.now()) {
+    if (topology === 'car_mode' || topology === 'pass_around') return null;
+    return now + durationMs;
+  }
+
+  function buildLeaderboard(seats, scores) {
+    const scoreMap = scores && typeof scores === 'object' ? scores : {};
+    return (Array.isArray(seats) ? seats : [])
+      .map((s) => ({
+        seatId: s.seatId,
+        name: s.name,
+        emoji: s.emoji,
+        score: scoreMap[s.seatId] || 0,
+      }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   }
 
   return {
@@ -284,8 +351,14 @@
     sanitizeModifier,
     stripSpicyFromPack,
     shuffleArray,
+    DJ_PREF_KEYS,
+    readLocalPref,
+    writeLocalPref,
+    showToastBanner,
     escapeHtml,
     renderLeaderboardHtml,
     renderCountdownBadge,
+    computePhaseDeadline,
+    buildLeaderboard,
   };
 }));

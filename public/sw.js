@@ -77,10 +77,12 @@ self.addEventListener('fetch', (event) => {
         );
         if (cacheable) {
           const clone = resp.clone();
-          const cacheWrite = caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)).catch((err) => {
-            console.warn('[SW] Cache write failed:', err && err.message ? err.message : err);
-          });
-          if (typeof event.waitUntil === 'function') event.waitUntil(cacheWrite);
+          const cacheWrite = caches.open(CACHE_NAME)
+            .then((cache) => cache.put(cacheKey, clone))
+            .catch(() => {});
+          if (typeof event.waitUntil === 'function') {
+            event.waitUntil(cacheWrite);
+          }
         }
         return resp;
       })

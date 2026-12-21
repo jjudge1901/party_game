@@ -175,6 +175,12 @@ function createArcadeDb(customPath, options = {}) {
     insertUsedPrompt: db.prepare(
       'INSERT OR REPLACE INTO used_prompts (host_id, game_id, prompt_id, used_at) VALUES (?, ?, ?, ?)'
     ),
+    deleteUsedPromptId: db.prepare(
+      'DELETE FROM used_prompts WHERE host_id = ? AND game_id = ? AND prompt_id = ?'
+    ),
+    pruneUsedPrompts: db.prepare(
+      'DELETE FROM used_prompts WHERE host_id = ? AND game_id = ? AND id NOT IN (SELECT id FROM used_prompts WHERE host_id = ? AND game_id = ? ORDER BY id DESC LIMIT ?)'
+    ),
     listUsedPrompts: db.prepare(
       'SELECT prompt_id FROM used_prompts WHERE host_id = ? AND game_id = ? ORDER BY id DESC LIMIT ?'
     ),
@@ -207,19 +213,6 @@ function createArcadeDb(customPath, options = {}) {
 
   function getHostById(id) {
     return stmts.getHostById.get(Number(id)) || null;
-  }
-
-  function recordHostTokens(hostId, tokensUsed, dailyCap = DEFAULT_DAILY_TOKEN_CAP) {
-    const host = getHostById(hostId);
-    if (!host) throw new Error(`Host ${hostId} not found.`);
-    const today = todayUtcDate();
-    const current = host.token_day === today ? host.daily_tokens : 0;
-    const nextTotal = current + Math.max(0, Number(tokensUsed) || 0);
-    if (nextTotal > dailyCap) {
-      return { allowed: false, dailyTokens: current, dailyCap };
-    }
-    stmts.updateHostTokens.run(nextTotal, today, host.id);
-    return { allowed: true, dailyTokens: nextTotal, dailyCap };
   }
 
   function listProfiles(hostId) {
@@ -300,8 +293,11 @@ function createArcadeDb(customPath, options = {}) {
     db.exec('BEGIN');
     try {
       for (const pid of validIds) {
-        stmts.insertUsedPrompt.run(numericHostId, gameKey, String(pid), now);
+        const cleanPid = String(pid);
+        stmts.deleteUsedPromptId.run(numericHostId, gameKey, cleanPid);
+        stmts.insertUsedPrompt.run(numericHostId, gameKey, cleanPid, now);
       }
+      stmts.pruneUsedPrompts.run(numericHostId, gameKey, numericHostId, gameKey, 500);
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
@@ -329,7 +325,6 @@ function createArcadeDb(customPath, options = {}) {
     createHost,
     getHostByUsername,
     getHostById,
-    recordHostTokens,
     listProfiles,
     createProfile,
     deleteProfile,

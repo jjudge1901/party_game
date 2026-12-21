@@ -25,12 +25,7 @@
   };
 
   function showToast(msg, ok = false) {
-    const el = $('carToast');
-    el.textContent = msg;
-    el.classList.toggle('toast-ok', ok);
-    el.classList.remove('hidden');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add('hidden'), 4200);
+    cfg.showToastBanner($('carToast'), msg, { isOk: ok, durationMs: 4200 });
   }
 
   function showScreen(name) {
@@ -180,7 +175,8 @@
         $('carPromptHeading').textContent = 'Would You Rather…';
         $('carHintBox').classList.add('hidden');
 
-        const seat = appState.gameState.seats[0];
+        const seat = appState.gameState && appState.gameState.seats && appState.gameState.seats[0];
+        if (!pub.prompt || !seat) return;
         ['A', 'B'].forEach((letter) => {
           const text = letter === 'A' ? pub.prompt.optionA : pub.prompt.optionB;
           const btn = document.createElement('button');
@@ -435,6 +431,7 @@
     });
 
     $('carHintBtn').addEventListener('click', () => {
+      if (!appState.reducer || !appState.gameState) return;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'SHOW_HINT' });
       renderPlayScreen();
       const pub = appState.reducer.projectPublic(appState.gameState);
@@ -444,12 +441,14 @@
     });
 
     $('carRevealBtn').addEventListener('click', () => {
+      if (!appState.reducer || !appState.gameState) return;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'REVEAL_NOW' });
       renderPlayScreen();
       speakCurrentState();
     });
 
     $('carNextBtn').addEventListener('click', () => {
+      if (!appState.reducer || !appState.gameState) return;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'NEXT_ROUND' });
       renderPlayScreen();
       speakCurrentState();
@@ -458,6 +457,7 @@
     $('carEndBtn').addEventListener('click', () => {
       audio.cancel();
       audio.releaseWakeLock();
+      if (!appState.reducer || !appState.gameState) return;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'END_GAME' });
       renderPlayScreen();
     });

@@ -208,6 +208,8 @@
                 <span>Cabinet Game</span>
                 <select id="launchGameSelect">
                   <option value="would_you_rather">Split Decision (Ready)</option>
+                  <option value="jeopardy">Buzzer Blitz (5×4 Trivia Grid)</option>
+                  <option value="out_of_context">Out of Context (Fill-in-the-Blank)</option>
                   <option value="dont_say_it">Don't Say It! (Team Words)</option>
                 </select>
               </label>
@@ -320,7 +322,6 @@
             <span class="dj-coin-badge" aria-hidden="true">JJ</span>
             <h3 class="dj-sidebar-title">SETTINGS</h3>
           </div>
-
           <div class="dj-setting-group">
             <span class="dj-setting-label">ROUNDS (ODD ONLY)</span>
             <div id="opRoundsGroup" class="dj-rocker-row" role="group" aria-label="Rounds">
@@ -364,6 +365,48 @@
         </aside>
       </section>
 
+      <!-- Host Active Game Stage: Buzzer Blitz (publicBoardState + mcControlState) -->
+      <section id="bbHostStage" class="hidden">
+        <div class="game-header-bar glass-panel">
+          <span id="bbBoardTitle" class="category-pill">Buzzer Blitz</span>
+          <span id="bbControlBadge" class="round-pill">Board Control</span>
+          <span id="bbTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+          <span id="bbProgressBadge" class="progress-pill">0 / 20 Clues</span>
+        </div>
+
+        <div id="bbScoreboardStrip" class="bb-scoreboard-strip"></div>
+
+        <div id="bbGridWrap" class="bb-grid glass-panel-strong"></div>
+
+        <div id="bbClueStage" class="bb-clue-stage glass-panel-strong hidden">
+          <div id="bbDoubleJBanner" class="bb-doublej-banner hidden">
+            <span class="bb-jj-coin" aria-hidden="true">JJ</span>
+            <strong>DOUBLE J — Wager up!</strong>
+          </div>
+          <div id="bbClueMeta" class="bb-clue-meta"></div>
+          <p id="bbClueText" class="bb-clue-text"></p>
+          <div id="bbHintsBox" class="bb-hints-box hidden"></div>
+          <div id="bbClueStatus" class="bb-clue-status"></div>
+          <div id="bbRevealAnswerBox" class="bb-reveal-answer hidden"></div>
+        </div>
+
+        <!-- Private Host MC Judge Bar (mcControlState) -->
+        <div id="bbMcBar" class="mc-bar bb-mc-bar glass-panel">
+          <div class="bb-mc-left">
+            <span class="mc-label">Host MC Judge</span>
+            <span id="bbMcAnswerBox" class="bb-mc-answer hidden"></span>
+          </div>
+          <div class="mc-buttons">
+            <button id="bbMcOpenBuzzBtn" type="button" class="btn-secondary hidden">Open Buzzers</button>
+            <button id="bbMcJudgeCorrectBtn" type="button" class="btn-primary bb-btn-correct hidden">✓ Correct</button>
+            <button id="bbMcJudgeWrongBtn" type="button" class="btn-secondary bb-btn-wrong hidden">✕ Wrong</button>
+            <button id="bbMcRevealBtn" type="button" class="btn-ghost hidden">Reveal Answer</button>
+            <button id="bbMcBackBoardBtn" type="button" class="btn-primary hidden">Back to Board →</button>
+            <button id="bbMcEndGameBtn" type="button" class="btn-ghost">End Game</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Host Active Game Stage (publicBoardState) -->
       <section id="hostGameStage" class="hidden">
         <div class="game-header-bar glass-panel">
@@ -375,7 +418,7 @@
 
         <div id="boardSpotlightBanner" class="spotlight-banner hidden"></div>
 
-        <div class="dilemma-stage">
+        <div id="wyrDilemmaStage" class="dilemma-stage">
           <div class="dilemma-card option-a glass-panel-strong">
             <div class="option-tag tag-a">OPTION A</div>
             <p id="boardOptionA" class="option-text"></p>
@@ -401,6 +444,14 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div id="oocBoardStage" class="ooc-board-stage hidden">
+          <div class="ooc-prompt-box glass-panel-strong">
+            <span id="oocPickCountPill" class="ooc-pick-pill">PICK 1 CARD</span>
+            <p id="oocPromptCard" class="ooc-prompt-text"></p>
+          </div>
+          <div id="oocEntriesGrid" class="ooc-entries-grid hidden"></div>
         </div>
 
         <div id="boardRevealCallout" class="reveal-callout glass-panel hidden">
@@ -521,6 +572,52 @@
         </div>
       </section>
 
+      <!-- Out of Context Private Hand / Judge Panel -->
+      <section id="oocPhonePanel" class="glass-panel-strong panel-card player-input-card hidden">
+        <div class="player-input-head">
+          <p id="oocPlayerInstruction" class="player-instruction">Pick your card!</p>
+          <span id="oocPlayerTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+        <p id="oocPlayerPromptPreview" class="ooc-phone-prompt"></p>
+        <div id="oocPlayerCardList" class="ooc-hand-list"></div>
+        <button id="oocSubmitCardsBtn" type="button" class="btn-primary btn-lg hidden" disabled>Submit Card</button>
+      </section>
+
+      <!-- Active Buzzer Blitz Phone Controller -->
+      <section id="bbPhoneCard" class="glass-panel-strong panel-card bb-phone-card hidden">
+        <div class="player-input-head">
+          <p id="bbPhoneInstruction" class="player-instruction">Get ready!</p>
+          <span id="bbPhoneTimer" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+
+        <div id="bbPhonePickWrap" class="bb-phone-pick hidden"></div>
+
+        <form id="bbPhoneWagerWrap" class="bb-phone-wager hidden">
+          <div class="bb-doublej-banner">
+            <span class="bb-jj-coin" aria-hidden="true">JJ</span>
+            <strong>DOUBLE J — Wager up!</strong>
+          </div>
+          <p id="bbWagerRangeHint" class="muted small"></p>
+          <input id="bbWagerInput" type="number" min="100" max="400" step="50" value="200" required>
+          <button type="submit" class="btn-primary btn-lg">Lock Wager</button>
+        </form>
+
+        <div id="bbPhoneBuzzerWrap" class="bb-phone-buzzer hidden">
+          <button id="bbBuzzBtn" type="button" class="bb-buzz-btn bb-buzz-wait">WAIT FOR LIGHT...</button>
+        </div>
+
+        <form id="bbPhoneAnswerWrap" class="bb-phone-answer hidden">
+          <p id="bbAnswerClue" class="bb-answer-clue"></p>
+          <div id="bbPhoneHintsList" class="bb-hints-box hidden"></div>
+          <div class="bb-lifeline-row">
+            <button id="bbHintBtn" type="button" class="btn-secondary">💡 Hint</button>
+            <button id="bbPhoneFriendBtn" type="button" class="btn-secondary">📞 Phone-a-Friend</button>
+          </div>
+          <input id="bbAnswerInput" type="text" maxlength="200" placeholder="Type answer (or speak to Host MC)..." autocomplete="off">
+          <button type="submit" class="btn-primary btn-lg">Submit Answer</button>
+        </form>
+      </section>
+
       <!-- Active Don't Say It! Clue Giver / Watchdog Buzzer Card -->
       <section id="playerDontSayItCard" class="glass-panel-strong panel-card dsi-player-card hidden">
         <div class="player-input-head">
@@ -570,6 +667,8 @@
   <script src="/shared/arcade-audio.js"></script>
   <script src="/arcade/stageController.js"></script>
   <script src="/arcade/wyrRenderer.js"></script>
+  <script src="/arcade/oocRenderer.js"></script>
+  <script src="/arcade/buzzerBlitzRenderer.js"></script>
   <script src="/arcade/dontSayItRenderer.js"></script>
   <script src="/arcade/arcade.js"></script>
 </body>

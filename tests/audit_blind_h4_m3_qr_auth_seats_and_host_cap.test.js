@@ -65,8 +65,8 @@ test('Blind H4: /api/rooms/:code/qr requires Host ownership in cloud mode and bl
 
   const db = createArcadeDb(':memory:');
   const secret = 'qr_auth_test_secret_at_least_32_chars';
-  const hostA = db.createHost('hostA', auth.hashPassword('pass1234'));
-  const hostB = db.createHost('hostB', auth.hashPassword('pass5678'));
+  const hostA = db.createHost('hostA', await auth.hashPasswordAsync('pass1234'));
+  const hostB = db.createHost('hostB', await auth.hashPasswordAsync('pass5678'));
   const cookieA = `${auth.SESSION_COOKIE_NAME}=${encodeURIComponent(auth.signSessionToken({ hostId: hostA.id, username: hostA.username }, secret))}`;
   const cookieB = `${auth.SESSION_COOKIE_NAME}=${encodeURIComponent(auth.signSessionToken({ hostId: hostB.id, username: hostB.username }, secret))}`;
 

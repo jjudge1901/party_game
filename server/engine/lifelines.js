@@ -115,14 +115,6 @@ class LifelineManager {
     return w ? Object.assign({}, w) : null;
   }
 
-  getAllWallets() {
-    const out = {};
-    for (const [id, wallet] of this.wallets.entries()) {
-      out[id] = Object.assign({}, wallet);
-    }
-    return out;
-  }
-
   useHint({ playerId, questionData }) {
     const wallet = this.wallets.get(playerId);
     if (!wallet) return { ok: false, code: 'NO_WALLET', error: 'Player lifeline wallet not initialized.' };
@@ -230,19 +222,6 @@ class LifelineManager {
       });
     }
 
-    return bonuses;
-  }
-
-  resolveHelperBonuses({ results, players }) {
-    const bonuses = this.computeHelperBonuses({ results, players });
-    const getPlayer = (id) => (players instanceof Map ? players.get(id) : (players || []).find((p) => p.id === id));
-    for (const bonus of bonuses) {
-      const helper = getPlayer(bonus.helperId);
-      if (helper) {
-        helper.score = (helper.score || 0) + bonus.bonusPoints;
-        bonus.helperNewScore = helper.score;
-      }
-    }
     return bonuses;
   }
 

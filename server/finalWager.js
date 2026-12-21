@@ -455,6 +455,7 @@ class FinalWagerController {
           explanation: (judgment && judgment.explanation) || (correct ? 'Correct!' : 'Incorrect'),
         };
       } catch (err) {
+        console.warn('[FinalWager] LLM judge fallback:', err && err.message ? err.message : err);
         const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable));
         return {
           player,

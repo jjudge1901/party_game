@@ -3,7 +3,7 @@
    ============================================================ */
 
 const path = require('path');
-const { CATEGORIES, WEDGE_WARS_POINTS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
+const { WEDGE_WARS_POINTS } = require(path.join(__dirname, '..', 'public', 'shared', 'socket-helpers.js'));
 
 const POINTS = WEDGE_WARS_POINTS;
 

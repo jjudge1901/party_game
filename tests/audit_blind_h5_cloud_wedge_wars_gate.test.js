@@ -205,3 +205,19 @@ test('Blind H5: /arcade header hides Wedge Wars TV link when authInfo.cloudMode 
     'arcade.js must hide #wedgeWarsTvLink in cloudMode'
   );
 });
+
+test('X1: cloud-mode legacy /host and /player static gate blocks percent-encoded and mixed-case paths', async () => {
+  await withServerInstance({ cloudMode: true }, async ({ baseUrl }) => {
+    const encHost = await fetch(`${baseUrl}/%68ost/index.html`, { redirect: 'manual' });
+    assert.equal(encHost.status, 503, '/%68ost/index.html must be blocked with 503 in cloud mode');
+
+    const encPlayer = await fetch(`${baseUrl}/%70layer/index.html`, { redirect: 'manual' });
+    assert.equal(encPlayer.status, 503, '/%70layer/index.html must be blocked with 503 in cloud mode');
+
+    const upperHost = await fetch(`${baseUrl}/Host/index.html`, { redirect: 'manual' });
+    assert.equal(upperHost.status, 503, '/Host/index.html must be blocked with 503 in cloud mode');
+
+    const badEnc = await fetch(`${baseUrl}/%ZZost/index.html`, { redirect: 'manual' });
+    assert.equal(badEnc.status, 400, 'Malformed percent-encoding must return 400');
+  });
+});

@@ -1,0 +1,285 @@
+{
+  "gameId": "fill_in_blank",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "fib_p_k5_001",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "weird_wild"],
+      "text": "The principal canceled homework today because ___ took over the gym.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_k5_002",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "text": "Our family dog learned a brand-new trick: ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_k5_003",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "text": "The secret ingredient in tonight's mystery casserole was ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_k5_004",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist", "weird_wild"],
+      "text": "Never bring ___ onto a roller coaster.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_k5_005",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "text": "For show-and-tell, I proudly pulled ___ out of my backpack.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_k5_006",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist", "classic"],
+      "text": "To win the neighborhood talent show, all you need is ___ and ___.",
+      "pickCount": 2
+    },
+    {
+      "id": "fib_p_512_001",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild", "classic"],
+      "text": "NASA just discovered ___ floating right next to Mars.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_512_002",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "text": "My superpower is impressive, until you realize it only works on ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_512_003",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "text": "Step 1: Find ___. Step 2: Blame ___. Step 3: Run.",
+      "pickCount": 2
+    },
+    {
+      "id": "fib_p_512_004",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "text": "The museum had to add a velvet rope specifically to protect ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_512_005",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild", "action_twist"],
+      "text": "The fastest way to ruin a quiet library is ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_512_006",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "weird_wild"],
+      "text": "Legend says whoever pulls ___ from the stone becomes king of the arcade.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_ad_001",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "weird_wild"],
+      "text": "HR scheduled a mandatory 8 AM meeting to address ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_ad_002",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "text": "My five-year plan is basically just ___ with better lighting.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_ad_003",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist", "classic"],
+      "text": "Nothing kills the vibe at a fancy dinner party faster than ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_ad_004",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "text": "The documentary lost all credibility when the narrator brought up ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_ad_005",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist", "weird_wild"],
+      "text": "In my defense, I was unsupervised and had full access to ___ and ___.",
+      "pickCount": 2
+    },
+    {
+      "id": "fib_p_ad_006",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "text": "The HOA sent a certified letter banning ___ from all front yards.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_001",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "I knew the first date was doomed when they proudly mentioned ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_002",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "What happens in Vegas stays in Vegas, except for ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_003",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "My therapist had to pause and take notes after I confessed to ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_004",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "The group chat went completely silent for three days after ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_005",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "Two tequila shots in, I somehow convinced myself that ___ was a great idea.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_006",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "The bachelorette weekend started with ___ and ended with ___.",
+      "pickCount": 2
+    },
+    {
+      "id": "fib_p_sp_007",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "My biggest red flag is honestly ___.",
+      "pickCount": 1
+    },
+    {
+      "id": "fib_p_sp_008",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "text": "Never trust someone whose dating profile mentions ___.",
+      "pickCount": 1
+    }
+  ],
+  "responses": [
+    { "id": "fib_r_k5_001", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "weird_wild"], "text": "an overly confident raccoon" },
+    { "id": "fib_r_k5_002", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "weird_wild"], "text": "a tower of wobbly pancakes" },
+    { "id": "fib_r_k5_003", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "twelve penguins in tiny sunglasses" },
+    { "id": "fib_r_k5_004", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "a suspiciously loud kazoo solo" },
+    { "id": "fib_r_k5_005", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist", "weird_wild"], "text": "a runaway shopping cart full of marshmallows" },
+    { "id": "fib_r_k5_006", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "action_twist"], "text": "Grandpa's undefeated disco moves" },
+    { "id": "fib_r_k5_007", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a squirrel wearing a tiny cape" },
+    { "id": "fib_r_k5_008", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "an emergency bucket of glitter" },
+    { "id": "fib_r_k5_009", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist"], "text": "bouncing on the couch like a kangaroo" },
+    { "id": "fib_r_k5_010", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild", "classic"], "text": "a very polite dinosaur" },
+    { "id": "fib_r_k5_011", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "socks that squeak on every step" },
+    { "id": "fib_r_k5_012", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "action_twist"], "text": "a giant inflatable flamingo" },
+    { "id": "fib_r_k5_013", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "three hamsters in a trench coat" },
+    { "id": "fib_r_k5_014", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "extra-sticky peanut butter" },
+    { "id": "fib_r_k5_015", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist", "weird_wild"], "text": "a sneeze that echoes across the whole block" },
+    { "id": "fib_r_k5_016", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "an undefeated hide-and-seek champion" },
+    { "id": "fib_r_k5_017", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a talking backpack that judges your snacks" },
+    { "id": "fib_r_k5_018", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist"], "text": "a trampoline placed way too close to the ceiling fan" },
+    { "id": "fib_r_k5_019", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "weird_wild"], "text": "a golden trophy for napping" },
+    { "id": "fib_r_k5_020", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a broccoli smoothie nobody asked for" },
+    { "id": "fib_r_k5_021", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "a parade of ducklings" },
+    { "id": "fib_r_k5_022", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist", "classic"], "text": "a secret stash of gummy bears" },
+    { "id": "fib_r_k5_023", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a robot vacuum with attitude" },
+    { "id": "fib_r_k5_024", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic", "action_twist"], "text": "confetti cannons set to maximum" },
+
+    { "id": "fib_r_512_001", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic", "weird_wild"], "text": "aggressively polite elevator small talk" },
+    { "id": "fib_r_512_002", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a dramatic slow-motion hair flip" },
+    { "id": "fib_r_512_003", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "forgetting someone's name three seconds after meeting them" },
+    { "id": "fib_r_512_004", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["action_twist", "weird_wild"], "text": "a goose with a personal vendetta" },
+    { "id": "fib_r_512_005", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic", "action_twist"], "text": "accidentally hitting Reply All" },
+    { "id": "fib_r_512_006", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a suspiciously cheap time machine" },
+    { "id": "fib_r_512_007", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "an undefeated Monopoly grudge from 2019" },
+    { "id": "fib_r_512_008", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild", "action_twist"], "text": "bringing a full air horn to mini golf" },
+    { "id": "fib_r_512_009", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "a dad joke so bad the Wi-Fi disconnected" },
+    { "id": "fib_r_512_010", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a mysterious Tupperware container from last summer" },
+    { "id": "fib_r_512_011", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["action_twist"], "text": "sprinting through the airport in flip-flops" },
+    { "id": "fib_r_512_012", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic", "weird_wild"], "text": "a cat who clearly pays zero rent" },
+    { "id": "fib_r_512_013", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a 47-slide PowerPoint about conspiracy theories" },
+    { "id": "fib_r_512_014", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "pretending to read the terms and conditions" },
+    { "id": "fib_r_512_015", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["action_twist", "classic"], "text": "unsolicited karaoke at full volume" },
+    { "id": "fib_r_512_016", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a slightly cursed antique garden gnome" },
+    { "id": "fib_r_512_017", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic", "action_twist"], "text": "a group project where one person did everything" },
+    { "id": "fib_r_512_018", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "confidence completely unsupported by facts" },
+    { "id": "fib_r_512_019", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "a Wi-Fi password with 29 random symbols" },
+    { "id": "fib_r_512_020", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["action_twist"], "text": "dropping your phone directly onto your own face" },
+    { "id": "fib_r_512_021", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild", "classic"], "text": "an inflatable T-Rex costume at a formal event" },
+    { "id": "fib_r_512_022", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["classic"], "text": "a microwave that only heats the bowl" },
+    { "id": "fib_r_512_023", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["weird_wild"], "text": "a motivational poster that makes things worse" },
+    { "id": "fib_r_512_024", "tiers": ["family_5_12", "adult_standard"], "modifiers": ["action_twist", "weird_wild"], "text": "a dramatic cape swirl through an automatic door" },
+
+    { "id": "fib_r_ad_001", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic", "weird_wild"], "text": "a passive-aggressive 'per my last email'" },
+    { "id": "fib_r_ad_002", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "assembling flat-pack furniture without the instructions" },
+    { "id": "fib_r_ad_003", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "an artisanal sourdough starter with its own passport" },
+    { "id": "fib_r_ad_004", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist", "classic"], "text": "an impulse purchase at 2 AM" },
+    { "id": "fib_r_ad_005", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic", "weird_wild"], "text": "pretending to understand cryptocurrency" },
+    { "id": "fib_r_ad_006", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "a LinkedIn post that definitely never happened" },
+    { "id": "fib_r_ad_007", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist"], "text": "calling a meeting that could have been a two-word text" },
+    { "id": "fib_r_ad_008", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "ignoring the check-engine light for eleven months" },
+    { "id": "fib_r_ad_009", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild", "action_twist"], "text": "a suspiciously competitive neighborhood HOA" },
+    { "id": "fib_r_ad_010", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "splitting the restaurant check down to the penny" },
+    { "id": "fib_r_ad_011", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "an ergonomic chair that costs more than a used car" },
+    { "id": "fib_r_ad_012", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist", "classic"], "text": "volunteering to host and immediately regretting it" },
+    { "id": "fib_r_ad_013", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "a spreadsheet ranking all my friends" },
+    { "id": "fib_r_ad_014", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "an uncomfortably enthusiastic pickleball league" },
+    { "id": "fib_r_ad_015", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist"], "text": "canceling plans and feeling pure joy" },
+    { "id": "fib_r_ad_016", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic", "weird_wild"], "text": "running on iced coffee and sheer audacity" },
+
+    { "id": "fib_r_sp_001", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "texting your ex 'u up?' at 1:47 AM" },
+    { "id": "fib_r_sp_002", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "accidentally liking a bikini photo from 2017" },
+    { "id": "fib_r_sp_003", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a walk of shame in yesterday's formalwear" },
+    { "id": "fib_r_sp_004", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "oversharing with a completely trapped Uber driver" },
+    { "id": "fib_r_sp_005", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a terrible tattoo gotten on a dare" },
+    { "id": "fib_r_sp_006", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "pretending the hangover is just 'allergies'" },
+    { "id": "fib_r_sp_007", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "ghosting someone and then bumping into them at Trader Joe's" },
+    { "id": "fib_r_sp_008", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "ordering a round of mystery shots for the table" },
+    { "id": "fib_r_sp_009", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a spicy situationship with zero communication" },
+    { "id": "fib_r_sp_010", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "forgetting to lock your phone before handing it to your mom" },
+    { "id": "fib_r_sp_011", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "flirting solely through aggressive sarcasm" },
+    { "id": "fib_r_sp_012", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "an open bar and zero adult supervision" },
+    { "id": "fib_r_sp_013", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a suspiciously specific NDA" },
+    { "id": "fib_r_sp_014", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "starting drama just to feel alive" },
+    { "id": "fib_r_sp_015", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "showing up to brunch still wearing last night's wristband" },
+    { "id": "fib_r_sp_016", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a rebound that lasted three years too long" },
+    { "id": "fib_r_sp_017", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "checking your bank balance with one eye closed" },
+    { "id": "fib_r_sp_018", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a drunken Venmo request for $4.50" },
+    { "id": "fib_r_sp_019", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "bringing a chaos-magnet plus-one to a wedding" },
+    { "id": "fib_r_sp_020", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "confessing a secret to the wrong group chat" },
+    { "id": "fib_r_sp_021", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "saying 'just one drink' and closing down the bar" },
+    { "id": "fib_r_sp_022", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "an extremely questionable hotel hot tub" },
+    { "id": "fib_r_sp_023", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "making eye contact with the bartender while falling off a stool" },
+    { "id": "fib_r_sp_024", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a bold outfit choice that defied physics" },
+    { "id": "fib_r_sp_025", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a petty breakup playlist with 94 tracks" },
+    { "id": "fib_r_sp_026", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "turning truth-or-dare into a courtroom deposition" },
+    { "id": "fib_r_sp_027", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "an unhinged 3 AM voice memo" },
+    { "id": "fib_r_sp_028", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "falling in love with someone purely for their apartment" }
+  ]
+}

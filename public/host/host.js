@@ -24,14 +24,6 @@
     finalWagerReveal: $('#finalWagerReveal'),
     endgame: $('#endgame'),
     gameOver: $('#gameOver'),
-    imposterRoleReveal: $('#imposterRoleReveal'),
-    imposterClues: $('#imposterClues'),
-    imposterIntermission: $('#imposterIntermission'),
-    imposterDiscussion: $('#imposterDiscussion'),
-    imposterVoting: $('#imposterVoting'),
-    imposterVoteReveal: $('#imposterVoteReveal'),
-    imposterGuess: $('#imposterGuess'),
-    imposterRoundResults: $('#imposterRoundResults'),
   };
 
   // ════════════════════════════════════════════════════════════
@@ -42,7 +34,6 @@
   let socket = null;
   let isPaused = false;
   let timerInterval = null;
-  let impTimerInterval = null;
   let fwTimerInterval = null;
   let fwTimerRemainingSec = 0;
   let fwTimerTotalSec = 0;
@@ -56,7 +47,6 @@
   let roundIntroInterval = null;
 
   const state = {
-    selectedGame: 'wedgeWars', // 'wedgeWars' | 'imposter'
     players: [],
     settings: {
       rounds: 5,
@@ -67,24 +57,6 @@
         ? ROUND_TYPES.map((r) => r.id)
         : ['standard', 'freeText', 'blitz', 'closeCall', 'grabBag', 'switchagories', 'steal'],
       finalWager: true,
-    },
-    imposterSettings: {
-      wordsPerGame: 5,
-      clueRoundsPerWord: 2,
-      imposterMode: 'fixed', // 'fixed' | 'random' | 'chaos' | 'custom'
-      imposterCount: 1,
-      imposterMin: 1,
-      imposterMax: 2,
-      selectedCategories: [], // empty = all 22 non-family categories
-      customTopic: '',
-      customWords: '',
-      showCategory: true,
-      showHint: true,
-      impostersKnowEachOther: true,
-      imposterNeverGoesFirst: false,
-      lastChanceGuess: true,
-      discussionSeconds: 90,
-      useAI: true,
     },
     currentRound: 0,
     currentQuestion: null,
@@ -696,9 +668,7 @@
   function updateStartButton() {
     const btn = $('#startGameBtn');
     const hint = $('#startHint');
-    const minPlayers = state.selectedGame === 'imposter'
-      ? 3
-      : (state.settings.testMode ? 1 : 2);
+    const minPlayers = state.settings.testMode ? 1 : 2;
     const canStart = state.players.length >= minPlayers;
     btn.disabled = !canStart;
     hint.textContent = canStart ? 'Ready to start!' : `Need at least ${minPlayers} player${minPlayers > 1 ? 's' : ''}`;
@@ -1825,77 +1795,7 @@
       if (data.players) {
         renderLobbyPlayers(data.players);
       }
-      if (data.selectedGame) {
-        applySelectedGameUI(data.selectedGame, false);
-      }
     });
-
-    socket.on(EVENTS.LOBBY_GAME_SELECTED, (data) => {
-      if (data && data.gameType) {
-        applySelectedGameUI(data.gameType, false);
-      }
-    });
-
-    // ── Imposter Flow Events ──
-    if (typeof IMPOSTER_EVENTS !== 'undefined') {
-      socket.on(IMPOSTER_EVENTS.LOADING, (data) => {
-        showScreen('loading');
-        const txt = $('.loading-text');
-        if (txt) txt.textContent = (data && data.message) || 'Preparing Imposter...';
-        const fill = $('#loadingProgress');
-        if (fill) fill.style.width = '70%';
-        const tip = $('#loadingTip');
-        if (tip) tip.textContent = 'Tip: Give a clue specific enough to prove you know the word, but vague enough to fool the Imposter!';
-      });
-
-      socket.on(IMPOSTER_EVENTS.ROLE_REVEAL, (data) => {
-        renderImposterRoleReveal(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.READY_UPDATE, (data) => {
-        updateImposterStatusGrid('#impReadyGrid', data.readyIds || [], '✅');
-      });
-
-      socket.on(IMPOSTER_EVENTS.CLUE_TURN, (data) => {
-        renderImposterClueTurn(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.INTERMISSION_START, (data) => {
-        renderImposterIntermission(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.INTERMISSION_UPDATE, (data) => {
-        updateImposterStatusGrid('#impIntermissionGrid', data.doneIds || [], '✓');
-      });
-
-      socket.on(IMPOSTER_EVENTS.DISCUSSION, (data) => {
-        renderImposterDiscussion(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.VOTING_START, (data) => {
-        renderImposterVoting(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.VOTE_UPDATE, (data) => {
-        updateImposterStatusGrid('#impVoteStatusGrid', data.votedIds || [], '🗳️');
-      });
-
-      socket.on(IMPOSTER_EVENTS.VOTE_REVEAL, (data) => {
-        renderImposterVoteReveal(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.IMPOSTER_GUESS_START, (data) => {
-        renderImposterGuess(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.ROUND_RESULTS, (data) => {
-        renderImposterRoundResults(data);
-      });
-
-      socket.on(IMPOSTER_EVENTS.GAME_OVER, (data) => {
-        renderImposterGameOver(data);
-      });
-    }
 
     // ── Game Flow Events ──
 
@@ -1986,7 +1886,7 @@
         setQuestionStatusBanner('🏁 Board complete! Gold tiles show missed correct answers.');
         return;
       }
-      const tile = document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]');
+      const tile = Number.isInteger(data.optionIndex) ? document.querySelector('.grab-bag-tile[data-index="' + data.optionIndex + '"]') : null;
       if (tile) {
         tile.classList.add(data.correct ? 'selected-correct' : 'selected-incorrect');
       }
@@ -2110,7 +2010,6 @@
     });
 
     socket.on(EVENTS.RETURN_TO_LOBBY, (data) => {
-      stopImposterTimer();
       stopTimer();
       isPaused = false;
       state.isEndgame = false;
@@ -2121,318 +2020,6 @@
       if (data && data.players) {
         renderLobbyPlayers(data.players);
       }
-      if (data && data.selectedGame) {
-        applySelectedGameUI(data.selectedGame, false);
-      }
-    });
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // IMPOSTER TIMER & RENDERERS
-  // ════════════════════════════════════════════════════════════
-
-  function stopImposterTimer() {
-    clearInterval(impTimerInterval);
-    impTimerInterval = null;
-  }
-
-  function startImposterCircleTimer(circleSel, progressSel, textSel, seconds) {
-    stopImposterTimer();
-    const circle = $(circleSel);
-    const progress = $(progressSel);
-    const text = $(textSel);
-    if (!circle || !progress || !text) return;
-
-    if (!seconds || seconds <= 0) {
-      text.textContent = '∞';
-      progress.style.strokeDashoffset = '0';
-      circle.classList.remove('timer-urgent');
-      return;
-    }
-
-    const circumference = 2 * Math.PI * 45;
-    let remaining = seconds;
-    text.textContent = remaining;
-    progress.style.strokeDasharray = circumference;
-    progress.style.strokeDashoffset = '0';
-    circle.classList.remove('timer-urgent');
-
-    impTimerInterval = setInterval(() => {
-      if (isPaused) return;
-      remaining = Math.max(0, remaining - 1);
-      const frac = 1 - remaining / seconds;
-      progress.style.strokeDashoffset = (frac * circumference).toString();
-      text.textContent = remaining;
-
-      if (remaining <= 5 && remaining > 0) {
-        circle.classList.add('timer-urgent');
-        AudioManager.playUrgentTick();
-      } else if (remaining > 5) {
-        AudioManager.playTick();
-      }
-
-      if (remaining <= 0) {
-        stopImposterTimer();
-        AudioManager.playCountdownFinal();
-      }
-    }, 1000);
-  }
-
-  function renderImposterStatusGrid(containerSel, players, doneIds, doneIcon) {
-    const grid = $(containerSel);
-    if (!grid) return;
-    const doneSet = new Set(doneIds || []);
-    grid.innerHTML = (players || []).map((p) => {
-      const isDone = doneSet.has(p.id);
-      const letter = (p.name || 'P').trim().charAt(0).toUpperCase();
-      return (
-        '<div class="imp-status-card' + (isDone ? ' done' : '') + '" data-player-id="' + escapeHTML(p.id) + '" data-letter="' + escapeHTML(letter) + '">' +
-        '<span class="imp-status-emoji">' + escapeHTML(p.emoji || '🎮') + '</span>' +
-        '<span class="imp-status-name">' + escapeHTML(p.name) + '</span>' +
-        '<span class="imp-status-badge">' + (isDone ? doneIcon : '⏳') + '</span>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  function updateImposterStatusGrid(containerSel, doneIds, doneIcon) {
-    const grid = $(containerSel);
-    if (!grid) return;
-    const doneSet = new Set(doneIds || []);
-    grid.querySelectorAll('.imp-status-card').forEach((card) => {
-      const pid = card.getAttribute('data-player-id');
-      const isDone = doneSet.has(pid);
-      card.classList.toggle('done', isDone);
-      const badge = card.querySelector('.imp-status-badge');
-      if (badge) badge.textContent = isDone ? doneIcon : '⏳';
-    });
-  }
-
-  function renderImposterRoleReveal(data) {
-    stopImposterTimer();
-    showScreen('imposterRoleReveal');
-    AudioManager.playRoundStart();
-
-    $('#impRoleRoundPill').textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
-    $('#impRoleCategoryPill').textContent = data.category
-      ? (data.categoryEmoji || '🕵️') + ' ' + data.category
-      : '🤫 Category Hidden';
-    $('#impRoleCountPill').textContent = '🕵️ Imposters Hidden';
-
-    renderImposterStatusGrid('#impReadyGrid', data.players, data.readyIds, '✅');
-  }
-
-  function renderImposterClueTurn(data) {
-    stopImposterTimer();
-    showScreen('imposterClues');
-    AudioManager.playTick();
-
-    $('#impClueRoundPill').textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
-    $('#impClueCyclePill').textContent = 'CLUE ROUND ' + data.clueCycle + ' OF ' + data.clueRoundsPerWord;
-    $('#impClueCategoryPill').textContent = data.category
-      ? (data.categoryEmoji || '🕵️') + ' ' + data.category
-      : '🤫 Category Hidden';
-
-    const tagEl = $('#impSpeakerTag');
-    if (tagEl) {
-      tagEl.textContent = '🎤 CLUE SPEAKER ' + ((data.speakerIndex || 0) + 1) + ' OF ' + (data.totalSpeakers || 1);
-    }
-    $('#impSpeakerEmoji').textContent = (data.speaker && data.speaker.emoji) || '🎤';
-    $('#impSpeakerName').textContent = (data.speaker && data.speaker.name) || 'Player';
-
-    const strip = $('#impTurnStrip');
-    strip.innerHTML = (data.turnOrder || []).map((p) =>
-      '<span class="imp-turn-chip ' + escapeHTML(p.status) + '">' + escapeHTML(p.emoji || '🎮') + ' ' + escapeHTML(p.name) + '</span>'
-    ).join('');
-
-    const isLastSpeaker = data.speakerIndex >= data.totalSpeakers - 1;
-    const moreCluesLeft = data.clueCycle < data.clueRoundsPerWord;
-    $('#impNextSpeakerBtn').textContent = isLastSpeaker
-      ? (moreCluesLeft ? 'Finish Clue Round →' : 'Go to Discussion →')
-      : 'Next Speaker →';
-  }
-
-  function renderImposterIntermission(data) {
-    showScreen('imposterIntermission');
-    AudioManager.playDramaticReveal();
-
-    $('#impIntermissionPill').textContent = 'AFTER CLUE ROUND ' + data.completedClueRound + ' OF ' + data.clueRoundsPerWord;
-    $('#impIntermissionSub').textContent = 'Everyone check your phones and lock in your private notes before Clue Round ' + data.nextClueRound + '!';
-    renderImposterStatusGrid('#impIntermissionGrid', data.players, data.doneIds, '✓');
-    startImposterCircleTimer('#impIntermissionTimerCircle', '#impIntermissionTimerProgress', '#impIntermissionTimerText', data.timerSeconds);
-  }
-
-  function renderImposterDiscussion(data) {
-    showScreen('imposterDiscussion');
-    AudioManager.playRoundStart();
-
-    $('#impDiscRoundPill').textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
-    $('#impDiscCategoryPill').textContent = data.category
-      ? (data.categoryEmoji || '🕵️') + ' ' + data.category
-      : '🤫 Category Hidden';
-
-    renderImposterStatusGrid('#impDiscRoster', data.players, [], '');
-    $('#impDiscRoster').querySelectorAll('.imp-status-badge').forEach((b) => { b.textContent = '💬'; });
-
-    startImposterCircleTimer('#impDiscTimerCircle', '#impDiscTimerProgress', '#impDiscTimerText', data.timerSeconds);
-  }
-
-  function renderImposterVoting(data) {
-    showScreen('imposterVoting');
-    AudioManager.playDramaticReveal();
-
-    $('#impVoteRoundPill').textContent = 'WORD ' + data.roundNumber + ' OF ' + data.totalRounds;
-    renderImposterStatusGrid('#impVoteStatusGrid', data.players, data.votedIds, '🗳️');
-    startImposterCircleTimer('#impVoteTimerCircle', '#impVoteTimerProgress', '#impVoteTimerText', data.timerSeconds);
-  }
-
-  function renderImposterVoteReveal(data) {
-    stopImposterTimer();
-    showScreen('imposterVoteReveal');
-    AudioManager.playDramaticReveal();
-
-    const title = $('#impVoteVerdictTitle');
-    const sub = $('#impVoteVerdictSub');
-
-    if (data.isZeroImposterChaos) {
-      title.textContent = '🤯 CHAOS TWIST!';
-      sub.textContent = data.isTie
-        ? 'It was a tie — and there were ZERO Imposters!'
-        : 'You voted out ' + data.accused.emoji + ' ' + data.accused.name + '… but there were ZERO Imposters!';
-    } else if (data.isAllImposterChaos) {
-      title.textContent = '🤯 CHAOS TWIST!';
-      sub.textContent = 'Plot twist: EVERYONE was an Imposter!';
-    } else if (data.isTie) {
-      title.textContent = '🤝 IT\'S A TIE!';
-      sub.textContent = 'Nobody was voted out — the Imposter slips away!';
-    } else if (data.accusedIsImposter) {
-      title.textContent = '🚨 IMPOSTER CAUGHT!';
-      sub.textContent = data.accused.emoji + ' ' + data.accused.name + (data.willTriggerGuess
-        ? ' was the Imposter! Preparing their last-chance word guess…'
-        : ' was the Imposter!');
-      AudioManager.playCorrect();
-    } else {
-      title.textContent = '😱 WRONG PERSON!';
-      sub.textContent = data.accused.emoji + ' ' + data.accused.name + ' was INNOCENT!';
-      AudioManager.playIncorrect();
-    }
-
-    const list = $('#impTallyList');
-    list.innerHTML = (data.tallies || []).filter((t) => t.voteCount > 0).map((t) => {
-      const isAccused = data.accused && data.accused.id === t.playerId;
-      const votersHTML = (t.voters || []).map((v) =>
-        '<span class="imp-voter-pill">' + escapeHTML(v.emoji || '🎮') + ' ' + escapeHTML(v.name) + '</span>'
-      ).join('');
-      return (
-        '<div class="imp-tally-row' + (isAccused ? ' accused' : '') + '">' +
-        '<div class="imp-tally-target">' + escapeHTML(t.emoji || '🎮') + ' ' + escapeHTML(t.name) + '</div>' +
-        '<div class="imp-tally-voters">' + votersHTML + '</div>' +
-        '<div class="imp-tally-count">' + t.voteCount + '</div>' +
-        '</div>'
-      );
-    }).join('') || '<p class="imp-screen-subtitle">No votes were cast.</p>';
-
-    // Animate visual countdown bar matching server auto-advance (4.8s)
-    const revealBar = $('#impVoteRevealBar');
-    if (revealBar) {
-      const durationMs = (data && data.autoAdvanceMs) || 4800;
-      revealBar.style.transition = 'none';
-      revealBar.style.width = '0%';
-      void revealBar.offsetWidth;
-      revealBar.style.transition = 'width ' + durationMs + 'ms linear';
-      revealBar.style.width = '100%';
-    }
-  }
-
-  function renderImposterGuess(data) {
-    showScreen('imposterGuess');
-    AudioManager.playDramaticReveal();
-    $('#impGuesserEmoji').textContent = (data.imposter && data.imposter.emoji) || '🕵️';
-    $('#impGuesserName').textContent = (data.imposter && data.imposter.name) || 'Imposter';
-    startImposterCircleTimer('#impGuessTimerCircle', '#impGuessTimerProgress', '#impGuessTimerText', data.timerSeconds);
-  }
-
-  function renderImposterRoundResults(data) {
-    stopImposterTimer();
-    showScreen('imposterRoundResults');
-
-    const banner = $('#impResultsBanner');
-    banner.className = 'imp-results-banner';
-    const headline = $('#impResultsHeadline');
-    const subhead = $('#impResultsSubhead');
-
-    if (data.outcome === 'crewWin') {
-      banner.classList.add('crew-win');
-      headline.textContent = '🎉 Crew Wins the Round!';
-      subhead.textContent = 'You caught the Imposter and protected the secret word.';
-      if (!data.override) AudioManager.playCorrect();
-    } else if (data.outcome === 'imposterSteal') {
-      banner.classList.add('imposter-win');
-      headline.textContent = '🎯 Imposter Stole the Win!';
-      subhead.textContent = 'Caught — but nailed the secret word on the final guess!';
-      if (!data.override) AudioManager.playDramaticReveal();
-    } else if (data.outcome === 'chaosNoImposters') {
-      headline.textContent = '🤯 Chaos: Zero Imposters!';
-      subhead.textContent = 'Nobody was the Imposter this round!';
-    } else if (data.outcome === 'chaosAllImposters') {
-      headline.textContent = '🤯 Chaos: Everyone Was an Imposter!';
-      subhead.textContent = 'Pure paranoia — every single player was faking it!';
-    } else {
-      banner.classList.add('imposter-win');
-      headline.textContent = '🕵️ Imposter Escaped!';
-      subhead.textContent = 'The Imposter blended in and fooled the room.';
-      if (!data.override) AudioManager.playIncorrect();
-    }
-
-    $('#impRevealSecretWord').textContent = data.secretWord || '—';
-    $('#impRevealCategory').textContent = (data.categoryEmoji || '🕵️') + ' ' + (data.category || '');
-
-    const impWrap = $('#impRevealImposters');
-    if (data.imposters && data.imposters.length > 0) {
-      impWrap.innerHTML = data.imposters.map((imp) =>
-        '<span class="imp-imposter-chip">' + escapeHTML(imp.emoji || '🕵️') + ' ' + escapeHTML(imp.name) + '</span>'
-      ).join('');
-    } else {
-      impWrap.innerHTML = '<span class="imp-pill">None (Chaos Round)</span>';
-    }
-
-    // Last-chance guess summary + host override controls
-    const guessCard = $('#impGuessSummaryCard');
-    if (data.guessData) {
-      guessCard.classList.remove('hidden');
-      const guessStr = data.guessData.guess ? '"' + data.guessData.guess + '"' : '(No guess submitted)';
-      $('#impGuessSummaryValue').textContent = guessStr + ' — ' + (data.guessData.correct ? '✅ Accepted' : '❌ Rejected');
-      $('#impGuessSummaryExplain').textContent = data.guessData.explanation || '';
-      const acceptBtn = $('#impOverrideAcceptBtn');
-      const rejectBtn = $('#impOverrideRejectBtn');
-      if (acceptBtn) acceptBtn.classList.toggle('imp-override-btn--active', Boolean(data.guessData.correct));
-      if (rejectBtn) rejectBtn.classList.toggle('imp-override-btn--active', !data.guessData.correct);
-    } else {
-      guessCard.classList.add('hidden');
-    }
-
-    // Cumulative scoreboard
-    const board = $('#impRoundScoreboard');
-    board.innerHTML = (data.scoreboard || []).map((s, idx) =>
-      '<div class="imp-score-row' + (idx === 0 ? ' leader' : '') + '">' +
-      '<span class="imp-score-rank">#' + (idx + 1) + '</span>' +
-      '<span class="imp-score-name">' + escapeHTML(s.emoji || '🎮') + ' ' + escapeHTML(s.name) + (s.wasImposter ? ' 🕵️' : '') + '</span>' +
-      (s.roundPoints > 0 ? '<span class="imp-score-delta">+' + s.roundPoints + '</span>' : '') +
-      '<span class="imp-score-total">' + s.score + '</span>' +
-      '</div>'
-    ).join('');
-
-    $('#impNextRoundBtn').textContent = data.isLastRound ? 'Final Results 🏆' : 'Next Word →';
-  }
-
-  function renderImposterGameOver(data) {
-    stopImposterTimer();
-    renderGameOver({
-      subtitle: 'Imposter Champion',
-      hideWedges: true,
-      winner: data.winner,
-      finalScores: (data.finalScores || []).map((s) => ({ ...s, wedges: {} })),
-      awards: data.awards || [],
     });
   }
 
@@ -2445,8 +2032,6 @@
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') {
       if (e.code === 'Escape') {
-        $('#imposterRulesModal').classList.add('hidden');
-        $('#imposterCategoriesModal').classList.add('hidden');
         closeWedgeWarsCustomizeModal();
       }
       return;
@@ -2489,16 +2074,6 @@
       finalWagerReveal: GAME_STATES.FINAL_WAGER_REVEAL,
       endgame: GAME_STATES.ENDGAME,
     };
-    if (typeof IMPOSTER_STATES !== 'undefined') {
-      skipStateMap.imposterRoleReveal = IMPOSTER_STATES.ROLE_REVEAL;
-      skipStateMap.imposterClues = IMPOSTER_STATES.CLUES;
-      skipStateMap.imposterIntermission = IMPOSTER_STATES.INTERMISSION;
-      skipStateMap.imposterDiscussion = IMPOSTER_STATES.DISCUSSION;
-      skipStateMap.imposterVoting = IMPOSTER_STATES.VOTING;
-      skipStateMap.imposterVoteReveal = IMPOSTER_STATES.VOTE_REVEAL;
-      skipStateMap.imposterGuess = IMPOSTER_STATES.IMPOSTER_GUESS;
-      skipStateMap.imposterRoundResults = IMPOSTER_STATES.ROUND_RESULTS;
-    }
     const scopedFromState = skipStateMap[currentScreen];
 
     clearTimeout(autoAdvanceTimeout);
@@ -2506,7 +2081,6 @@
     clearTimeout(roundIntroTimeout);
     clearInterval(roundIntroInterval);
     stopTimer();
-    stopImposterTimer();
     advanceFromServer(scopedFromState);
     console.log('[Host] Force-skipped via N key' + (scopedFromState ? ' (' + scopedFromState + ')' : ''));
   }
@@ -2538,21 +2112,6 @@
         stopFinalWagerTimer();
       }
       advanceFromServer(screenToState[currentScreen]);
-    } else if (currentScreen.startsWith('imposter')) {
-      // Scope SPACE to the active Imposter screen state, and never accidentally skip Voting or Last-Chance Guess
-      const impScreenToState = typeof IMPOSTER_STATES !== 'undefined' ? {
-        imposterRoleReveal: IMPOSTER_STATES.ROLE_REVEAL,
-        imposterClues: IMPOSTER_STATES.CLUES,
-        imposterIntermission: IMPOSTER_STATES.INTERMISSION,
-        imposterDiscussion: IMPOSTER_STATES.DISCUSSION,
-        imposterVoteReveal: IMPOSTER_STATES.VOTE_REVEAL,
-        imposterRoundResults: IMPOSTER_STATES.ROUND_RESULTS,
-      } : {};
-      const scopedState = impScreenToState[currentScreen];
-      if (!scopedState) return;
-      clearTimeout(autoAdvanceTimeout);
-      clearInterval(autoAdvanceInterval);
-      advanceFromServer(scopedState);
     } else if (currentScreen === 'roundIntro') {
       clearTimeout(roundIntroTimeout);
       clearInterval(roundIntroInterval);
@@ -2595,18 +2154,6 @@
     const wwModal = $('#wwCustomizeModal');
     if (wwModal && !wwModal.classList.contains('hidden')) {
       closeWedgeWarsCustomizeModal();
-      return;
-    }
-    const rulesModal = $('#imposterRulesModal');
-    if (rulesModal && !rulesModal.classList.contains('hidden')) {
-      rulesModal.classList.add('hidden');
-      updateImposterTiles();
-      return;
-    }
-    const catsModal = $('#imposterCategoriesModal');
-    if (catsModal && !catsModal.classList.contains('hidden')) {
-      catsModal.classList.add('hidden');
-      updateImposterTiles();
       return;
     }
     if (currentScreen !== 'lobby') {
@@ -2678,19 +2225,8 @@
       });
     });
 
-    // Game Selector (Wedge Wars vs Imposter)
-    $$('#gameSelector .game-selector-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const gameType = btn.getAttribute('data-game');
-        applySelectedGameUI(gameType, true);
-      });
-    });
-
     // Wedge Wars Customizer Modal (Custom Topic, 7-Round Mixer, Final Wager)
     initWedgeWarsCustomizeModal();
-
-    // Imposter Settings Controls & Modals
-    initImposterLobbyControls();
 
     // Global Exit Game button & Pause overlay buttons
     const exitBtn = $('#exitGameBtn');
@@ -2744,321 +2280,6 @@
 
     // Initial duration estimate
     updateEstimatedDuration();
-  }
-
-  function applySelectedGameUI(gameType, emitToServer) {
-    state.selectedGame = gameType === 'imposter' ? 'imposter' : 'wedgeWars';
-    const isImp = state.selectedGame === 'imposter';
-
-    document.body.classList.toggle('theme-imposter', isImp);
-
-    $$('#gameSelector .game-selector-btn').forEach((btn) => {
-      const active = btn.getAttribute('data-game') === state.selectedGame;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-
-    $('#wedgeWarsSettings').classList.toggle('hidden', isImp);
-    $('#imposterSettings').classList.toggle('hidden', !isImp);
-
-    $('#lobbyTitleAccent').textContent = isImp ? 'Imposter' : 'Wedge Wars';
-    $('#lobbySubtitle').textContent = isImp
-      ? '🕵️ Blend In · Catch the Faker'
-      : '🎯 The Ultimate Trivia Showdown';
-    $('#settingsHeading').textContent = isImp ? 'Imposter Setup' : 'Game Settings';
-
-    const winnerSub = $('.winner-subtitle');
-    if (winnerSub) winnerSub.textContent = isImp ? 'Imposter Champion' : 'Trivia Champion';
-
-    updateStartButton();
-    updateEstimatedDuration();
-
-    if (emitToServer && socket) {
-      socket.emit(EVENTS.HOST_SELECT_GAME, { gameType: state.selectedGame });
-    }
-  }
-
-  function initImposterLobbyControls() {
-    const cfg = state.imposterSettings;
-
-    // Clue rounds per word
-    const clueBtns = $$('#impClueRoundsButtons .setting-btn');
-    clueBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        clueBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        cfg.clueRoundsPerWord = parseInt(btn.getAttribute('data-value'), 10);
-        updateEstimatedDuration();
-      });
-    });
-
-    // Words per game
-    const wordsBtns = $$('#impWordsButtons .setting-btn');
-    wordsBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        wordsBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        cfg.wordsPerGame = parseInt(btn.getAttribute('data-value'), 10);
-        updateEstimatedDuration();
-      });
-    });
-
-    // Open Modals from 3-Tile Summary Bar
-    $('#impTileImpostersBtn').addEventListener('click', () => $('#imposterRulesModal').classList.remove('hidden'));
-    $('#impTileRulesBtn').addEventListener('click', () => $('#imposterRulesModal').classList.remove('hidden'));
-    $('#impTileCategoriesBtn').addEventListener('click', () => $('#imposterCategoriesModal').classList.remove('hidden'));
-
-    // Close Modals
-    $('#impRulesDoneBtn').addEventListener('click', () => {
-      $('#imposterRulesModal').classList.add('hidden');
-      updateImposterTiles();
-    });
-    $('#impCatDoneBtn').addEventListener('click', () => {
-      cfg.customTopic = ($('#impCustomTopicInput').value || '').trim();
-      cfg.customWords = ($('#impCustomWordsInput').value || '').trim();
-      $('#imposterCategoriesModal').classList.add('hidden');
-      updateImposterTiles();
-    });
-
-    // Click backdrop to close
-    $('#imposterRulesModal').addEventListener('click', (e) => {
-      if (e.target.id === 'imposterRulesModal') {
-        $('#imposterRulesModal').classList.add('hidden');
-        updateImposterTiles();
-      }
-    });
-    $('#imposterCategoriesModal').addEventListener('click', (e) => {
-      if (e.target.id === 'imposterCategoriesModal') {
-        cfg.customTopic = ($('#impCustomTopicInput').value || '').trim();
-        cfg.customWords = ($('#impCustomWordsInput').value || '').trim();
-        $('#imposterCategoriesModal').classList.add('hidden');
-        updateImposterTiles();
-      }
-    });
-
-    // Mode Pills: Fixed / Random / Chaos / Custom
-    const modePills = $$('#impModePills .imp-mode-pill');
-    modePills.forEach((pill) => {
-      pill.addEventListener('click', () => {
-        modePills.forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        cfg.imposterMode = pill.getAttribute('data-mode');
-        refreshImposterModeUI();
-        updateImposterTiles();
-      });
-    });
-
-    // Steppers
-    $('#impCountDec').addEventListener('click', () => {
-      cfg.imposterCount = Math.max(1, cfg.imposterCount - 1);
-      $('#impCountVal').textContent = cfg.imposterCount;
-      updateImposterTiles();
-    });
-    $('#impCountInc').addEventListener('click', () => {
-      cfg.imposterCount = Math.min(5, cfg.imposterCount + 1);
-      $('#impCountVal').textContent = cfg.imposterCount;
-      updateImposterTiles();
-    });
-    $('#impMinDec').addEventListener('click', () => {
-      cfg.imposterMin = Math.max(0, cfg.imposterMin - 1);
-      $('#impMinVal').textContent = cfg.imposterMin;
-      updateImposterTiles();
-    });
-    $('#impMinInc').addEventListener('click', () => {
-      cfg.imposterMin = Math.min(cfg.imposterMax, cfg.imposterMin + 1);
-      $('#impMinVal').textContent = cfg.imposterMin;
-      updateImposterTiles();
-    });
-    $('#impMaxDec').addEventListener('click', () => {
-      cfg.imposterMax = Math.max(cfg.imposterMin, cfg.imposterMax - 1);
-      $('#impMaxVal').textContent = cfg.imposterMax;
-      updateImposterTiles();
-    });
-    $('#impMaxInc').addEventListener('click', () => {
-      cfg.imposterMax = Math.min(6, cfg.imposterMax + 1);
-      $('#impMaxVal').textContent = cfg.imposterMax;
-      updateImposterTiles();
-    });
-
-    // Toggle switches
-    $('#impToggleCategory').addEventListener('change', (e) => { cfg.showCategory = e.target.checked; updateImposterTiles(); });
-    $('#impToggleHint').addEventListener('change', (e) => { cfg.showHint = e.target.checked; updateImposterTiles(); });
-    $('#impToggleKnowEachOther').addEventListener('change', (e) => { cfg.impostersKnowEachOther = e.target.checked; updateImposterTiles(); });
-    $('#impToggleNeverFirst').addEventListener('change', (e) => { cfg.imposterNeverGoesFirst = e.target.checked; updateImposterTiles(); });
-    $('#impToggleLastChance').addEventListener('change', (e) => { cfg.lastChanceGuess = e.target.checked; updateImposterTiles(); });
-
-    // Discussion timer pills
-    const discPills = $$('#impDiscTimerPills .imp-disc-pill');
-    discPills.forEach((pill) => {
-      pill.addEventListener('click', () => {
-        discPills.forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        cfg.discussionSeconds = parseInt(pill.getAttribute('data-seconds'), 10);
-      });
-    });
-
-    // Build all 22 Standard + 4 Family Mode Category Cards (all unlocked!)
-    buildImposterCategoryGrids();
-
-    $('#impCustomTopicInput').addEventListener('input', () => {
-      cfg.customTopic = ($('#impCustomTopicInput').value || '').trim();
-      refreshCategorySelectionUI();
-      updateImposterTiles();
-    });
-    $('#impCustomWordsInput').addEventListener('input', () => {
-      cfg.customWords = ($('#impCustomWordsInput').value || '').trim();
-      refreshCategorySelectionUI();
-      updateImposterTiles();
-    });
-
-    $('#impCatClearBtn').addEventListener('click', () => {
-      cfg.selectedCategories = [];
-      cfg.customTopic = '';
-      cfg.customWords = '';
-      $('#impCustomTopicInput').value = '';
-      $('#impCustomWordsInput').value = '';
-      refreshCategorySelectionUI();
-      updateImposterTiles();
-    });
-
-    // Gameplay Action Buttons
-    $('#impForceStartCluesBtn').addEventListener('click', () => advanceFromServer());
-    $('#impNextSpeakerBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_NEXT_SPEAKER);
-    });
-    $('#impEndIntermissionBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_END_INTERMISSION);
-    });
-    $('#impExtraClueBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_ANOTHER_CLUE_ROUND);
-    });
-    $('#impStartVotingBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_START_VOTING);
-    });
-    $('#impEndVotingBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_END_VOTING);
-    });
-    $('#impOverrideAcceptBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, { correct: true });
-    });
-    $('#impOverrideRejectBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_OVERRIDE_GUESS, { correct: false });
-    });
-    $('#impNextRoundBtn').addEventListener('click', () => {
-      if (socket) socket.emit(IMPOSTER_EVENTS.HOST_NEXT_ROUND);
-    });
-
-    refreshImposterModeUI();
-    updateImposterTiles();
-  }
-
-  function refreshImposterModeUI() {
-    const mode = state.imposterSettings.imposterMode;
-    $('#impFixedRow').classList.toggle('hidden', mode !== 'fixed');
-    $('#impCustomRow').classList.toggle('hidden', mode !== 'custom');
-    const note = $('#impModeNote');
-    if (mode === 'random') {
-      note.textContent = 'Randomly chooses between 1 and half the players each word.';
-      note.classList.remove('hidden');
-    } else if (mode === 'chaos') {
-      note.textContent = 'Pure chaos: anywhere from 0 Imposters to EVERYONE being an Imposter!';
-      note.classList.remove('hidden');
-    } else {
-      note.classList.add('hidden');
-    }
-  }
-
-  function buildImposterCategoryGrids() {
-    if (typeof IMPOSTER_CATEGORIES === 'undefined') return;
-    const stdGrid = $('#impStandardCatGrid');
-    const famGrid = $('#impFamilyCatGrid');
-    stdGrid.innerHTML = '';
-    famGrid.innerHTML = '';
-
-    IMPOSTER_CATEGORIES.forEach((cat) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'imp-cat-card';
-      btn.setAttribute('data-cat-id', cat.id);
-      btn.setAttribute('data-letter', cat.letter || cat.name.charAt(0).toUpperCase());
-      btn.innerHTML =
-        '<span class="imp-cat-card-emoji">' + cat.emoji + '</span>' +
-        '<span class="imp-cat-card-name">' + escapeHTML(cat.name) + '</span>';
-
-      btn.addEventListener('click', () => {
-        const list = state.imposterSettings.selectedCategories;
-        const idx = list.indexOf(cat.id);
-        if (idx >= 0) {
-          list.splice(idx, 1);
-        } else {
-          list.push(cat.id);
-        }
-        refreshCategorySelectionUI();
-        updateImposterTiles();
-      });
-
-      if (cat.group === 'family') {
-        famGrid.appendChild(btn);
-      } else {
-        stdGrid.appendChild(btn);
-      }
-    });
-  }
-
-  function refreshCategorySelectionUI() {
-    const selected = new Set(state.imposterSettings.selectedCategories);
-    $$('.imp-cat-card').forEach((card) => {
-      card.classList.toggle('selected', selected.has(card.getAttribute('data-cat-id')));
-    });
-
-    const count = selected.size;
-    const hasCustom = Boolean(state.imposterSettings.customTopic || state.imposterSettings.customWords);
-    const sub = $('#impCatSubtitle');
-    const clearBtn = $('#impCatClearBtn');
-    if (count === 0 && !hasCustom) {
-      sub.textContent = 'None selected · any of the 22 standard categories (except Family) can come up';
-      clearBtn.classList.add('hidden');
-    } else if (hasCustom && count === 0) {
-      sub.textContent = 'Custom topic/words active';
-      clearBtn.classList.remove('hidden');
-    } else {
-      sub.textContent = count + ' categor' + (count === 1 ? 'y' : 'ies') + ' selected' + (hasCustom ? ' + Custom' : '');
-      clearBtn.classList.remove('hidden');
-    }
-  }
-
-  function updateImposterTiles() {
-    const cfg = state.imposterSettings;
-
-    // Tile 1: Imposters
-    if (cfg.imposterMode === 'fixed') {
-      $('#impTileCount').textContent = String(cfg.imposterCount);
-    } else if (cfg.imposterMode === 'random') {
-      $('#impTileCount').textContent = 'Rnd';
-    } else if (cfg.imposterMode === 'chaos') {
-      $('#impTileCount').textContent = 'Chaos';
-    } else {
-      $('#impTileCount').textContent = cfg.imposterMin + '–' + cfg.imposterMax;
-    }
-
-    // Tile 2: Categories
-    if (cfg.customTopic || cfg.customWords) {
-      $('#impTileCategories').textContent = 'Custom';
-    } else if (cfg.selectedCategories.length === 0) {
-      $('#impTileCategories').textContent = 'All';
-    } else {
-      $('#impTileCategories').textContent = String(cfg.selectedCategories.length);
-    }
-
-    // Tile 3: Active Rules Count
-    const rulesOn = [
-      cfg.showCategory,
-      cfg.showHint,
-      cfg.impostersKnowEachOther,
-      cfg.imposterNeverGoesFirst,
-      cfg.lastChanceGuess,
-    ].filter(Boolean).length;
-    $('#impTileRules').textContent = String(rulesOn);
   }
 
   let wwRoundHintTimer = null;
@@ -3237,14 +2458,6 @@
   function updateEstimatedDuration() {
     const el = document.getElementById('durationText');
     if (!el) return;
-    if (state.selectedGame === 'imposter') {
-      const words = state.imposterSettings.wordsPerGame || 5;
-      const clueRounds = state.imposterSettings.clueRoundsPerWord || 2;
-      const minsPerWord = 1.5 + clueRounds * 1.0;
-      const total = Math.round(words * minsPerWord);
-      el.textContent = 'Est. ~' + Math.max(4, total - 3) + '–' + (total + 3) + ' min';
-      return;
-    }
     const rounds = state.settings.rounds || 5;
     const avgMinPerRound = 2.5;
     const overhead = 1.5;
@@ -3256,33 +2469,6 @@
   }
 
   function startGame() {
-    if (state.selectedGame === 'imposter') {
-      if (state.players.length < 3) return;
-      const cfg = state.imposterSettings;
-      if (socket) {
-        socket.emit(EVENTS.HOST_START_GAME, {
-          gameType: 'imposter',
-          wordsPerGame: cfg.wordsPerGame,
-          clueRoundsPerWord: cfg.clueRoundsPerWord,
-          imposterMode: cfg.imposterMode,
-          imposterCount: cfg.imposterCount,
-          imposterMin: cfg.imposterMin,
-          imposterMax: cfg.imposterMax,
-          selectedCategories: cfg.selectedCategories,
-          customTopic: cfg.customTopic,
-          customWords: cfg.customWords,
-          showCategory: cfg.showCategory,
-          showHint: cfg.showHint,
-          impostersKnowEachOther: cfg.impostersKnowEachOther,
-          imposterNeverGoesFirst: cfg.imposterNeverGoesFirst,
-          lastChanceGuess: cfg.lastChanceGuess,
-          discussionSeconds: cfg.discussionSeconds,
-          useAI: Boolean(cfg.customTopic),
-        });
-      }
-      return;
-    }
-
     const minPlayers = state.settings.testMode ? 1 : 2;
     if (state.players.length < minPlayers) return;
     if (socket) {

@@ -26,12 +26,7 @@ function normalizeCode(value) {
 }
 
 function parseDemoRounds(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return sanitizeRounds(value, 5);
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) return sanitizeRounds(parsed, 5);
-  }
-  return 5;
+  return sanitizeRounds(value, 5);
 }
 
 function hasNestedKey(value, targetKey) {
@@ -46,6 +41,16 @@ function hasNestedKey(value, targetKey) {
 
 function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS, maxDemoRoomsPerIp = DEFAULT_MAX_DEMO_ROOMS_PER_IP }) {
   const demoRooms = new Map(); // roomCode -> { hostSocketId, clientIp, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
+  let unsubscribeChannel = null;
+
+  function syncChannelSubscription() {
+    if (demoRooms.size > 0 && !unsubscribeChannel && typeof roomManager.addChannelListener === 'function') {
+      unsubscribeChannel = roomManager.addChannelListener(onChannelEmit);
+    } else if (demoRooms.size === 0 && unsubscribeChannel) {
+      unsubscribeChannel();
+      unsubscribeChannel = null;
+    }
+  }
 
   function clearRoomTimers(roomCode) {
     const meta = demoRooms.get(roomCode);
@@ -57,6 +62,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
   function cleanupDemoRoom(roomCode) {
     clearRoomTimers(roomCode);
     demoRooms.delete(roomCode);
+    syncChannelSubscription();
     if (typeof roomManager.deleteRoom === 'function') {
       roomManager.deleteRoom(roomCode);
     }
@@ -72,6 +78,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
         demoRooms.delete(code);
       }
     }
+    syncChannelSubscription();
   }
 
   function scheduleBotVotes(roomCode) {
@@ -86,22 +93,22 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       const botDef = DEMO_BOTS[idx] || { delayMs: 900 + idx * 500 };
       const waitMs = Math.max(20, Math.round(botDef.delayMs * botDelayScale));
       const timer = setTimeout(() => {
-        try {
-          meta.timers.delete(timer);
-          const currentRoom = roomManager.getRoom(roomCode);
-          if (!currentRoom || !currentRoom.gameState) return;
-          if (currentRoom.gameState.phase !== 'PROMPT_VOTE' || currentRoom.gameState.roundIndex !== roundIdx) return;
-          if (currentRoom.gameState.votes && currentRoom.gameState.votes[botSeatId]) return;
+        meta.timers.delete(timer);
+        const currentRoom = roomManager.getRoom(roomCode);
+        if (!currentRoom || !currentRoom.gameState) return;
+        if (currentRoom.gameState.phase !== 'PROMPT_VOTE' || currentRoom.gameState.roundIndex !== roundIdx) return;
+        if (currentRoom.gameState.votes && currentRoom.gameState.votes[botSeatId]) return;
 
-          // Deterministic-feeling varied split so rooms show engaging debates
-          const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
+        // Deterministic-feeling varied split so rooms show engaging debates
+        const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
+        try {
           roomManager.applyBotAction({
             roomCode,
             seatId: botSeatId,
             action: { type: 'VOTE', choice: pick },
           });
         } catch (err) {
-          console.error(`[DemoSandbox] Bot timer error for room ${roomCode}:`, err && err.message ? err.message : err);
+          console.error(`[DemoSandbox] Bot vote timer error in room ${roomCode}:`, err && err.message ? err.message : err);
         }
       }, waitMs);
       if (typeof timer.unref === 'function') timer.unref();
@@ -215,6 +222,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       botSeatIds,
       timers: new Set(),
     });
+    syncChannelSubscription();
 
     return { ok: true, roomCode, botSeatIds };
   }

@@ -8,7 +8,7 @@
     module.exports = factory(require('../arcade-config'));
   } else {
     root.ArcadeGames = root.ArcadeGames || {};
-    root.ArcadeGames.would_you_rather = factory(root.ArcadeConfig);
+    root.ArcadeGames.would_you_rather = factory(root.ArcadeConfig || null);
   }
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
@@ -33,10 +33,10 @@
     return 5;
   }
 
-  function computeVoteDeadline(topology, voteDurationMs, now) {
+  const computeVoteDeadline = (arcadeConfig && arcadeConfig.computePhaseDeadline) || function (topology, voteDurationMs, now) {
     if (topology === 'car_mode' || topology === 'pass_around') return null;
     return now + voteDurationMs;
-  }
+  };
 
   function cloneScores(seats) {
     const scores = {};
@@ -258,13 +258,11 @@
   }
 
   function buildLeaderboard(state) {
+    if (arcadeConfig && typeof arcadeConfig.buildLeaderboard === 'function') {
+      return arcadeConfig.buildLeaderboard(state.seats, state.scores);
+    }
     return state.seats
-      .map((s) => ({
-        seatId: s.seatId,
-        name: s.name,
-        emoji: s.emoji,
-        score: state.scores[s.seatId] || 0,
-      }))
+      .map((s) => ({ seatId: s.seatId, name: s.name, emoji: s.emoji, score: state.scores[s.seatId] || 0 }))
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   }
 

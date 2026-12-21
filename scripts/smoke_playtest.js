@@ -11,7 +11,7 @@
    2. Drives a full 2-player 7-round Wedge Wars match (all 7
       round types + Steal buzz + Free-Text override + Grab Bag
       elimination + Wedge Pick + mid-game reconnect + Endgame +
-      Game Over) plus a 3-player Imposter round in-process.
+      Game Over) in-process.
    ============================================================ */
 
 const assert = require('node:assert/strict');
@@ -19,11 +19,9 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 const GameManager = require('../server/gameManager');
-const ImposterManager = require('../server/imposterManager');
 const {
   EVENTS,
   GAME_STATES,
-  IMPOSTER_STATES,
   ROUND_TYPES,
 } = require('../public/shared/socket-helpers');
 
@@ -202,48 +200,12 @@ async function runWedgeWarsSmoke() {
   }
 }
 
-async function runImposterSmoke() {
-  const io = { emit() {} };
-  const gm = new GameManager(io);
-  gm.hostSocket = makeSocket('host-tv');
-  const p1 = makeSocket('imp-1');
-  const p2 = makeSocket('imp-2');
-  const p3 = makeSocket('imp-3');
-  gm.addPlayer(p1, 'Alice', '🦊');
-  gm.addPlayer(p2, 'Bob', '🚀');
-  gm.addPlayer(p3, 'Cara', '🦉');
-
-  const im = new ImposterManager(io, gm);
-  try {
-    await im.startGame({ wordsPerGame: 1, clueRoundsPerWord: 1, imposterMode: 'fixed', imposterCount: 1, useAI: false });
-    assert.equal(im.state, IMPOSTER_STATES.ROLE_REVEAL);
-    im.startClues(false);
-    for (let i = 0; i < 3; i++) im.nextSpeaker();
-    assert.equal(im.state, IMPOSTER_STATES.DISCUSSION);
-    im.startVoting();
-    im.handlePlayerVote(p1.id, p2.id);
-    im.handlePlayerVote(p2.id, p1.id);
-    im.handlePlayerVote(p3.id, p2.id);
-    im.resolveVotes();
-    im.advance(IMPOSTER_STATES.VOTE_REVEAL);
-    if (im.state === IMPOSTER_STATES.IMPOSTER_GUESS) {
-      im.advance(IMPOSTER_STATES.IMPOSTER_GUESS);
-    }
-    assert.equal(im.state, IMPOSTER_STATES.ROUND_RESULTS);
-    im.advance(IMPOSTER_STATES.ROUND_RESULTS);
-    assert.equal(im.state, IMPOSTER_STATES.GAME_OVER);
-  } finally {
-    im.returnToLobby();
-  }
-}
-
 async function main() {
   const t0 = Date.now();
   const port = await runHttpSmoke();
   await runWedgeWarsSmoke();
-  await runImposterSmoke();
   const elapsed = Date.now() - t0;
-  console.log(`✅ Smoke playtest passed in ${elapsed}ms (HTTP PORT=0 -> ${port}, 7-round Wedge Wars + reconnect + Imposter)`);
+  console.log(`✅ Smoke playtest passed in ${elapsed}ms (HTTP PORT=0 -> ${port}, 7-round Wedge Wars + reconnect)`);
 }
 
 main().catch((err) => {
