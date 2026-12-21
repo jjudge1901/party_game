@@ -376,3 +376,12 @@ test('P13: demoOnly channel listeners do not fire on live non-demo rooms', () =>
   assert.equal(hits, 1, 'demoOnly listener must still fire for demo rooms');
   rm.deleteRoom(demo.room.code);
 });
+
+test('P14: stageController computes getBoundingClientRect inside flushParallax rather than raw pointermove', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'stageController.js'), 'utf8');
+  const flushIdx = src.indexOf('const flushParallax = () =>');
+  const moveIdx = src.indexOf("stageEl.addEventListener('pointermove'");
+  assert.ok(flushIdx > 0 && moveIdx > flushIdx);
+  const flushBody = src.slice(flushIdx, moveIdx);
+  assert.ok(flushBody.includes('getBoundingClientRect'), 'getBoundingClientRect should run inside rAF flushParallax');
+});

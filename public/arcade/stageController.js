@@ -288,24 +288,24 @@
 
         // Subtle pointer parallax (+/- 1.5%) when in ENTRANCE and motion allowed
         let parallaxRaf = null;
-        let pendingTransform = null;
+        let pendingPointer = null;
         const flushParallax = () => {
           parallaxRaf = null;
-          if (currentState !== STATES.ENTRANCE || !pendingTransform) return;
+          if (currentState !== STATES.ENTRANCE || !pendingPointer) return;
+          if (typeof stageEl.getBoundingClientRect !== 'function') return;
+          const rect = stageEl.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const nx = ((pendingPointer.x - rect.left) / rect.width - 0.5) * -2;
+          const ny = ((pendingPointer.y - rect.top) / rect.height - 0.5) * -2;
+          const tx = (nx * 1.5).toFixed(2);
+          const ty = (ny * 1.5).toFixed(2);
           const cameraEl = $('djStageCamera');
-          if (cameraEl) cameraEl.style.transform = pendingTransform;
+          if (cameraEl) cameraEl.style.transform = `translate3d(${tx}%, ${ty}%, 0) scale(1.03)`;
         };
 
         stageEl.addEventListener('pointermove', (ev) => {
           if (currentState !== STATES.ENTRANCE || lite || prefersReducedMotion()) return;
-          if (typeof stageEl.getBoundingClientRect !== 'function') return;
-          const rect = stageEl.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          const nx = ((ev.clientX - rect.left) / rect.width - 0.5) * -2; // -1..1
-          const ny = ((ev.clientY - rect.top) / rect.height - 0.5) * -2;
-          const tx = (nx * 1.5).toFixed(2);
-          const ty = (ny * 1.5).toFixed(2);
-          pendingTransform = `translate3d(${tx}%, ${ty}%, 0) scale(1.03)`;
+          pendingPointer = { x: ev.clientX, y: ev.clientY };
           if (root && typeof root.requestAnimationFrame === 'function') {
             if (!parallaxRaf) parallaxRaf = root.requestAnimationFrame(flushParallax);
           } else {
@@ -318,7 +318,7 @@
             root.cancelAnimationFrame(parallaxRaf);
           }
           parallaxRaf = null;
-          pendingTransform = null;
+          pendingPointer = null;
           if (currentState !== STATES.ENTRANCE) return;
           const cameraEl = $('djStageCamera');
           if (cameraEl) cameraEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
