@@ -27,7 +27,8 @@
       return;
     }
     const sec = Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
-    el.textContent = `⏱ ${sec}s`;
+    const nextText = `⏱ ${sec}s`;
+    if (el.textContent !== nextText) el.textContent = nextText;
     el.classList.remove('hidden');
     el.classList.toggle('timer-urgent', sec <= 5);
   }

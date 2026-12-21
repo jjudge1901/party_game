@@ -46,6 +46,16 @@ function hasNestedKey(value, targetKey) {
 
 function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDelayScale = 1, maxDemoRooms = DEFAULT_MAX_DEMO_ROOMS, maxDemoRoomsPerIp = DEFAULT_MAX_DEMO_ROOMS_PER_IP }) {
   const demoRooms = new Map(); // roomCode -> { hostSocketId, clientIp, humanSeatId, timers: Set<Timeout>, botSeatIds: string[] }
+  let unsubscribeChannel = null;
+
+  function syncChannelSubscription() {
+    if (demoRooms.size > 0 && !unsubscribeChannel && typeof roomManager.addChannelListener === 'function') {
+      unsubscribeChannel = roomManager.addChannelListener(onChannelEmit);
+    } else if (demoRooms.size === 0 && unsubscribeChannel) {
+      unsubscribeChannel();
+      unsubscribeChannel = null;
+    }
+  }
 
   function clearRoomTimers(roomCode) {
     const meta = demoRooms.get(roomCode);
@@ -57,6 +67,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
   function cleanupDemoRoom(roomCode) {
     clearRoomTimers(roomCode);
     demoRooms.delete(roomCode);
+    syncChannelSubscription();
     if (typeof roomManager.deleteRoom === 'function') {
       roomManager.deleteRoom(roomCode);
     }
@@ -72,6 +83,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
         demoRooms.delete(code);
       }
     }
+    syncChannelSubscription();
   }
 
   function scheduleBotVotes(roomCode) {
@@ -94,11 +106,15 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
 
         // Deterministic-feeling varied split so rooms show engaging debates
         const pick = ((roundIdx + idx) % 3 === 0) ? 'B' : 'A';
-        roomManager.applyBotAction({
-          roomCode,
-          seatId: botSeatId,
-          action: { type: 'VOTE', choice: pick },
-        });
+        try {
+          roomManager.applyBotAction({
+            roomCode,
+            seatId: botSeatId,
+            action: { type: 'VOTE', choice: pick },
+          });
+        } catch (err) {
+          console.error(`[DemoSandbox] Bot vote timer error in room ${roomCode}:`, err && err.message ? err.message : err);
+        }
       }, waitMs);
       if (typeof timer.unref === 'function') timer.unref();
       meta.timers.add(timer);
@@ -211,6 +227,7 @@ function createDemoSandbox({ roomManager, namespace, rateLimiter = null, botDela
       botSeatIds,
       timers: new Set(),
     });
+    syncChannelSubscription();
 
     return { ok: true, roomCode, botSeatIds };
   }

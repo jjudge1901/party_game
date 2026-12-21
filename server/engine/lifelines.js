@@ -233,19 +233,6 @@ class LifelineManager {
     return bonuses;
   }
 
-  resolveHelperBonuses({ results, players }) {
-    const bonuses = this.computeHelperBonuses({ results, players });
-    const getPlayer = (id) => (players instanceof Map ? players.get(id) : (players || []).find((p) => p.id === id));
-    for (const bonus of bonuses) {
-      const helper = getPlayer(bonus.helperId);
-      if (helper) {
-        helper.score = (helper.score || 0) + bonus.bonusPoints;
-        bonus.helperNewScore = helper.score;
-      }
-    }
-    return bonuses;
-  }
-
   replenishAfterRound({ players, roundNumber = 1 }) {
     const list = (players instanceof Map ? Array.from(players.values()) : (players || []))
       .filter((p) => p && !p.disconnected);

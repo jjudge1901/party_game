@@ -101,10 +101,11 @@ test('T3 Co-op Phone-a-Friend: awards +50% helper bonus with zero tax on caller'
 
   // Caller answers right for +200 pts -> Caller keeps full 200 (0 tax), Helper gets +100 (+50%)
   players.get('p1').score += 200;
-  const bonuses = lm.resolveHelperBonuses({
+  const bonuses = lm.computeHelperBonuses({
     results: [{ playerId: 'p1', correct: true, points: 200 }],
     players,
   });
+  for (const b of bonuses) players.get(b.helperId).score += b.bonusPoints;
 
   assert.equal(bonuses.length, 1);
   assert.equal(bonuses[0].helperId, 'p2');

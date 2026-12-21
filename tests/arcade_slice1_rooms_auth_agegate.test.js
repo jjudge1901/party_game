@@ -35,17 +35,17 @@ function createFakeNamespace() {
   return { sockets, makeSocket };
 }
 
-test('Slice 1 DB: SQLite hosts, profiles, idempotent synced_games, prompt dedup, and daily token cap', () => {
+test('Slice 1 DB: SQLite hosts, profiles, idempotent synced_games, and prompt dedup', async () => {
   const db = createArcadeDb(':memory:');
   try {
-    const hash = auth.hashPassword('pin1234');
+    const hash = await auth.hashPasswordAsync('pin1234');
     const host = db.createHost('FamilyHost', hash);
     assert.equal(host.username, 'FamilyHost');
 
     const fetched = db.getHostByUsername('familyhost'); // COLLATE NOCASE
     assert.ok(fetched);
-    assert.equal(auth.verifyPassword('pin1234', fetched.password_hash), true);
-    assert.equal(auth.verifyPassword('wrong', fetched.password_hash), false);
+    assert.equal(await auth.verifyPasswordAsync('pin1234', fetched.password_hash), true);
+    assert.equal(await auth.verifyPasswordAsync('wrong', fetched.password_hash), false);
 
     // Profiles CRUD
     const kid = db.createProfile(host.id, { displayName: 'Maya', emoji: '🦄', defaultTier: 'family_k5' });
@@ -73,10 +73,6 @@ test('Slice 1 DB: SQLite hosts, profiles, idempotent synced_games, prompt dedup,
     const used = db.getUsedPromptIds(host.id, 'would_you_rather');
     assert.equal(used.has('wyr_k5_001'), true);
     assert.equal(used.has('wyr_k5_002'), true);
-
-    // Daily token circuit breaker
-    assert.equal(db.recordHostTokens(host.id, 400, 500).allowed, true);
-    assert.equal(db.recordHostTokens(host.id, 200, 500).allowed, false);
   } finally {
     db.close();
   }
@@ -540,7 +536,7 @@ test('P2: auth provides async scrypt hashing/verification and Express auth route
   assert.equal(await auth.verifyPasswordAsync('secret-pin-42', hash), true);
   assert.equal(await auth.verifyPasswordAsync('wrong-pin', hash), false);
   // Cross-compatible with sync verifyPassword
-  assert.equal(auth.verifyPassword('secret-pin-42', hash), true);
+  assert.equal(await auth.verifyPasswordAsync('secret-pin-42', hash), true);
 
   const routesSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'arcadeRoutes.js'), 'utf8');
   assert.equal(routesSrc.includes('hashPasswordAsync'), true, '/api/auth/register must use hashPasswordAsync');

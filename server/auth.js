@@ -62,28 +62,6 @@ function verifyInviteCode(supplied, expected, { cloudMode = false } = {}) {
   return constantTimeEquals(sup, exp);
 }
 
-function hashPassword(password) {
-  const raw = typeof password === 'string' ? password : '';
-  if (raw.length < 4 || raw.length > 128) {
-    throw new Error('Password or PIN must be between 4 and 128 characters.');
-  }
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(raw, salt, 64).toString('hex');
-  return `scrypt$${salt}$${derived}`;
-}
-
-function verifyPassword(password, storedHash) {
-  if (typeof password !== 'string' || typeof storedHash !== 'string') return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, expectedHex] = parts;
-  if (!salt || !expectedHex) return false;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(expectedHex, 'hex');
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
-}
-
 async function hashPasswordAsync(password) {
   const raw = typeof password === 'string' ? password : '';
   if (raw.length < 4 || raw.length > 128) {
@@ -166,19 +144,21 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
 
 function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
   const revoked = new Map();
+  let lastPruneAt = 0;
   const hashToken = (token) => crypto.createHash('sha256').update(typeof token === 'string' ? token : '', 'utf8').digest('hex');
 
   function prune(now = Date.now()) {
     for (const [digest, exp] of revoked.entries()) {
       if (exp <= now) revoked.delete(digest);
     }
+    lastPruneAt = now;
   }
 
   return {
     revoke(token, expMs = Date.now() + SESSION_TTL_MS) {
       if (!token || typeof token !== 'string') return;
       const now = Date.now();
-      if (revoked.size >= maxEntries) prune(now);
+      if (revoked.size >= maxEntries && now - lastPruneAt >= 1000) prune(now);
       const digest = hashToken(token);
       revoked.delete(digest);
       revoked.set(digest, Number(expMs) || now + SESSION_TTL_MS);
@@ -212,8 +192,6 @@ module.exports = Object.assign(
     getSessionSecret,
     constantTimeEquals,
     verifyInviteCode,
-    hashPassword,
-    verifyPassword,
     hashPasswordAsync,
     verifyPasswordAsync,
     signSessionToken,
