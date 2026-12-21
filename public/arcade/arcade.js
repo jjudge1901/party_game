@@ -158,6 +158,29 @@
     }
   }
 
+  const GAME_UI_ADAPTERS = Object.freeze({
+    would_you_rather: {
+      hostStageId: 'hostGameStage',
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'playerTimerBadge',
+      startLabel: 'Start Split Decision ▶',
+      modeOptionsHtml: '<option value="split_vote">Room Split Vote</option><option value="predict_spotlight">Predict the Spotlight</option>',
+    },
+    jeopardy: {
+      hostStageId: 'bbHostStage',
+      hostTimerId: 'bbTimerBadge',
+      playerTimerId: 'bbPhoneTimer',
+      startLabel: 'Start Buzzer Blitz ▶',
+      modeOptionsHtml: '<option value="host_mc">Host MC Judge + Auto-Judge</option><option value="auto_judge">Auto-Judge Priority</option>',
+    },
+  });
+
+  function getGameAdapter(gameId) {
+    return Object.prototype.hasOwnProperty.call(GAME_UI_ADAPTERS, gameId)
+      ? GAME_UI_ADAPTERS[gameId]
+      : GAME_UI_ADAPTERS.would_you_rather;
+  }
+
   let renderScheduled = false;
   let countdownInterval = null;
 
@@ -174,7 +197,8 @@
     }
     if (!countdownInterval && typeof setInterval === 'function') {
       countdownInterval = setInterval(() => {
-        const activeIsJeopardy = Boolean(state.publicState && state.publicState.game && state.publicState.game.gameId === 'jeopardy');
+        const activeGameId = state.publicState && state.publicState.game && state.publicState.game.gameId;
+        const adapter = getGameAdapter(activeGameId);
         const activeEndsAt = state.role === 'host'
           ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
           : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'BUZZER' || state.privateState.screenMode === 'ANSWER_INPUT') ? state.privateState.phaseEndsAt : null);
@@ -183,9 +207,7 @@
           countdownInterval = null;
           return;
         }
-        const el = state.role === 'host'
-          ? (activeIsJeopardy ? $('bbTimerBadge') : $('boardTimerBadge'))
-          : (activeIsJeopardy ? $('bbPhoneTimer') : $('playerTimerBadge'));
+        const el = $(state.role === 'host' ? adapter.hostTimerId : adapter.playerTimerId);
         if (typeof renderer.renderCountdownBadge === 'function') {
           renderer.renderCountdownBadge(el, activeEndsAt);
         }
@@ -385,17 +407,21 @@
     const inLobby = pub.status === 'LOBBY';
     const isGameOver = Boolean(pub.game && pub.game.phase === 'GAME_OVER');
     const inGame = !inLobby && !isGameOver;
-    const isJeopardy = Boolean(pub.game && pub.game.gameId === 'jeopardy');
+    const activeGameId = (pub.game && pub.game.gameId) || pub.gameId;
+    const adapter = getGameAdapter(activeGameId);
+    const isJeopardy = activeGameId === 'jeopardy';
 
     $('hostLobbyStage').classList.toggle('hidden', !inLobby);
-    $('hostGameStage').classList.toggle('hidden', !(inGame && !isJeopardy));
-    if ($('bbHostStage')) $('bbHostStage').classList.toggle('hidden', !(inGame && isJeopardy));
+    for (const ad of Object.values(GAME_UI_ADAPTERS)) {
+      const stageEl = $(ad.hostStageId);
+      if (stageEl) stageEl.classList.toggle('hidden', !(inGame && ad === adapter));
+    }
     $('hostGameOverStage').classList.toggle('hidden', !isGameOver);
     $('hostReturnLobbyBtn').classList.toggle('hidden', inLobby);
 
     if (inLobby) {
       const startBtn = $('hostStartGameBtn');
-      startBtn.textContent = pub.gameId === 'jeopardy' ? 'Start Buzzer Blitz ▶' : 'Start Split Decision ▶';
+      startBtn.textContent = adapter.startLabel;
       $('hostSeatCount').textContent = String(pub.seats.length);
       startBtn.disabled = !(mc && mc.canStart);
       if (pub.seats.length === 0) {
@@ -778,16 +804,14 @@
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type: 'VOTE', choice: 'B' } });
     });
 
-    // Buzzer Blitz — Host & Player interactions
     $('launchGameSelect').addEventListener('change', () => {
-      const isJep = $('launchGameSelect').value === 'jeopardy';
-      const modeSel = $('launchModeSelect');
-      if (isJep) {
-        modeSel.innerHTML = '<option value="host_mc">Host MC Judge + Auto-Judge</option><option value="auto_judge">Auto-Judge Priority</option>';
-      } else {
-        modeSel.innerHTML = '<option value="split_vote">Room Split Vote</option><option value="predict_spotlight">Predict the Spotlight</option>';
-      }
+      $('launchModeSelect').innerHTML = getGameAdapter($('launchGameSelect').value).modeOptionsHtml;
     });
+
+    wireBuzzerBlitzEvents();
+  }
+
+  function wireBuzzerBlitzEvents() {
 
     if ($('bbGridWrap')) {
       $('bbGridWrap').addEventListener('click', (ev) => {
