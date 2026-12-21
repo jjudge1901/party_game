@@ -857,23 +857,6 @@
     };
   }
 
-  function getAudioCue(state) {
-    const active = getActiveClue(state);
-    if (state.phase === PHASES.DOUBLE_J_WAGER) {
-      return { stinger: 'doubleJ', spokenText: 'Double J! Wager up!' };
-    }
-    if (state.phase === PHASES.CLUE_READING && active) {
-      return { stinger: 'clue', spokenText: `${active.categoryName} for ${active.clue.value}. ${active.clue.clue}` };
-    }
-    if (state.phase === PHASES.CLUE_REVEAL && active) {
-      return { stinger: 'reveal', spokenText: `The answer is ${active.clue.answer}.` };
-    }
-    if (state.phase === PHASES.GAME_OVER) {
-      return { stinger: 'gameOver', spokenText: 'Game over! Check the leaderboard.' };
-    }
-    return null;
-  }
-
   return {
     id: 'jeopardy',
     name: 'Buzzer Blitz',
@@ -887,6 +870,5 @@
     projectPublic,
     projectPrivate,
     projectMc,
-    getAudioCue,
   };
 }));
