@@ -360,3 +360,19 @@ test('C21: demo.js handles phoneSocket connect_error and removes listeners in re
   const block = demoSrc.slice(reconfIdx, reconfIdx + 300);
   assert.ok(block.includes('removeAllListeners'), 'reconfigureDemoSession must detach phoneSocket listeners');
 });
+
+test('P13: demoOnly channel listeners do not fire on live non-demo rooms', () => {
+  const hostSock = makeMockSocket('host-p13');
+  const ns = makeMockNamespace([hostSock]);
+  const rm = createRoomManager({ namespace: ns });
+  let hits = 0;
+  rm.addChannelListener(() => { hits += 1; }, { demoOnly: true });
+
+  const live = rm.createRoom({ hostSocket: hostSock, hostUser: { id: 1, username: 'Live' }, isDemo: false });
+  assert.equal(hits, 0, 'demoOnly listener must not fire for non-demo rooms');
+  rm.deleteRoom(live.room.code);
+
+  const demo = rm.createRoom({ hostSocket: hostSock, hostUser: { id: 2, username: 'Demo' }, isDemo: true });
+  assert.equal(hits, 1, 'demoOnly listener must still fire for demo rooms');
+  rm.deleteRoom(demo.room.code);
+});
