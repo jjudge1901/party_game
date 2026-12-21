@@ -49,6 +49,16 @@ function registerArcadeSocket(arcadeNamespace, {
       return session ? arcadeDb.getHostById(session.hostId) : null;
     }
 
+    function ensureActiveHostSession(roomCode) {
+      const room = roomManager.getRoom(roomCode);
+      if (!room || room.hostId == null) return null;
+      const hostUser = resolveHostUser();
+      if (!hostUser || hostUser.id !== room.hostId) {
+        return { ok: false, code: 'HOST_AUTH_REQUIRED', error: 'Host session expired or signed out. Sign in again.' };
+      }
+      return null;
+    }
+
     safeArcadeOn(socket, ARCADE_EVENTS.CREATE_ROOM, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const hostUser = resolveHostUser();
@@ -101,6 +111,8 @@ function registerArcadeSocket(arcadeNamespace, {
     safeArcadeOn(socket, ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const cfg = (payload && typeof payload === 'object') ? payload : {};
+      const authErr = ensureActiveHostSession(cfg.roomCode);
+      if (authErr) { socket.emit(ARCADE_EVENTS.ERROR, authErr); return reply(authErr); }
       const result = roomManager.updateRoomConfig({
         socketId: socket.id,
         roomCode: cfg.roomCode,
@@ -183,6 +195,8 @@ function registerArcadeSocket(arcadeNamespace, {
     safeArcadeOn(socket, ARCADE_EVENTS.START_GAME, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
+      const authErr = ensureActiveHostSession(data.roomCode);
+      if (authErr) { socket.emit(ARCADE_EVENTS.ERROR, authErr); return reply(authErr); }
       const result = roomManager.startGame({ socketId: socket.id, roomCode: data.roomCode });
       if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
       return reply(result.ok ? { ok: true } : result);
@@ -204,6 +218,8 @@ function registerArcadeSocket(arcadeNamespace, {
     safeArcadeOn(socket, ARCADE_EVENTS.HOST_ACTION, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
       const data = (payload && typeof payload === 'object') ? payload : {};
+      const authErr = ensureActiveHostSession(data.roomCode);
+      if (authErr) { socket.emit(ARCADE_EVENTS.ERROR, authErr); return reply(authErr); }
       const result = roomManager.applyHostAction({
         socketId: socket.id,
         roomCode: data.roomCode,
