@@ -1850,7 +1850,7 @@ class GameManager {
       this.timer = null;
       this.timerEndTime = null;
       this.timerCallback = null;
-      callback();
+      Promise.resolve().then(callback).catch((err) => console.error('[GameManager] Timer callback error:', err && err.message ? err.message : err));
     }, delayMs);
   }
 
@@ -1862,7 +1862,7 @@ class GameManager {
       this.stealWindow = null;
       this.stealEndTime = null;
       this.stealCallback = null;
-      callback();
+      Promise.resolve().then(callback).catch((err) => console.error('[GameManager] Steal timer callback error:', err && err.message ? err.message : err));
     }, delayMs);
   }
 

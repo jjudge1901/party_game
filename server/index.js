@@ -225,12 +225,17 @@ function registerHostSocket(socket, mode, suppliedToken) {
 
 function safeSocketOn(socket, event, handler) {
   socket.on(event, (...args) => {
-    try {
-      return handler(...args);
-    } catch (err) {
+    const onError = (err) => {
       const msg = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : 'Unexpected error';
       console.error(`[Server] Socket handler error on ${event}:`, msg);
       if (event !== 'disconnect') socket.emit(EVENTS.GAME_ERROR, { message: 'Invalid request payload' });
+    };
+    try {
+      const result = handler(...args);
+      if (result && typeof result.then === 'function') result.catch(onError);
+      return result;
+    } catch (err) {
+      onError(err);
       return undefined;
     }
   });
