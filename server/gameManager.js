@@ -246,7 +246,7 @@ class GameManager {
     if (!player) return;
 
     if (isExternalGameActive) {
-      // Preserve player entry during external game (e.g. Imposter) so brief phone sleep can reconnect
+      // Preserve player entry during external game so brief phone sleep can reconnect
       player.disconnected = true;
       player.disconnectedAt = Date.now();
       this.io.emit(EVENTS.PLAYER_LEFT, { id: socketId, playerId: socketId, name: player.name, disconnected: true });

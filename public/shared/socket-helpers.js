@@ -62,88 +62,6 @@ const EVENTS = {
   // Lobby
   LOBBY_UPDATE: 'lobby:update',
   RETURN_TO_LOBBY: 'lobby:return',
-  HOST_SELECT_GAME: 'host:selectGame',
-  LOBBY_GAME_SELECTED: 'lobby:gameSelected',
-};
-
-const IMPOSTER_EVENTS = {
-  // Player → Server
-  PLAYER_READY: 'imposter:playerReady',
-  INTERMISSION_SUBMIT: 'imposter:intermissionSubmit',
-  PLAYER_VOTE: 'imposter:playerVote',
-  PLAYER_GUESS: 'imposter:playerGuess',
-
-  // Host → Server
-  HOST_NEXT_SPEAKER: 'imposter:nextSpeaker',
-  HOST_END_INTERMISSION: 'imposter:endIntermission',
-  HOST_ANOTHER_CLUE_ROUND: 'imposter:anotherClueRound',
-  HOST_START_VOTING: 'imposter:startVoting',
-  HOST_END_VOTING: 'imposter:endVoting',
-  HOST_OVERRIDE_GUESS: 'imposter:overrideGuess',
-  HOST_NEXT_ROUND: 'imposter:nextRound',
-
-  // Server → Clients
-  LOADING: 'imposter:loading',
-  ROLE_REVEAL: 'imposter:roleReveal',
-  READY_UPDATE: 'imposter:readyUpdate',
-  CLUE_TURN: 'imposter:clueTurn',
-  INTERMISSION_START: 'imposter:intermissionStart',
-  INTERMISSION_WHISPER: 'imposter:intermissionWhisper',
-  INTERMISSION_UPDATE: 'imposter:intermissionUpdate',
-  DISCUSSION: 'imposter:discussion',
-  VOTING_START: 'imposter:votingStart',
-  VOTE_UPDATE: 'imposter:voteUpdate',
-  VOTE_REVEAL: 'imposter:voteReveal',
-  IMPOSTER_GUESS_START: 'imposter:guessStart',
-  ROUND_RESULTS: 'imposter:roundResults',
-  GAME_OVER: 'imposter:gameOver',
-};
-
-// All 22 standard categories (6 Free + 16 Premium unlocked by default) + 4 Family Mode categories
-const IMPOSTER_CATEGORIES = [
-  // Standard (Free + Premium merged, all unlocked by default)
-  { id: 'animals', name: 'Animals', letter: 'A', emoji: '🐾', group: 'standard' },
-  { id: 'food', name: 'Food', letter: 'F', emoji: '🍔', group: 'standard' },
-  { id: 'objects', name: 'Objects', letter: 'O', emoji: '🛠️', group: 'standard' },
-  { id: 'movies', name: 'Movies', letter: 'M', emoji: '🎬', group: 'standard' },
-  { id: 'locations', name: 'Locations', letter: 'L', emoji: '📍', group: 'standard' },
-  { id: 'sports', name: 'Sports', letter: 'S', emoji: '⚽', group: 'standard' },
-  { id: 'professions', name: 'Professions', letter: 'P', emoji: '👩‍🚀', group: 'standard' },
-  { id: 'brands', name: 'Brands', letter: 'B', emoji: '🏷️', group: 'standard' },
-  { id: 'tools', name: 'Tools', letter: 'T', emoji: '🔧', group: 'standard' },
-  { id: 'vehicles', name: 'Vehicles', letter: 'V', emoji: '🚗', group: 'standard' },
-  { id: 'superpowers', name: 'Superpowers', letter: 'S', emoji: '⚡', group: 'standard' },
-  { id: 'fears', name: 'Fears', letter: 'F', emoji: '👻', group: 'standard' },
-  { id: 'inventions', name: 'Inventions', letter: 'I', emoji: '💡', group: 'standard' },
-  { id: 'celebrities', name: 'Celebrities', letter: 'C', emoji: '⭐', group: 'standard' },
-  { id: 'games', name: 'Games', letter: 'G', emoji: '🎮', group: 'standard' },
-  { id: 'anime', name: 'Anime', letter: 'A', emoji: '🌸', group: 'standard' },
-  { id: 'bodyHealth', name: 'Body & Health', letter: 'B', emoji: '🫀', group: 'standard' },
-  { id: 'schoolEducation', name: 'School & Education', letter: 'S', emoji: '🎓', group: 'standard' },
-  { id: 'hobbiesActivities', name: 'Hobbies & Activities', letter: 'H', emoji: '🎨', group: 'standard' },
-  { id: 'loveRomance', name: 'Love & Romance', letter: 'L', emoji: '💘', group: 'standard' },
-  { id: 'countries', name: 'Countries', letter: 'C', emoji: '🗺️', group: 'standard' },
-  { id: 'cities', name: 'Cities', letter: 'C', emoji: '🏙️', group: 'standard' },
-
-  // Family Mode (excluded unless explicitly selected)
-  { id: 'familyAnimals', name: 'Animals', letter: 'A', emoji: '🐶', group: 'family' },
-  { id: 'familyFood', name: 'Food', letter: 'F', emoji: '🍕', group: 'family' },
-  { id: 'familyPlaytime', name: 'Playtime', letter: 'P', emoji: '🧸', group: 'family' },
-  { id: 'familyWorld', name: 'World', letter: 'W', emoji: '🌎', group: 'family' },
-];
-
-const IMPOSTER_STATES = {
-  IDLE: 'idle',
-  LOADING: 'loading',
-  ROLE_REVEAL: 'roleReveal',
-  CLUES: 'clues',
-  INTERMISSION: 'intermission',
-  DISCUSSION: 'discussion',
-  VOTING: 'voting',
-  VOTE_REVEAL: 'voteReveal',
-  IMPOSTER_GUESS: 'imposterGuess',
-  ROUND_RESULTS: 'roundResults',
-  GAME_OVER: 'gameOver',
 };
 
 const CATEGORIES = [
@@ -307,9 +225,6 @@ const ROUND_CONFIGS = {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     EVENTS,
-    IMPOSTER_EVENTS,
-    IMPOSTER_CATEGORIES,
-    IMPOSTER_STATES,
     CATEGORIES,
     ROUND_TYPES,
     AVATAR_EMOJIS,
@@ -322,9 +237,6 @@ if (typeof module !== 'undefined' && module.exports) {
   };
 } else {
   window.EVENTS = EVENTS;
-  window.IMPOSTER_EVENTS = IMPOSTER_EVENTS;
-  window.IMPOSTER_CATEGORIES = IMPOSTER_CATEGORIES;
-  window.IMPOSTER_STATES = IMPOSTER_STATES;
   window.CATEGORIES = CATEGORIES;
   window.ROUND_TYPES = ROUND_TYPES;
   window.AVATAR_EMOJIS = AVATAR_EMOJIS;

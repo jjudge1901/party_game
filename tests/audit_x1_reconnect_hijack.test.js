@@ -2,8 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const GameManager = require('../server/gameManager');
-const ImposterManager = require('../server/imposterManager');
-const { EVENTS, IMPOSTER_EVENTS } = require('../public/shared/socket-helpers');
+const { EVENTS } = require('../public/shared/socket-helpers');
 
 function makeSocket(id) {
   return {
@@ -54,35 +53,5 @@ test('X1: attacker with public socket.id cannot hijack an active Wedge Wars play
     assert.ok(gm.players.has('victim-new-sock'), 'Player with valid private reconnectToken must reconnect cleanly');
   } finally {
     gm.returnToLobby();
-  }
-});
-
-test('X1: attacker with public socket.id cannot hijack active Imposter player or exfiltrate secret word/role', async () => {
-  const io = { emit() {} };
-  const gm = new GameManager(io);
-  gm.hostSocket = makeSocket('host-tv');
-  const p1 = makeSocket('imp-p1');
-  const p2 = makeSocket('imp-p2');
-  const p3 = makeSocket('imp-p3');
-  gm.addPlayer(p1, 'Alice', '🦊');
-  gm.addPlayer(p2, 'Bob', '🚀');
-  gm.addPlayer(p3, 'Cara', '🦉');
-
-  const im = new ImposterManager(io, gm);
-  try {
-    await im.startGame({ wordsPerGame: 1, clueRoundsPerWord: 1, useAI: false });
-
-    const attacker = makeSocket('attacker-imp');
-    const ok = im.reconnectPlayer(attacker, 'Evil', 'imp-p1');
-
-    assert.equal(ok, false, 'Imposter reconnectPlayer must reject active takeover via public socket.id');
-    assert.ok(gm.players.has('imp-p1'), 'Active Imposter victim must remain intact');
-    assert.equal(
-      attacker.emitted.some((e) => e.event === IMPOSTER_EVENTS.ROLE_REVEAL),
-      false,
-      'Attacker must NOT receive Imposter secret word/role'
-    );
-  } finally {
-    im.returnToLobby();
   }
 });

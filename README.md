@@ -106,7 +106,7 @@ npm run verify:packs
 # Check coverage status across all 7 GameArcade pack targets
 npm run packs:status
 
-# Run end-to-end HTTP + Socket.IO smoke playtest (7-round Wedge Wars + reconnect + Imposter)
+# Run end-to-end HTTP + Socket.IO smoke playtest (7-round Wedge Wars + reconnect)
 node scripts/smoke_playtest.js
 ```
 
