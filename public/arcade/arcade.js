@@ -46,12 +46,7 @@
   };
 
   function showToast(message, isOk = false) {
-    const el = $('toastBanner');
-    el.textContent = message;
-    el.classList.toggle('toast-ok', isOk);
-    el.classList.remove('hidden');
-    clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.classList.add('hidden'), 4500);
+    cfg.showToastBanner($('toastBanner'), message, { isOk, durationMs: 4500 });
   }
 
   function populateSelects() {

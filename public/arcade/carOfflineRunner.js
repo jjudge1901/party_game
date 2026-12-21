@@ -25,12 +25,7 @@
   };
 
   function showToast(msg, ok = false) {
-    const el = $('carToast');
-    el.textContent = msg;
-    el.classList.toggle('toast-ok', ok);
-    el.classList.remove('hidden');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add('hidden'), 4200);
+    cfg.showToastBanner($('carToast'), msg, { isOk: ok, durationMs: 4200 });
   }
 
   function showScreen(name) {

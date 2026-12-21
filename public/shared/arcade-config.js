@@ -262,6 +262,21 @@
     }
   }
 
+  function showToastBanner(el, message, { isOk = false, durationMs = 4500 } = {}) {
+    if (!el) return;
+    el.textContent = message;
+    if (el.classList) {
+      el.classList.toggle('toast-ok', Boolean(isOk));
+      el.classList.remove('hidden');
+    }
+    if (typeof clearTimeout === 'function' && el._djToastTimer) clearTimeout(el._djToastTimer);
+    if (typeof setTimeout === 'function') {
+      el._djToastTimer = setTimeout(() => {
+        if (el.classList) el.classList.add('hidden');
+      }, durationMs);
+    }
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -309,6 +324,7 @@
     DJ_PREF_KEYS,
     readLocalPref,
     writeLocalPref,
+    showToastBanner,
     escapeHtml,
     computePhaseDeadline,
     buildLeaderboard,
