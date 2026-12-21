@@ -494,7 +494,7 @@ class GameManager {
         this.roundStream = null;
       }
       this.state = GAME_STATES.LOBBY;
-      this._emitError(`Failed to generate questions: ${err.message}`);
+      this._emitError('Failed to generate questions. Check server logs or enable offline fallback.');
       const lobbyPlayers = Array.from(this.players.values())
         .filter(p => !p.disconnected)
         .map(p => ({
@@ -543,7 +543,7 @@ class GameManager {
         if (epoch !== this.sessionEpoch) return;
         console.error(`Failed to load Round ${targetIdx + 1}:`, err.message);
         this.returnToLobby();
-        this._emitError(`Failed to load Round ${targetIdx + 1}: ${err.message}`);
+        this._emitError(`Failed to load Round ${targetIdx + 1}. Please try again.`);
       });
       return;
     }
