@@ -95,10 +95,6 @@
     return setEnabled(!enabled);
   }
 
-  function unlock() {
-    return Boolean(getContext());
-  }
-
   // Crisp metallic coin-drop clink (2.4 kHz -> 1.8 kHz dual-tone ping)
   function playCoinDrop() {
     const audioCtx = getContext();
@@ -162,7 +158,6 @@
     isEnabled,
     setEnabled,
     toggle,
-    unlock,
     playCoinDrop,
     playCabinetDegauss,
     playButtonClack,

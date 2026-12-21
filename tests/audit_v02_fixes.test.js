@@ -402,3 +402,8 @@ test('S21: demoSandbox uses arcadeConfig.sanitizeRounds and arcade.js deduplicat
   assert.ok(demoSrc.includes('sanitizeRounds'), 'demoSandbox should use arcadeConfig.sanitizeRounds for odd [3,5,7] rounds');
   assert.ok(arcadeSrc.includes('function readSessionJson('), 'arcade.js should deduplicate sessionStorage helpers');
 });
+
+test('S22: dead zero-caller ArcadeAudio.unlock export is removed', () => {
+  const audioMod = require('../public/shared/arcade-audio');
+  assert.equal(audioMod.unlock, undefined, 'Unused unlock export should be removed');
+});
