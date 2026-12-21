@@ -5,20 +5,27 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('../shared/arcade-config'));
   } else {
-    root.WyrRenderer = factory();
+    root.WyrRenderer = factory(root.ArcadeConfig);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
 
   function renderLeaderboardHtml(leaderboard, escapeHtml) {
+    if (arcadeConfig && typeof arcadeConfig.renderLeaderboardHtml === 'function') {
+      return arcadeConfig.renderLeaderboardHtml(leaderboard, escapeHtml);
+    }
     return (leaderboard || []).map((row, idx) => (
       `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${escapeHtml(row.emoji)} ${escapeHtml(row.name)}</span><strong>${row.score} pts</strong></div>`
     )).join('');
   }
 
   function renderCountdownBadge(el, phaseEndsAt, now = Date.now()) {
+    if (arcadeConfig && typeof arcadeConfig.renderCountdownBadge === 'function') {
+      arcadeConfig.renderCountdownBadge(el, phaseEndsAt, now);
+      return;
+    }
     if (!el) return;
     if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
       el.classList.add('hidden');

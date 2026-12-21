@@ -243,6 +243,27 @@
       .replace(/'/g, '&#39;');
   }
 
+  function renderLeaderboardHtml(leaderboard, esc = escapeHtml) {
+    return (leaderboard || []).map((row, idx) => (
+      `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${esc(row.emoji)} ${esc(row.name)}</span><strong>${row.score} pts</strong></div>`
+    )).join('');
+  }
+
+  function renderCountdownBadge(el, phaseEndsAt, now = Date.now()) {
+    if (!el) return;
+    if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
+      if (!el.classList.contains('hidden')) el.classList.add('hidden');
+      el.classList.remove('timer-urgent');
+      if (el.textContent !== '') el.textContent = '';
+      return;
+    }
+    const sec = Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
+    const nextLabel = `⏱ ${sec}s`;
+    if (el.textContent !== nextLabel) el.textContent = nextLabel;
+    el.classList.remove('hidden');
+    el.classList.toggle('timer-urgent', sec <= 5);
+  }
+
   return {
     BRAND_LABELS,
     ALLOWED_ROUNDS,
@@ -262,5 +283,7 @@
     stripSpicyFromPack,
     shuffleArray,
     escapeHtml,
+    renderLeaderboardHtml,
+    renderCountdownBadge,
   };
 }));

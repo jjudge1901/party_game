@@ -5,16 +5,16 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./wyrRenderer'));
+    module.exports = factory(require('../shared/arcade-config'));
   } else {
-    root.DontSayItRenderer = factory(root.WyrRenderer);
+    root.DontSayItRenderer = factory(root.ArcadeConfig);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function (wyrRenderer) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (arcadeConfig) {
   'use strict';
 
   function renderCountdown(el, phaseEndsAt) {
-    if (wyrRenderer && typeof wyrRenderer.renderCountdownBadge === 'function') {
-      wyrRenderer.renderCountdownBadge(el, phaseEndsAt);
+    if (arcadeConfig && typeof arcadeConfig.renderCountdownBadge === 'function') {
+      arcadeConfig.renderCountdownBadge(el, phaseEndsAt);
     }
   }
 

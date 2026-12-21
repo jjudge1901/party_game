@@ -268,3 +268,12 @@ test('S20: arcadeRoutes, arcade-audio, and arcade.js log caught errors instead o
   assert.equal(audioSrc.includes('.catch(() => {})'), false, 'arcade-audio.js should log resume errors');
   assert.equal(/catch\s*\{\s*showToast\('Network error/.test(arcadeSrc), false, 'arcade.js network catches should log err');
 });
+
+test('S19: dontSayItRenderer uses game-agnostic ArcadeConfig helpers instead of importing wyrRenderer', () => {
+  const arcadeConfig = require('../public/shared/arcade-config');
+  const dsiSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'dontSayItRenderer.js'), 'utf8');
+  assert.equal(typeof arcadeConfig.renderCountdownBadge, 'function');
+  assert.equal(typeof arcadeConfig.renderLeaderboardHtml, 'function');
+  assert.equal(dsiSrc.includes("require('./wyrRenderer')"), false);
+  assert.equal(dsiSrc.includes('root.WyrRenderer'), false);
+});
