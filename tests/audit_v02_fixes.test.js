@@ -53,3 +53,33 @@ test('X12: mid-game KICK_SEAT revokes seat reconnectToken so kicked player canno
 
   rm.deleteRoom(room.code);
 });
+
+test('X13: joinRoom detaches prior socket membership (no ghost seats, no cross-room leak, no host clobber)', () => {
+  const hostA = makeMockSocket('host-x13-a');
+  const hostB = makeMockSocket('host-x13-b');
+  const player = makeMockSocket('player-x13');
+  const ns = makeMockNamespace([hostA, hostB, player]);
+  const rm = createRoomManager({ namespace: ns });
+
+  const roomA = rm.createRoom({ hostSocket: hostA, hostUser: { id: 1, username: 'HostA' } }).room;
+  const roomB = rm.createRoom({ hostSocket: hostB, hostUser: { id: 2, username: 'HostB' } }).room;
+
+  // Host socket cannot join a room as a player and clobber its host mapping
+  const hostJoin = rm.joinRoom({ socket: hostA, roomCode: roomB.code, name: 'Clobber', tier: 'adult_standard' });
+  assert.equal(hostJoin.ok, false);
+  assert.equal(hostJoin.code, 'FORBIDDEN');
+
+  // Joining Room A twice must not leave a ghost seat
+  assert.equal(rm.joinRoom({ socket: player, roomCode: roomA.code, name: 'First', tier: 'adult_standard' }).ok, true);
+  assert.equal(rm.joinRoom({ socket: player, roomCode: roomA.code, name: 'Second', tier: 'adult_standard' }).ok, true);
+  assert.equal(roomA.seats.size, 1, 'Repeated joinRoom on same socket must not leave ghost seats');
+
+  // Switching from Room A to Room B must detach from Room A and leave Socket.IO room arcade:A
+  assert.equal(rm.joinRoom({ socket: player, roomCode: roomB.code, name: 'Moved', tier: 'adult_standard' }).ok, true);
+  assert.equal(roomA.seats.size, 0, 'Switching rooms must remove lobby seat from prior room');
+  assert.equal(player.rooms.has(`arcade:${roomA.code}`), false, 'Socket must leave prior Socket.IO room');
+  assert.equal(player.rooms.has(`arcade:${roomB.code}`), true);
+
+  rm.deleteRoom(roomA.code);
+  rm.deleteRoom(roomB.code);
+});

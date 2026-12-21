@@ -359,6 +359,26 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
   }
 
+  function detachSocketPlayer(socket) {
+    if (!socket || !socket.id) return;
+    const prev = socketToRoom.get(socket.id);
+    if (!prev || prev.role !== 'player') return;
+    socketToRoom.delete(socket.id);
+    leaveSocketRoom(socket, prev.roomCode);
+    const prevRoom = rooms.get(prev.roomCode);
+    if (!prevRoom || !prev.seatId) return;
+    const prevSeat = prevRoom.seats.get(prev.seatId);
+    if (prevSeat && prevSeat.socketId === socket.id) {
+      if (!prevRoom.gameState && !prevSeat.isBot) {
+        prevRoom.seats.delete(prev.seatId);
+      } else {
+        prevSeat.connected = false;
+        prevSeat.socketId = null;
+      }
+      emitChannels(prevRoom);
+    }
+  }
+
   function emitChannels(room) {
     room.lastActivityAt = Date.now();
     const seats = serializeSeatsPublic(room);
@@ -409,11 +429,13 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   function createRoom({ hostSocket, hostUser, topology = 'living_room', tier = 'adult_standard', modifier = 'classic', gameId = 'would_you_rather', mode = 'split_vote', totalRounds = 5, isDemo = false, clientIp = 'unknown' }) {
     pruneExpiredRooms();
 
-    // M3: Close any previous room still owned by this same host socket so one socket never orphans rooms
+    // M3 / X13: Close any previous room hosted by this socket, or detach from any prior player seat
     if (hostSocket && hostSocket.id) {
       const prev = socketToRoom.get(hostSocket.id);
       if (prev && prev.role === 'host') {
         deleteRoom(prev.roomCode);
+      } else if (prev && prev.role === 'player') {
+        detachSocketPlayer(hostSocket);
       }
     }
 
@@ -586,6 +608,13 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'RATE_LIMITED', error: 'Too many room joins from your network. Wait 1 minute and try again.' };
     }
 
+    if (socket && socket.id) {
+      const prev = socketToRoom.get(socket.id);
+      if (prev && prev.role === 'host') {
+        return { ok: false, code: 'FORBIDDEN', error: 'Cannot join as a player while hosting an active room.' };
+      }
+    }
+
     const cleanTier = sanitizeTier(tier);
     const seatIsYouth = isYouthTier(cleanTier);
 
@@ -635,6 +664,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     if (socket) {
+      detachSocketPlayer(socket);
       joinSocketRoom(socket, code);
       socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
       socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
@@ -678,6 +708,16 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
       }
       return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
+    }
+
+    if (socket && socket.id) {
+      const prev = socketToRoom.get(socket.id);
+      if (prev && prev.role === 'host') {
+        return { ok: false, code: 'FORBIDDEN', error: 'Cannot rejoin as a player while hosting an active room.' };
+      }
+      if (prev && prev.role === 'player' && (prev.roomCode !== code || prev.seatId !== seatId)) {
+        detachSocketPlayer(socket);
+      }
     }
 
     // L6: Evict stale socket control and room membership before rebinding seat to new socket
@@ -727,6 +767,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
     }
 
+    detachSocketPlayer(socket);
     if (room.hostSocketId && room.hostSocketId !== socket.id) {
       socketToRoom.delete(room.hostSocketId);
       leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
