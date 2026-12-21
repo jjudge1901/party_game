@@ -356,6 +356,10 @@ body.dj-body[data-theme="pixel"] {
   box-shadow: none;
 }
 
+[data-lite="true"] .dj-stage-camera {
+  will-change: auto;
+}
+
 [data-lite="true"] *,
 [data-lite="true"] *::before,
 [data-lite="true"] *::after {
@@ -372,5 +376,6 @@ body.dj-body[data-theme="pixel"] {
   .dj-crt-flash {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+    will-change: auto;
   }
 }

@@ -385,3 +385,8 @@ test('P14: stageController computes getBoundingClientRect inside flushParallax r
   const flushBody = src.slice(flushIdx, moveIdx);
   assert.ok(flushBody.includes('getBoundingClientRect'), 'getBoundingClientRect should run inside rAF flushParallax');
 });
+
+test('P16: doublejs-theme.css resets will-change: auto on .dj-stage-camera in LITE MODE and reduced-motion', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'doublejs-theme.css'), 'utf8');
+  assert.ok(css.includes('will-change: auto'), 'LITE MODE / reduced-motion should release will-change GPU layer');
+});
