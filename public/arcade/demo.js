@@ -288,17 +288,6 @@
     $('jsonPublic').textContent = JSON.stringify(ev.publicBoardState, null, 2);
     $('jsonPrivate').textContent = JSON.stringify(ev.privatePlayerState, null, 2);
     $('jsonMc').textContent = JSON.stringify(ev.mcControlState, null, 2);
-  }
-
-  function renderInspector(ev) {
-    state.packetCount += 1;
-    state.latestInspectorEvent = ev;
-    $('packetCounterBadge').textContent = String(state.packetCount);
-
-    const drawer = $('inspectorDrawer');
-    if (!drawer || !drawer.classList.contains('hidden')) {
-      renderInspectorJson(ev);
-    }
 
     const assertions = ev.securityAssertions || {};
     const leakPill = $('assertNoLeakPill');
@@ -311,12 +300,24 @@
     lookUpPill.textContent = assertions.lookUpLockActive ? '👀 LOOK UP Lock: ACTIVE' : '📱 Phone Input: ACTIVE';
     lookUpPill.className = `assert-pill ${assertions.lookUpLockActive ? 'assert-active' : ''}`;
 
-    const timeStr = new Date(ev.timestamp || Date.now()).toTimeString().slice(0, 8);
-    state.eventLog.unshift(`[${timeStr}] ${ev.phase}`);
-    state.eventLog = state.eventLog.slice(0, 8);
     $('inspectorEventLog').innerHTML = state.eventLog
       .map((entry) => `<span class="event-chip">${escapeHtml(entry)}</span>`)
       .join('');
+  }
+
+  function renderInspector(ev) {
+    state.packetCount += 1;
+    state.latestInspectorEvent = ev;
+    $('packetCounterBadge').textContent = String(state.packetCount);
+
+    const timeStr = new Date(ev.timestamp || Date.now()).toTimeString().slice(0, 8);
+    state.eventLog.unshift(`[${timeStr}] ${ev.phase}`);
+    state.eventLog = state.eventLog.slice(0, 8);
+
+    const drawer = $('inspectorDrawer');
+    if (!drawer || !drawer.classList.contains('hidden')) {
+      renderInspectorJson(ev);
+    }
   }
 
   function resetSessionViewState() {
