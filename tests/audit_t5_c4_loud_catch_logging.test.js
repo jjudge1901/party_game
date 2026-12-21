@@ -2,28 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const hybridJudge = require('../server/engine/hybridJudge');
 const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
 
-test('C4: hybridJudge Stage 3 catch and arcadeRoutes /api/auth/login catch log server-side diagnostics', async () => {
+test('C4: arcadeRoutes /api/auth/login catch logs server-side diagnostics', async () => {
   const logged = [];
   const origErr = console.error;
-  const origWarn = console.warn;
   console.error = (...args) => logged.push(args.join(' '));
-  console.warn = (...args) => logged.push(args.join(' '));
 
   try {
-    const verdict = await hybridJudge.judgeAnswerHybrid({
-      question: 'Test?',
-      answer: 'Saturn',
-      acceptableAnswers: ['Saturn'],
-      playerAnswer: 'Jupiter',
-      tier: 'adult_standard',
-      llmJudgeFn: async () => { throw new Error('Simulated LLM outage'); },
-    });
-    assert.equal(verdict.correct, false);
-    assert.ok(logged.some((m) => m.includes('Simulated LLM outage')), 'hybridJudge catch must log LLM failure');
-
     const routes = new Map();
     const app = {
       get: (p, ...h) => routes.set(`GET ${p}`, h[h.length - 1]),
@@ -58,6 +44,5 @@ test('C4: hybridJudge Stage 3 catch and arcadeRoutes /api/auth/login catch log s
     assert.ok(logged.some((m) => m.includes('Simulated DB login error')), 'login catch must log server-side error');
   } finally {
     console.error = origErr;
-    console.warn = origWarn;
   }
 });

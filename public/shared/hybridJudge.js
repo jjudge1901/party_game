@@ -233,41 +233,10 @@
     };
   }
 
-  async function judgeAnswerHybrid({
-    question = '',
-    answer,
-    acceptableAnswers = [],
-    playerAnswer,
-    tier = 'adult_standard',
-    llmJudgeFn = null,
-  }) {
-    const local = judgeAnswerLocal({ answer, acceptableAnswers, playerAnswer, tier });
-    if (local.correct || local.method === 'empty' || typeof llmJudgeFn !== 'function') {
-      return local;
-    }
-
-    try {
-      const llmResult = await llmJudgeFn(question, answer, playerAnswer, tier);
-      if (llmResult && typeof llmResult.correct === 'boolean') {
-        return {
-          correct: llmResult.correct,
-          stage: 3,
-          confidence: typeof llmResult.confidence === 'number' ? llmResult.confidence : 0.75,
-          method: 'llm_stage3',
-          matchedCandidate: llmResult.correct ? answer : null,
-        };
-      }
-    } catch (err) {
-      console.warn('[HybridJudge] Stage 3 LLM judge failed; falling back to local verdict:', err && err.message ? err.message : err);
-    }
-    return local;
-  }
-
   return {
     normalizeText,
     phoneticKey,
     levenshtein,
     judgeAnswerLocal,
-    judgeAnswerHybrid,
   };
 }));
