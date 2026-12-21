@@ -238,7 +238,13 @@
       }
       await releaseWakeLock();
       try {
-        wakeLockSentinel = await nav.wakeLock.request('screen');
+        const sentinel = await nav.wakeLock.request('screen');
+        wakeLockSentinel = sentinel;
+        if (sentinel && typeof sentinel.addEventListener === 'function') {
+          sentinel.addEventListener('release', () => {
+            if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+          });
+        }
         return { active: true, supported: true };
       } catch (err) {
         warnAudio('WakeLock request failed', err);
