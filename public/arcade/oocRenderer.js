@@ -145,12 +145,27 @@
       const pickCount = priv.pickCount === 2 ? 2 : 1;
       const hand = Array.isArray(priv.hand) ? priv.hand : [];
       if (els.oocCardList) {
-        els.oocCardList.innerHTML = hand.map((card) => {
-          const orderIdx = selectedCardIds.indexOf(card.id);
-          const isSelected = orderIdx !== -1;
-          const badge = isSelected ? `<span class="ooc-pick-order">#${orderIdx + 1}</span>` : '';
-          return `<button type="button" class="ooc-hand-card${isSelected ? ' selected' : ''}" data-ooc-card="${escapeHtml(card.id)}">${badge}<span>${escapeHtml(card.text)}</span></button>`;
-        }).join('');
+        const renderKey = `INPUT:${hand.map((c) => c.id).join(',')}`;
+        const canMemo = Boolean(els.oocCardList.dataset && typeof els.oocCardList.querySelectorAll === 'function');
+        if (!canMemo || els.oocCardList.dataset.renderKey !== renderKey) {
+          els.oocCardList.innerHTML = hand.map((card) => {
+            const orderIdx = selectedCardIds.indexOf(card.id);
+            const isSelected = orderIdx !== -1;
+            return `<button type="button" class="ooc-hand-card${isSelected ? ' selected' : ''}" data-ooc-card="${escapeHtml(card.id)}"><span class="ooc-pick-order${isSelected ? '' : ' hidden'}">${isSelected ? `#${orderIdx + 1}` : ''}</span><span>${escapeHtml(card.text)}</span></button>`;
+          }).join('');
+          if (canMemo) els.oocCardList.dataset.renderKey = renderKey;
+        } else {
+          for (const btn of els.oocCardList.querySelectorAll('[data-ooc-card]')) {
+            const orderIdx = selectedCardIds.indexOf(btn.dataset && btn.dataset.oocCard);
+            const isSelected = orderIdx !== -1;
+            btn.classList.toggle('selected', isSelected);
+            const badge = typeof btn.querySelector === 'function' ? btn.querySelector('.ooc-pick-order') : null;
+            if (badge) {
+              badge.textContent = isSelected ? `#${orderIdx + 1}` : '';
+              badge.classList.toggle('hidden', !isSelected);
+            }
+          }
+        }
       }
       if (els.oocSubmitBtn) {
         els.oocSubmitBtn.classList.remove('hidden');
@@ -169,12 +184,16 @@
 
       const entries = Array.isArray(priv.entries) ? priv.entries : [];
       if (els.oocCardList) {
-        els.oocCardList.innerHTML = entries.map((entry, idx) => (
-          `<button type="button" class="ooc-hand-card ooc-judge-btn" data-ooc-entry="${escapeHtml(entry.entryId)}" ${entry.isOwn ? 'disabled' : ''}>
-            <span class="ooc-pick-order">#${idx + 1}</span>
-            <span>${escapeHtml(entry.filledText)}${entry.isOwn ? ' (Your card)' : ''}</span>
-          </button>`
-        )).join('');
+        const renderKey = `JUDGE:${entries.map((e) => `${e.entryId}:${e.isOwn ? 1 : 0}`).join(',')}`;
+        if (!els.oocCardList.dataset || els.oocCardList.dataset.renderKey !== renderKey) {
+          els.oocCardList.innerHTML = entries.map((entry, idx) => (
+            `<button type="button" class="ooc-hand-card ooc-judge-btn" data-ooc-entry="${escapeHtml(entry.entryId)}" ${entry.isOwn ? 'disabled' : ''}>
+              <span class="ooc-pick-order">#${idx + 1}</span>
+              <span>${escapeHtml(entry.filledText)}${entry.isOwn ? ' (Your card)' : ''}</span>
+            </button>`
+          )).join('');
+          if (els.oocCardList.dataset) els.oocCardList.dataset.renderKey = renderKey;
+        }
       }
       if (els.oocSubmitBtn) els.oocSubmitBtn.classList.add('hidden');
       return;
