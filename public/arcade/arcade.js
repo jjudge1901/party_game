@@ -27,6 +27,31 @@
   const $ = (id) => document.getElementById(id);
   let stageCtrl = null;
 
+  const GAME_UI_REGISTRY = Object.freeze({
+    would_you_rather: Object.freeze({
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'playerTimerBadge',
+      modes: [
+        { value: 'split_vote', label: 'Room Split Vote', opLabel: 'SPLIT VOTE' },
+        { value: 'predict_spotlight', label: 'Predict the Spotlight', opLabel: 'SPOTLIGHT' },
+      ],
+    }),
+    dont_say_it: Object.freeze({
+      hostTimerId: 'dsiTimerBadge',
+      playerTimerId: 'dsiPlayerTimerBadge',
+      modes: [
+        { value: 'classic_team', label: 'Classic Team (60s Turns)', opLabel: 'CLASSIC 60S' },
+        { value: 'lightning_45', label: 'Lightning (45s Turns)', opLabel: 'LIGHTNING 45S' },
+      ],
+    }),
+  });
+
+  function getGameUiConfig(gameId) {
+    return (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(GAME_UI_REGISTRY, gameId))
+      ? GAME_UI_REGISTRY[gameId]
+      : GAME_UI_REGISTRY.would_you_rather;
+  }
+
   const state = {
     socket: null,
     role: null, // 'host' | 'player'
@@ -89,19 +114,10 @@
   }
 
   function syncLaunchModesForGame() {
-    const gameId = $('launchGameSelect').value;
-    const modeSelect = $('launchModeSelect');
-    if (gameId === 'dont_say_it') {
-      modeSelect.innerHTML = [
-        '<option value="classic_team">Classic Team (60s Turns)</option>',
-        '<option value="lightning_45">Lightning (45s Turns)</option>',
-      ].join('');
-    } else {
-      modeSelect.innerHTML = [
-        '<option value="split_vote">Room Split Vote</option>',
-        '<option value="predict_spotlight">Predict the Spotlight</option>',
-      ].join('');
-    }
+    const uiCfg = getGameUiConfig($('launchGameSelect').value);
+    $('launchModeSelect').innerHTML = uiCfg.modes
+      .map((m) => `<option value="${escapeHtml(m.value)}">${escapeHtml(m.label)}</option>`)
+      .join('');
   }
 
   function updateSpicyOptionAvailability() {
@@ -188,18 +204,18 @@
   let countdownInterval = null;
 
   function getActiveCountdownTarget() {
-    const isDsi = Boolean(state.publicState && state.publicState.gameId === 'dont_say_it');
+    const uiCfg = getGameUiConfig(state.publicState && state.publicState.gameId);
     if (state.role === 'host') {
       return {
         endsAt: state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt,
-        el: isDsi ? $('dsiTimerBadge') : $('boardTimerBadge'),
+        el: $(uiCfg.hostTimerId),
       };
     }
     const priv = state.privateState;
-    const activePriv = priv && (priv.screenMode === 'INPUT' || priv.screenMode === 'CLUE_GIVER' || priv.screenMode === 'BUZZER');
+    const activePriv = state.role === 'player' && priv && (priv.screenMode === 'INPUT' || priv.screenMode === 'CLUE_GIVER' || priv.screenMode === 'BUZZER');
     return {
       endsAt: activePriv ? priv.phaseEndsAt : null,
-      el: isDsi ? $('dsiPlayerTimerBadge') : $('playerTimerBadge'),
+      el: $(uiCfg.playerTimerId),
     };
   }
 
@@ -581,14 +597,14 @@
     };
     const modeGroup = $('opModeGroup');
     if (modeGroup) {
-      const isDsi = pub.gameId === 'dont_say_it';
+      const uiCfg = getGameUiConfig(pub.gameId);
       const buttons = modeGroup.querySelectorAll('button');
-      if (buttons.length >= 2) {
-        buttons[0].dataset.opMode = isDsi ? 'classic_team' : 'split_vote';
-        buttons[0].textContent = isDsi ? 'CLASSIC 60S' : 'SPLIT VOTE';
-        buttons[1].dataset.opMode = isDsi ? 'lightning_45' : 'predict_spotlight';
-        buttons[1].textContent = isDsi ? 'LIGHTNING 45S' : 'SPOTLIGHT';
-      }
+      uiCfg.modes.forEach((m, idx) => {
+        if (buttons[idx]) {
+          buttons[idx].dataset.opMode = m.value;
+          buttons[idx].textContent = m.opLabel;
+        }
+      });
     }
     syncGroup('opRoundsGroup', 'opRounds', activeRounds);
     syncGroup('opTierGroup', 'opTier', pub.tier);
@@ -611,10 +627,9 @@
   }
 
   function renderPlayerRoom() {
-    const isDsi = Boolean(
-      (state.privateState && state.privateState.gameId === 'dont_say_it') ||
-      (state.publicState && state.publicState.gameId === 'dont_say_it' && state.publicState.status === 'PLAYING')
-    );
+    const activeGameId = (state.privateState && state.privateState.gameId)
+      || (state.publicState && state.publicState.status === 'PLAYING' ? state.publicState.gameId : null);
+    const isDsi = activeGameId === 'dont_say_it';
     if (isDsi && dsiRenderer) {
       dsiRenderer.renderPlayerPhone({
         pub: state.publicState,
@@ -935,24 +950,29 @@
       state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, { roomCode: state.roomCode, action: { type } });
     };
 
-    const bindDsi = (id, fn) => {
-      const el = $(id);
-      if (el) el.addEventListener('click', fn);
+    const bindActionMap = (entries, emitFn) => {
+      entries.forEach(([id, actionType]) => {
+        const el = $(id);
+        if (el) el.addEventListener('click', () => emitFn(actionType));
+      });
     };
-    bindDsi('dsiMcStartBtn', () => emitHostDsi('START_TURN'));
-    bindDsi('dsiMcJjBtn', () => emitHostDsi('ACTIVATE_JJ'));
-    bindDsi('dsiMcCorrectBtn', () => emitHostDsi('CORRECT'));
-    bindDsi('dsiMcBuzzBtn', () => emitHostDsi('BUZZ'));
-    bindDsi('dsiMcSkipBtn', () => emitHostDsi('SKIP'));
-    bindDsi('dsiMcEndTurnBtn', () => emitHostDsi('END_TURN'));
-    bindDsi('dsiMcNextTurnBtn', () => emitHostDsi('NEXT_TURN'));
-    bindDsi('dsiMcEndGameBtn', () => emitHostDsi('END_GAME'));
-
-    bindDsi('dsiPlayerStartBtn', () => emitPlayerDsi('START_TURN'));
-    bindDsi('dsiPlayerJjBtn', () => emitPlayerDsi('ACTIVATE_JJ'));
-    bindDsi('dsiPlayerCorrectBtn', () => emitPlayerDsi('CORRECT'));
-    bindDsi('dsiPlayerSkipBtn', () => emitPlayerDsi('SKIP'));
-    bindDsi('dsiPlayerBuzzBtn', () => emitPlayerDsi('BUZZ'));
+    bindActionMap([
+      ['dsiMcStartBtn', 'START_TURN'],
+      ['dsiMcJjBtn', 'ACTIVATE_JJ'],
+      ['dsiMcCorrectBtn', 'CORRECT'],
+      ['dsiMcBuzzBtn', 'BUZZ'],
+      ['dsiMcSkipBtn', 'SKIP'],
+      ['dsiMcEndTurnBtn', 'END_TURN'],
+      ['dsiMcNextTurnBtn', 'NEXT_TURN'],
+      ['dsiMcEndGameBtn', 'END_GAME'],
+    ], emitHostDsi);
+    bindActionMap([
+      ['dsiPlayerStartBtn', 'START_TURN'],
+      ['dsiPlayerJjBtn', 'ACTIVATE_JJ'],
+      ['dsiPlayerCorrectBtn', 'CORRECT'],
+      ['dsiPlayerSkipBtn', 'SKIP'],
+      ['dsiPlayerBuzzBtn', 'BUZZ'],
+    ], emitPlayerDsi);
   }
 
   function initFromRoute() {

@@ -284,3 +284,9 @@ test('S18: built-in game plugin factories live in server/engine/arcadePlugins.js
   assert.equal(typeof plugins.would_you_rather.selectItems, 'function');
   assert.equal(typeof plugins.dont_say_it.selectItems, 'function');
 });
+
+test('S17: arcade.js uses declarative GAME_UI_REGISTRY for game modes and timer targets', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  assert.ok(src.includes('const GAME_UI_REGISTRY = Object.freeze('), 'arcade.js should define GAME_UI_REGISTRY');
+  assert.equal((src.match(/gameId === 'dont_say_it'/g) || []).length <= 2, true, 'Scattered dont_say_it checks should be consolidated into GAME_UI_REGISTRY');
+});
