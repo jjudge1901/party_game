@@ -22,6 +22,18 @@ const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
 const GEMINI_REQUEST_TIMEOUT_MS = 15000;
 
+function sleepWithAbort(delayMs, signal) {
+  return new Promise((resolve) => {
+    if (signal && signal.aborted) { resolve(); return; }
+    const onAbort = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function escapeXmlDelimited(value) {
   return JSON.stringify(String(value || '')).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
@@ -191,7 +203,7 @@ async function callOpenAIWithRetry(prompt, responseSchema, systemInstruction, di
       }
       const delay = BASE_DELAY_MS * Math.pow(2, attempt);
       console.warn(`OpenAI API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, msg);
-      await new Promise(resolve => setTimeout(resolve, delay));
+      await sleepWithAbort(delay, externalSignal);
     } finally {
       clearTimeout(timeoutId);
       if (externalSignal) {
@@ -275,12 +287,7 @@ async function callWithRetry(prompt, responseSchema, systemInstruction, difficul
       }
       const delay = BASE_DELAY_MS * Math.pow(2, attempt);
       console.warn(`Gemini API attempt ${attempt + 1} failed, retrying in ${delay}ms:`, msg);
-      await new Promise((resolve) => {
-        const t = setTimeout(resolve, delay);
-        if (signal) {
-          signal.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
-        }
-      });
+      await sleepWithAbort(delay, signal);
     } finally {
       clearTimeout(timeoutId);
       if (signal) {
