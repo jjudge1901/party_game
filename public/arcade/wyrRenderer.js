@@ -37,6 +37,29 @@
     el.classList.toggle('timer-urgent', isUrgent);
   }
 
+  function renderPlayerSidebarHtml(seats, lockedSeatIds, leaderboard, escapeHtml, statusOverride = null) {
+    const lockedSet = new Set(lockedSeatIds || []);
+    const scoreMap = new Map((leaderboard || []).map((entry) => [entry.seatId, Number(entry.score) || 0]));
+    return (seats || []).map((seat) => {
+      const isLocked = lockedSet.has(seat.seatId);
+      const score = scoreMap.has(seat.seatId) ? scoreMap.get(seat.seatId) : 0;
+      const statusText = statusOverride || (isLocked ? 'LOCKED' : 'VOTING');
+      return (
+        `<div class="dj-player-card${isLocked ? ' locked' : ''}">`
+        + `<div class="dj-player-card-main">`
+        + `<span class="dj-led-dot${isLocked ? '' : ' offline'}" aria-hidden="true"></span>`
+        + `<span class="dj-player-avatar" aria-hidden="true">${escapeHtml(seat.emoji || '🎮')}</span>`
+        + `<span class="dj-player-name">${escapeHtml(seat.name)}</span>`
+        + `</div>`
+        + `<div class="dj-player-card-meta">`
+        + `<span class="dj-player-score">${score} PTS</span>`
+        + `<span class="dj-player-status">${statusText}</span>`
+        + `</div>`
+        + `</div>`
+      );
+    }).join('');
+  }
+
   function renderWyrBoard({ pub, mc, els, escapeHtml }) {
     const g = pub && pub.game;
     if (!g) return;
@@ -66,6 +89,7 @@
     if (els.revealBarA) els.revealBarA.classList.toggle('hidden', !isReveal);
     if (els.revealBarB) els.revealBarB.classList.toggle('hidden', !isReveal);
     if (els.revealCallout) els.revealCallout.classList.toggle('hidden', !isReveal);
+    if (els.jjRevealCue) els.jjRevealCue.classList.toggle('hidden', !isReveal);
 
     if (isReveal) {
       const seatLookup = new Map((pub.seats || []).map((s) => [s.seatId, s]));
@@ -129,7 +153,12 @@
     if (els.statusWrap) els.statusWrap.classList.toggle('hidden', isInput || isLookUp);
 
     if (isInput) {
-      if (els.instruction) els.instruction.textContent = priv.instruction || 'Tap your choice!';
+      if (els.instruction) {
+        const rawInstruction = priv.instruction;
+        els.instruction.textContent = (!rawInstruction || rawInstruction === 'Tap your choice!')
+          ? 'PRESS A OR B!'
+          : rawInstruction;
+      }
       renderCountdownBadge(els.timerBadge, priv.phaseEndsAt);
       if (els.optA) els.optA.textContent = priv.optionA || '';
       if (els.optB) els.optB.textContent = priv.optionB || '';
@@ -168,6 +197,7 @@
 
   return {
     renderLeaderboardHtml,
+    renderPlayerSidebarHtml,
     renderCountdownBadge,
     renderWyrBoard,
     renderWyrPhone,

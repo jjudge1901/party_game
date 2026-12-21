@@ -9,7 +9,11 @@
 
   const { ARCADE_EVENTS, escapeHtml } = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
+  const audio = window.ArcadeAudio || null;
   const $ = (id) => document.getElementById(id);
+
+  const THEME_KEY = 'dj_theme';
+  const LITE_KEY = 'dj_lite';
 
   const state = {
     sessionSeq: 0,
@@ -23,7 +27,77 @@
     latestInspectorEvent: null,
     packetCount: 0,
     eventLog: [],
+    theme: 'analog',
+    lite: false,
+    lastRevealKey: null,
+    lastPhase: null,
   };
+
+  function readStorage(key) {
+    try {
+      if (window.localStorage && typeof window.localStorage.getItem === 'function') {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return null;
+  }
+
+  function writeStorage(key, value) {
+    try {
+      if (window.localStorage && typeof window.localStorage.setItem === 'function') {
+        window.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  function applyTheme(nextTheme) {
+    state.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-theme', state.theme);
+    }
+    writeStorage(THEME_KEY, state.theme);
+    const btn = $('demoThemeToggleBtn');
+    if (btn) {
+      btn.textContent = state.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
+      btn.setAttribute('aria-pressed', String(state.theme === 'pixel'));
+      btn.classList.toggle('active', state.theme === 'pixel');
+    }
+  }
+
+  function applyLite(nextLite) {
+    state.lite = Boolean(nextLite);
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-lite', String(state.lite));
+    }
+    writeStorage(LITE_KEY, String(state.lite));
+    const btn = $('demoLiteToggleBtn');
+    if (btn) {
+      btn.textContent = state.lite ? 'LITE ON' : 'LITE';
+      btn.setAttribute('aria-pressed', String(state.lite));
+      btn.classList.toggle('active', state.lite);
+    }
+  }
+
+  function syncSoundButton() {
+    const btn = $('demoSoundToggleBtn');
+    if (!btn) return;
+    const on = Boolean(audio && typeof audio.isEnabled === 'function' && audio.isEnabled());
+    btn.textContent = on ? 'SOUND ON' : 'SOUND OFF';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('active', on);
+  }
+
+  function initThemeAndAudioControls() {
+    const savedTheme = readStorage(THEME_KEY);
+    const savedLite = readStorage(LITE_KEY);
+    applyTheme(savedTheme === 'pixel' ? 'pixel' : 'analog');
+    applyLite(savedLite === 'true');
+    syncSoundButton();
+  }
 
   let pendingTvRender = false;
   let pendingPhoneRender = false;
@@ -109,7 +183,16 @@
     $('tvPlayArea').classList.toggle('hidden', isGameOver);
     $('tvGameOverArea').classList.toggle('hidden', !isGameOver);
 
+    const prevPhase = state.lastPhase;
+    state.lastPhase = g ? g.phase : null;
+
     if (isGameOver) {
+      if (prevPhase !== 'GAME_OVER' && audio && typeof audio.playHighScoreArpeggio === 'function') {
+        audio.playHighScoreArpeggio();
+      }
+      if (typeof renderer.renderPlayerSidebarHtml === 'function') {
+        $('tvRosterRow').innerHTML = renderer.renderPlayerSidebarHtml(pub.seats, [], g.leaderboard, escapeHtml, 'FINAL');
+      }
       $('tvFinalBoard').innerHTML = renderer.renderLeaderboardHtml(g.leaderboard, escapeHtml);
       $('demoRevealBtn').classList.add('hidden');
       $('demoNextBtn').classList.add('hidden');
@@ -118,11 +201,30 @@
 
     if (!g) return;
 
-    const lockedSet = new Set(g.lockedSeatIds || []);
-    $('tvRosterRow').innerHTML = (pub.seats || []).map((s) => {
-      const isLocked = lockedSet.has(s.seatId);
-      return `<span class="roster-pill${isLocked ? ' locked' : ''}">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${isLocked ? ' ✓' : ''}</span>`;
-    }).join('');
+    if (g.phase === 'REVEAL_DEBATE' && g.reveal) {
+      const revealKey = `${g.roundNumber}:${g.phase}`;
+      if (state.lastRevealKey !== revealKey) {
+        state.lastRevealKey = revealKey;
+        if (audio && typeof audio.playJJStinger === 'function') {
+          audio.playJJStinger();
+        }
+      }
+    }
+
+    if (typeof renderer.renderPlayerSidebarHtml === 'function') {
+      $('tvRosterRow').innerHTML = renderer.renderPlayerSidebarHtml(
+        pub.seats,
+        g.lockedSeatIds,
+        g.leaderboard,
+        escapeHtml
+      );
+    } else {
+      const lockedSet = new Set(g.lockedSeatIds || []);
+      $('tvRosterRow').innerHTML = (pub.seats || []).map((s) => {
+        const isLocked = lockedSet.has(s.seatId);
+        return `<span class="roster-pill${isLocked ? ' locked' : ''}">${escapeHtml(s.emoji)} ${escapeHtml(s.name)}${isLocked ? ' ✓' : ''}</span>`;
+      }).join('');
+    }
 
     renderer.renderWyrBoard({
       pub,
@@ -135,6 +237,7 @@
         progressBadge: $('demoLockPill'),
         progressSuffix: 'Locked',
         spotlightBanner: $('tvSpotlightBanner'),
+        jjRevealCue: $('tvJjRevealCue'),
         optionA: $('tvOptionA'),
         optionB: $('tvOptionB'),
         revealBarA: $('tvRevealBarA'),
@@ -225,6 +328,8 @@
     state.latestInspectorEvent = null;
     state.packetCount = 0;
     state.eventLog = [];
+    state.lastRevealKey = null;
+    state.lastPhase = null;
     $('packetCounterBadge').textContent = '0';
   }
 
@@ -328,16 +433,44 @@
     $('demoModeSelect').addEventListener('change', reconfigureDemoSession);
     $('demoTopologySelect').addEventListener('change', reconfigureDemoSession);
 
+    const themeBtn = $('demoThemeToggleBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        applyTheme(state.theme === 'pixel' ? 'analog' : 'pixel');
+      });
+    }
+
+    const liteBtn = $('demoLiteToggleBtn');
+    if (liteBtn) {
+      liteBtn.addEventListener('click', () => {
+        applyLite(!state.lite);
+      });
+    }
+
+    const soundBtn = $('demoSoundToggleBtn');
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => {
+        if (audio && typeof audio.toggle === 'function') {
+          audio.toggle();
+          syncSoundButton();
+        }
+      });
+    }
+
     $('toggleInspectorBtn').addEventListener('click', () => {
       const drawer = $('inspectorDrawer');
       const nowHidden = drawer.classList.toggle('hidden');
       $('toggleInspectorBtn').setAttribute('aria-expanded', String(!nowHidden));
-      if (!nowHidden && state.latestInspectorEvent) {
-        renderInspectorJson(state.latestInspectorEvent);
+      if (!nowHidden) {
+        if (state.latestInspectorEvent) renderInspectorJson(state.latestInspectorEvent);
+        if (typeof drawer.scrollIntoView === 'function') {
+          drawer.scrollIntoView({ behavior: state.lite ? 'auto' : 'smooth', block: 'nearest' });
+        }
       }
     });
 
     $('demoVoteABtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       if (!state.phoneSocket || !state.roomCode) return;
       state.phoneSocket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
         roomCode: state.roomCode,
@@ -346,6 +479,7 @@
     });
 
     $('demoVoteBBtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       if (!state.phoneSocket || !state.roomCode) return;
       state.phoneSocket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
         roomCode: state.roomCode,
@@ -370,6 +504,7 @@
     });
   }
 
+  initThemeAndAudioControls();
   wireUi();
   launchDemoSession();
 })();
