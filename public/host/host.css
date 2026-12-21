@@ -2727,3 +2727,79 @@
     padding: 8px 12px;
   }
 }
+
+/* ════════════════════════════════════════════════════════════
+   DOUBLE J'S ARCADE — WEDGE WARS TV SKIN (A4.3)
+   Additive Style A (Analog CRT) / Style B (16-Bit Pixel) / LITE
+   ════════════════════════════════════════════════════════════ */
+body.dj-body {
+  background: var(--dj-bg, #0d0b0e);
+  color: var(--dj-ink, #f4ebd9);
+}
+
+.dj-body .title-accent {
+  color: var(--dj-amber, #f2b632);
+  background: none;
+  -webkit-text-fill-color: var(--dj-amber, #f2b632);
+  text-shadow: 0 3px 16px rgba(242, 182, 50, 0.28);
+}
+
+.dj-body[data-theme="pixel"] .title-accent {
+  color: var(--dj-blue, #2fd4f4);
+  -webkit-text-fill-color: var(--dj-blue, #2fd4f4);
+  text-shadow: 3px 3px 0 #1b223b;
+}
+
+.dj-body .glass-panel,
+.dj-body .glass-panel-strong {
+  background: var(--dj-panel-bg, #181412);
+  border-color: var(--dj-panel-border, rgba(242, 182, 50, 0.28));
+  border-radius: var(--dj-radius-md, 8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.dj-body .btn-primary,
+.dj-body .start-btn {
+  background: var(--dj-red, #e84338);
+  border-color: var(--dj-amber, #f2b632);
+  color: #fff8ea;
+}
+
+.dj-body .setting-btn.active {
+  background: rgba(242, 182, 50, 0.2);
+  border-color: var(--dj-amber, #f2b632);
+  color: var(--dj-ink, #f4ebd9);
+}
+
+.dj-body .qr-code-wrapper,
+.dj-body .qr-lightbox-wrapper {
+  background: #ffffff;
+  position: relative;
+  z-index: 2;
+}
+
+.dj-ww-theme-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.dj-ww-theme-btn {
+  font-size: 0.72rem;
+  padding: 5px 10px;
+}
+
+.dj-ww-theme-btn.active {
+  border-color: var(--dj-amber, #f2b632);
+  color: var(--dj-amber, #f2b632);
+}
+
+.dj-body[data-theme="pixel"] .glass-panel,
+.dj-body[data-theme="pixel"] .setting-btn,
+.dj-body[data-theme="pixel"] .start-btn {
+  border-radius: 2px;
+}

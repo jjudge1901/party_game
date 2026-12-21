@@ -79,7 +79,7 @@ const ROUND_TYPES = [
   { id: 'blitz', name: 'Blitz', description: 'Speed round! 10 rapid-fire questions in 60 seconds. Most correct answers wins!' },
   { id: 'closeCall', name: 'Close Call', description: 'All 5 answers are correct — but pick the BEST one for maximum points!' },
   { id: 'grabBag', name: 'Grab Bag', description: '16 answers shown, only 8 are correct. Pick carefully — wrong picks eliminate you!' },
-  { id: 'switchagories', name: 'Switchagories', description: 'Choose the category! Double points if you ace your own pick.' },
+  { id: 'switchagories', name: 'Double J Pick', description: 'Choose the category! Double points if you ace your own pick.' },
   { id: 'steal', name: 'Steal', description: 'Got it wrong? Others can buzz in and steal your points!' },
 ];
 

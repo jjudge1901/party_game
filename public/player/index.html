@@ -6,12 +6,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  <title>Wedge Wars — Player</title>
+  <title>Double J's Arcade — Wedge Wars Player</title>
   <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/shared/doublejs-theme.css">
   <link rel="stylesheet" href="/player/player.css">
   <link rel="stylesheet" href="/shared/visual-polish.css">
 </head>
-<body>
+<body class="dj-body" data-theme="analog">
 
   <!-- ─── Timer Bar (fixed at top, visible during questions) ─── -->
   <div id="timerBar" class="timer-bar hidden">
@@ -356,7 +357,7 @@
         <p class="game-over__score-label">Final Score</p>
 
         <div id="gameOverWedges" class="game-over__wedges">
-          <!-- Small wedge indicators -->
+          <!-- 6-slice circular wedge pie -->
         </div>
 
         <div id="gameOverAwards" class="game-over__awards">

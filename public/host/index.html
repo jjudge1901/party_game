@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Double J's Arcade Wedge Wars — Host Display</title>
+  <title>Double J's Arcade — Wedge Wars TV</title>
   <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/shared/doublejs-theme.css">
   <link rel="stylesheet" href="/host/host.css">
   <link rel="stylesheet" href="/shared/visual-polish.css">
 </head>
-<body>
+<body class="dj-body" data-theme="analog">
 
   <!-- ══════════════════════════════════════════════════════════
        CONFETTI CANVAS OVERLAY
@@ -53,6 +54,11 @@
       <div class="lobby-header">
         <h1 class="game-title" id="lobbyTitle">Double J's Arcade<br><span class="title-accent" id="lobbyTitleAccent">Wedge Wars</span></h1>
         <p class="game-subtitle" id="lobbySubtitle">🎯 The Ultimate Trivia Showdown</p>
+        <div class="dj-ww-theme-bar" role="group" aria-label="Arcade cabinet style">
+          <button type="button" id="wwThemeAnalogBtn" class="dj-hud-pill dj-ww-theme-btn active" data-dj-theme="analog">STYLE A · ANALOG</button>
+          <button type="button" id="wwThemePixelBtn" class="dj-hud-pill dj-ww-theme-btn" data-dj-theme="pixel">STYLE B · 16-BIT</button>
+          <button type="button" id="wwLiteModeBtn" class="dj-hud-pill dj-ww-theme-btn" aria-pressed="false">LITE MODE</button>
+        </div>
       </div>
 
       <div class="lobby-body">

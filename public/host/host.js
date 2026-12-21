@@ -804,7 +804,7 @@
       setQuestionStatusBanner(
         bonusNames.length > 0
           ? '⚡ 2× Bonus Category for: ' + bonusNames.join(', ')
-          : '🔄 Switchagories — Standard points for everyone this question!',
+          : '🔄 Double J Pick — Standard points for everyone this question!',
         bonusNames.length > 0 ? 'bonus' : ''
       );
     } else if (type === 'switchagories' && data.phase === 'categoryPick') {
@@ -819,7 +819,7 @@
     const catBadge = $('#questionCategory');
     if (data.phase === 'categoryPick') {
       catBadge.className = 'category-badge';
-      catBadge.textContent = '🔀 Switchagories';
+      catBadge.textContent = '🔀 Double J Pick';
     } else if (categoryId) {
       const cat = getCategoryById(categoryId);
       catBadge.className = 'category-badge ' + cat.id;
@@ -2171,13 +2171,16 @@
   // ════════════════════════════════════════════════════════════
 
   function initLobbyControls() {
-    // Round count buttons
+    // Round count buttons (odd [3, 5, 7] rounds only)
+    const ALLOWED_WW_ROUNDS = [3, 5, 7];
     const roundBtns = $$('#roundCountButtons .setting-btn');
     roundBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
+        const parsed = parseInt(btn.getAttribute('data-value'), 10);
+        const safeRounds = ALLOWED_WW_ROUNDS.includes(parsed) ? parsed : 5;
         roundBtns.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        state.settings.rounds = parseInt(btn.getAttribute('data-value'), 10);
+        state.settings.rounds = safeRounds;
         updateEstimatedDuration();
       });
     });
@@ -2515,7 +2518,48 @@
   // INIT
   // ════════════════════════════════════════════════════════════
 
+  function initDoubleJTheme() {
+    let savedTheme = 'analog';
+    let savedLite = false;
+    try {
+      const rawTheme = window.localStorage.getItem('dj_theme');
+      if (rawTheme === 'pixel' || rawTheme === 'analog') savedTheme = rawTheme;
+      savedLite = window.localStorage.getItem('dj_lite') === 'true';
+    } catch {
+      // Ignore storage access restrictions
+    }
+
+    const analogBtn = $('#wwThemeAnalogBtn');
+    const pixelBtn = $('#wwThemePixelBtn');
+    const liteBtn = $('#wwLiteModeBtn');
+
+    function applyTheme(theme, lite) {
+      const cleanTheme = theme === 'pixel' ? 'pixel' : 'analog';
+      const cleanLite = Boolean(lite);
+      document.body.dataset.theme = cleanTheme;
+      document.body.dataset.lite = cleanLite ? 'true' : 'false';
+      if (analogBtn) analogBtn.classList.toggle('active', cleanTheme === 'analog');
+      if (pixelBtn) pixelBtn.classList.toggle('active', cleanTheme === 'pixel');
+      if (liteBtn) {
+        liteBtn.classList.toggle('active', cleanLite);
+        liteBtn.setAttribute('aria-pressed', cleanLite ? 'true' : 'false');
+      }
+      try {
+        window.localStorage.setItem('dj_theme', cleanTheme);
+        window.localStorage.setItem('dj_lite', cleanLite ? 'true' : 'false');
+      } catch {
+        // Ignore storage access restrictions
+      }
+    }
+
+    applyTheme(savedTheme, savedLite);
+    if (analogBtn) analogBtn.addEventListener('click', () => applyTheme('analog', document.body.dataset.lite === 'true'));
+    if (pixelBtn) pixelBtn.addEventListener('click', () => applyTheme('pixel', document.body.dataset.lite === 'true'));
+    if (liteBtn) liteBtn.addEventListener('click', () => applyTheme(document.body.dataset.theme, document.body.dataset.lite !== 'true'));
+  }
+
   function init() {
+    initDoubleJTheme();
     Confetti.init();
     connectSocket();
     initLobbyControls();

@@ -65,7 +65,22 @@
   // ════════════════════════════════════════════════════════════
   // INIT
   // ════════════════════════════════════════════════════════════
+  function applyDoubleJTheme() {
+    var savedTheme = 'analog';
+    var savedLite = false;
+    try {
+      var rawTheme = window.localStorage.getItem('dj_theme');
+      if (rawTheme === 'pixel' || rawTheme === 'analog') savedTheme = rawTheme;
+      savedLite = window.localStorage.getItem('dj_lite') === 'true';
+    } catch (_err) {
+      // Ignore storage access restrictions
+    }
+    document.body.dataset.theme = savedTheme;
+    document.body.dataset.lite = savedLite ? 'true' : 'false';
+  }
+
   function init() {
+    applyDoubleJTheme();
     cacheDom();
     buildEmojiGrid();
     bindJoinEvents();
@@ -1611,7 +1626,7 @@
 
     dom.categoryBadge.className = 'category-badge';
     dom.categoryBadge.textContent = '🔄 Pick a Category';
-    dom.roundTypeBadge.textContent = 'Switchagories';
+    dom.roundTypeBadge.textContent = 'Double J Pick';
     dom.questionCounter.classList.add('hidden');
     setQuestionPhoneBanner('Pick your favorite category for 2× bonus points!', 'bonus');
     dom.questionText.textContent = data.question || 'Choose a category for your question!';
@@ -1918,7 +1933,7 @@
     var score = data.score != null ? data.score : state.score;
     animateCounter(dom.gameOverScore, score);
 
-    // Wedges display
+    // Wedges display (6-slice circular SVG pie only)
     if (data.hideWedges) {
       dom.gameOverWedges.innerHTML = '';
       dom.gameOverWedges.classList.add('hidden');
@@ -1926,17 +1941,48 @@
       dom.gameOverWedges.classList.remove('hidden');
       var wedges = data.wedges || state.wedges;
       dom.gameOverWedges.innerHTML = '';
-      var catIds = ['geo', 'ent', 'hist', 'art', 'sci', 'sport'];
-      for (var i = 0; i < catIds.length; i++) {
-        var dot = document.createElement('div');
-        dot.className = 'game-over__wedge-dot';
-        if (wedges[catIds[i]]) {
-          dot.classList.add('game-over__wedge-dot--earned');
-          dot.style.background = catColorMap[catIds[i]];
-          dot.textContent = catEmojiMap[catIds[i]];
-        }
-        dom.gameOverWedges.appendChild(dot);
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var pieSvg = document.createElementNS(svgNS, 'svg');
+      pieSvg.setAttribute('viewBox', '0 0 100 100');
+      pieSvg.setAttribute('class', 'game-over__wedge-pie');
+      pieSvg.setAttribute('aria-label', 'Earned wedges pie');
+
+      var outerRing = document.createElementNS(svgNS, 'circle');
+      outerRing.setAttribute('cx', '50');
+      outerRing.setAttribute('cy', '50');
+      outerRing.setAttribute('r', '46');
+      outerRing.setAttribute('fill', 'none');
+      outerRing.setAttribute('stroke', 'rgba(255,255,255,0.18)');
+      outerRing.setAttribute('stroke-width', '2');
+      pieSvg.appendChild(outerRing);
+
+      var sliceDefs = [
+        { id: 'geo',   d: 'M50,50 L50,4 A46,46 0 0,1 89.84,27 Z' },
+        { id: 'ent',   d: 'M50,50 L89.84,27 A46,46 0 0,1 89.84,73 Z' },
+        { id: 'hist',  d: 'M50,50 L89.84,73 A46,46 0 0,1 50,96 Z' },
+        { id: 'art',   d: 'M50,50 L50,96 A46,46 0 0,1 10.16,73 Z' },
+        { id: 'sci',   d: 'M50,50 L10.16,73 A46,46 0 0,1 10.16,27 Z' },
+        { id: 'sport', d: 'M50,50 L10.16,27 A46,46 0 0,1 50,4 Z' },
+      ];
+      for (var i = 0; i < sliceDefs.length; i++) {
+        var slice = document.createElementNS(svgNS, 'path');
+        slice.setAttribute('d', sliceDefs[i].d);
+        slice.setAttribute('fill', wedges[sliceDefs[i].id] ? catColorMap[sliceDefs[i].id] : 'rgba(255,255,255,0.05)');
+        slice.setAttribute('stroke', 'rgba(255,255,255,0.16)');
+        slice.setAttribute('stroke-width', '1');
+        pieSvg.appendChild(slice);
       }
+
+      var hub = document.createElementNS(svgNS, 'circle');
+      hub.setAttribute('cx', '50');
+      hub.setAttribute('cy', '50');
+      hub.setAttribute('r', '9');
+      hub.setAttribute('fill', 'var(--dj-panel-bg, #181412)');
+      hub.setAttribute('stroke', 'rgba(255,255,255,0.2)');
+      hub.setAttribute('stroke-width', '1.5');
+      pieSvg.appendChild(hub);
+
+      dom.gameOverWedges.appendChild(pieSvg);
     }
 
     // Awards
