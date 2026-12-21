@@ -250,6 +250,11 @@
         scheduleDemoRender(false, true);
       });
 
+      phoneSocket.on('connect_error', () => {
+        if (seq !== state.sessionSeq) return;
+        showDemoError('Phone controller connection to server failed.');
+      });
+
       phoneSocket.once('connect', () => {
         if (seq !== state.sessionSeq) return;
         phoneSocket.emit(ARCADE_EVENTS.JOIN_ROOM, {
@@ -312,6 +317,7 @@
     if (state.tvSocket && state.tvSocket.connected) {
       const seq = ++state.sessionSeq;
       if (state.phoneSocket) {
+        if (typeof state.phoneSocket.removeAllListeners === 'function') state.phoneSocket.removeAllListeners();
         state.phoneSocket.disconnect();
         state.phoneSocket = null;
       }

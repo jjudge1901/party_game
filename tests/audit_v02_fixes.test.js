@@ -352,3 +352,11 @@ test('C19: public/sw.js wraps cache.put in event.waitUntil with rejection catch'
   assert.match(swSrc, /caches\.open\(CACHE_NAME\)\.then\(\(cache\)\s*=>\s*cache\.put\(cacheKey,\s*clone\)\)\.catch\(/);
   assert.ok(swSrc.includes('event.waitUntil(cacheWrite)'));
 });
+
+test('C21: demo.js handles phoneSocket connect_error and removes listeners in reconfigureDemoSession', () => {
+  const demoSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'demo.js'), 'utf8');
+  assert.ok(demoSrc.includes("phoneSocket.on('connect_error'"), 'phoneSocket must handle connect_error');
+  const reconfIdx = demoSrc.indexOf('function reconfigureDemoSession');
+  const block = demoSrc.slice(reconfIdx, reconfIdx + 300);
+  assert.ok(block.includes('removeAllListeners'), 'reconfigureDemoSession must detach phoneSocket listeners');
+});
