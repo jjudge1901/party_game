@@ -56,6 +56,43 @@ function getSocketById(namespace, socketId) {
   return namespace.sockets[socketId] || null;
 }
 
+function filterAgeGatedPool(pool, { room, allowSpicy }) {
+  return pool.filter((item) => {
+    const isItemSpicy = Array.isArray(item.modifiers) && item.modifiers.includes('spicy_18');
+    if (isItemSpicy && !allowSpicy) return false;
+    if (allowSpicy) return isItemSpicy;
+    const tierMatch = Array.isArray(item.tiers) && item.tiers.includes(room.tier);
+    const modMatch = Array.isArray(item.modifiers) && item.modifiers.includes(room.modifier);
+    return tierMatch && modMatch;
+  });
+}
+
+function selectAgeGatedItems(pool, { room, count, usedIds, db }) {
+  const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+  const eligible = filterAgeGatedPool(pool, { room, allowSpicy });
+  if (eligible.length < count && !allowSpicy) {
+    const fallback = pool.filter((p) => {
+      const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
+      return !isPromptSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
+    });
+    const existingIds = new Set(eligible.map((p) => p.id));
+    for (const p of fallback) {
+      if (!existingIds.has(p.id)) eligible.push(p);
+    }
+  }
+  const unseen = eligible.filter((p) => !usedIds.has(p.id));
+  let selected = shuffleArray(unseen).slice(0, count);
+  if (selected.length < count) {
+    if (db && room.hostId && unseen.length === 0) {
+      db.clearUsedPrompts(room.hostId, room.gameId);
+    }
+    const chosenIds = new Set(selected.map((p) => p.id));
+    const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
+    selected = selected.concat(remainder.slice(0, count - selected.length));
+  }
+  return selected;
+}
+
 function createWouldYouRatherPlugin(packPath) {
   const prompts = loadWouldYouRatherPack(packPath);
   return {
@@ -65,36 +102,7 @@ function createWouldYouRatherPlugin(packPath) {
     allowedHostActions: HOST_ACTION_TYPES,
     sanitizeMode: (mode) => (mode === 'predict_spotlight' ? 'predict_spotlight' : 'split_vote'),
     selectItems({ room, count, usedIds, db }) {
-      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
-      const eligible = prompts.filter((p) => {
-        const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-        if (isPromptSpicy && !allowSpicy) return false;
-        if (allowSpicy) return isPromptSpicy;
-        const tierMatch = Array.isArray(p.tiers) && p.tiers.includes(room.tier);
-        const modMatch = Array.isArray(p.modifiers) && p.modifiers.includes(room.modifier);
-        return tierMatch && modMatch;
-      });
-      if (eligible.length < count && !allowSpicy) {
-        const fallback = prompts.filter((p) => {
-          const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-          return !isPromptSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
-        });
-        const existingIds = new Set(eligible.map((p) => p.id));
-        for (const p of fallback) {
-          if (!existingIds.has(p.id)) eligible.push(p);
-        }
-      }
-      const unseen = eligible.filter((p) => !usedIds.has(p.id));
-      let selected = shuffleArray(unseen).slice(0, count);
-      if (selected.length < count) {
-        if (db && room.hostId && unseen.length === 0) {
-          db.clearUsedPrompts(room.hostId, room.gameId);
-        }
-        const chosenIds = new Set(selected.map((p) => p.id));
-        const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
-        selected = selected.concat(remainder.slice(0, count - selected.length));
-      }
-      return selected;
+      return selectAgeGatedItems(prompts, { room, count, usedIds, db });
     },
     createGameState({ seats, items, room, voteDurationMs }) {
       return wouldYouRather.createInitialState({
@@ -113,18 +121,6 @@ function createWouldYouRatherPlugin(packPath) {
 
 const OOC_PLAYER_ACTIONS = new Set(['SUBMIT_CARDS', 'PICK_WINNER', 'VOTE_ENTRY']);
 
-function filterAgeGatedPool(pool, { room, allowSpicy }) {
-  const eligible = pool.filter((item) => {
-    const isItemSpicy = Array.isArray(item.modifiers) && item.modifiers.includes('spicy_18');
-    if (isItemSpicy && !allowSpicy) return false;
-    if (allowSpicy) return isItemSpicy;
-    const tierMatch = Array.isArray(item.tiers) && item.tiers.includes(room.tier);
-    const modMatch = Array.isArray(item.modifiers) && item.modifiers.includes(room.modifier);
-    return tierMatch && modMatch;
-  });
-  return eligible;
-}
-
 function createOutOfContextPlugin(packPath) {
   const pack = loadFillInBlankPack(packPath);
   return {
@@ -134,29 +130,7 @@ function createOutOfContextPlugin(packPath) {
     allowedHostActions: HOST_ACTION_TYPES,
     sanitizeMode: (mode) => (mode === 'crowd_vote' ? 'crowd_vote' : 'judge_pick'),
     selectItems({ room, count, usedIds, db }) {
-      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
-      const eligible = filterAgeGatedPool(pack.prompts, { room, allowSpicy });
-      if (eligible.length < count && !allowSpicy) {
-        const fallback = pack.prompts.filter((p) => {
-          const isPromptSpicy = Array.isArray(p.modifiers) && p.modifiers.includes('spicy_18');
-          return !isPromptSpicy && Array.isArray(p.tiers) && p.tiers.includes(room.tier);
-        });
-        const existingIds = new Set(eligible.map((p) => p.id));
-        for (const p of fallback) {
-          if (!existingIds.has(p.id)) eligible.push(p);
-        }
-      }
-      const unseen = eligible.filter((p) => !usedIds.has(p.id));
-      let selected = shuffleArray(unseen).slice(0, count);
-      if (selected.length < count) {
-        if (db && room.hostId && unseen.length === 0) {
-          db.clearUsedPrompts(room.hostId, room.gameId);
-        }
-        const chosenIds = new Set(selected.map((p) => p.id));
-        const remainder = shuffleArray(eligible.filter((p) => !chosenIds.has(p.id)));
-        selected = selected.concat(remainder.slice(0, count - selected.length));
-      }
-      return selected;
+      return selectAgeGatedItems(pack.prompts, { room, count, usedIds, db });
     },
     createGameState({ seats, items, room, voteDurationMs }) {
       const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, seats);
