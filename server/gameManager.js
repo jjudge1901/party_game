@@ -547,6 +547,7 @@ class GameManager {
       });
       return;
     }
+    if (!readyRound) { this.returnToLobby(); this._emitError(`Missing round data for Round ${this.currentRound + 1}`); return; }
 
     this.state = GAME_STATES.ROUND_INTRO;
     this.currentQuestionIndex = 0;
