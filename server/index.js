@@ -56,8 +56,14 @@ function sendLegacyPage(res, ...relParts) {
 // Block legacy /host and /player static trees in cloud mode before express.static
 app.use((req, res, next) => {
   if (!auth.isCloudMode()) return next();
-  if (req.path === '/host' || req.path === '/host/') return res.redirect('/arcade');
-  if (/^\/(host|player)(\/|$)/.test(req.path)) return sendLegacyPage(res);
+  let normalizedPath;
+  try {
+    normalizedPath = decodeURIComponent(req.path).toLowerCase();
+  } catch {
+    return res.status(400).type('text/plain').send('Bad request path.');
+  }
+  if (normalizedPath === '/host' || normalizedPath === '/host/') return res.redirect('/arcade');
+  if (/^\/(host|player)(\/|$)/.test(normalizedPath)) return sendLegacyPage(res);
   return next();
 });
 
