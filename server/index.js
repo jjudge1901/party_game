@@ -62,7 +62,8 @@ app.use((req, res, next) => {
   return next();
 });
 
-// Serve static files from /public
+// Serve static files from /public (long cache for immutable arcade artwork; default maxAge:0 for sw.js & HTML)
+app.use('/assets/arcade', express.static(path.join(__dirname, '..', 'public', 'assets', 'arcade'), { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Route "/" → /arcade in cloud mode, or player join page on LAN

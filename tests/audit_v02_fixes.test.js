@@ -390,3 +390,8 @@ test('P16: doublejs-theme.css resets will-change: auto on .dj-stage-camera in LI
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'doublejs-theme.css'), 'utf8');
   assert.ok(css.includes('will-change: auto'), 'LITE MODE / reduced-motion should release will-change GPU layer');
 });
+
+test('P17: server/index.js configures long-lived cache headers for /assets/arcade static images', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
+  assert.ok(src.includes("'/assets/arcade'") && src.includes("maxAge: '7d'"), 'Static arcade assets should set cache maxAge');
+});
