@@ -136,9 +136,21 @@ function isLoopbackAddress(addr) {
   return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 }
 
+function resolveHostToken(socket, suppliedToken) {
+  if (suppliedToken !== undefined) return suppliedToken;
+  if (socket && socket.handshake && socket.handshake.auth && socket.handshake.auth.hostToken) {
+    return socket.handshake.auth.hostToken;
+  }
+  return socket && socket.handshake && socket.handshake.query ? socket.handshake.query.hostToken : undefined;
+}
+
+function hasValidHostToken(socket, suppliedToken) {
+  const token = resolveHostToken(socket, suppliedToken);
+  return typeof token === 'string' && token.length > 0 && auth.constantTimeEquals(token, HOST_TOKEN);
+}
+
 function isAuthorizedHostSocket(socket, suppliedToken) {
-  const token = suppliedToken !== undefined ? suppliedToken : (socket.handshake && socket.handshake.query && socket.handshake.query.hostToken);
-  if (typeof token === 'string' && token.length > 0 && auth.constantTimeEquals(token, HOST_TOKEN)) return true;
+  if (hasValidHostToken(socket, suppliedToken)) return true;
   // Layer 4: Cloud Loopback Kill-Switch disables auto-host elevation behind reverse proxies
   if (auth.isCloudMode()) return false;
   const addr = socket.handshake && socket.handshake.address;
@@ -197,7 +209,7 @@ function registerHostSocket(socket, mode, suppliedToken) {
     socket.emit(EVENTS.GAME_ERROR, { message: 'Host access requires localhost or valid host token' });
     return;
   }
-  if (gameManager.hostSocket && gameManager.hostSocket !== socket && suppliedToken !== HOST_TOKEN && !isLoopbackAddress(socket.handshake && socket.handshake.address)) {
+  if (gameManager.hostSocket && gameManager.hostSocket !== socket && !hasValidHostToken(socket, suppliedToken) && !isLoopbackAddress(socket.handshake && socket.handshake.address)) {
     socket.emit(EVENTS.GAME_ERROR, { message: 'Host already connected' });
     return;
   }
