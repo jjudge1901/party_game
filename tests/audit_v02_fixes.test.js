@@ -395,3 +395,10 @@ test('P17: server/index.js configures long-lived cache headers for /assets/arcad
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'index.js'), 'utf8');
   assert.ok(src.includes("'/assets/arcade'") && src.includes("maxAge: '7d'"), 'Static arcade assets should set cache maxAge');
 });
+
+test('S21: demoSandbox uses arcadeConfig.sanitizeRounds and arcade.js deduplicates sessionStorage wrappers', () => {
+  const demoSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'engine', 'demoSandbox.js'), 'utf8');
+  const arcadeSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  assert.ok(demoSrc.includes('sanitizeRounds'), 'demoSandbox should use arcadeConfig.sanitizeRounds for odd [3,5,7] rounds');
+  assert.ok(arcadeSrc.includes('function readSessionJson('), 'arcade.js should deduplicate sessionStorage helpers');
+});
