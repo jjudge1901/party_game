@@ -6,6 +6,7 @@ const fs = require('node:fs');
 
 const { createRoomManager } = require('../server/engine/roomManager');
 const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
+const { createArcadeDb } = require('../server/db');
 const auth = require('../server/auth');
 
 function makeMockSocket(id) {
@@ -240,5 +241,20 @@ test('P11: GET /api/packs/:file caches raw and stripped JSON in memory after fir
     assert.equal(readCalls, 1, 'Second request for same pack should serve from in-memory cache');
   } finally {
     fs.promises.readFile = origRead;
+  }
+});
+
+test('P12: db.markPromptsUsed deduplicates repeated (host_id, game_id, prompt_id) rows', () => {
+  const arcadeDb = createArcadeDb(':memory:');
+  try {
+    const host = arcadeDb.createHost('p12host', 'hash');
+    arcadeDb.markPromptsUsed(host.id, 'dont_say_it', ['dsi_001', 'dsi_002', 'dsi_003']);
+    arcadeDb.markPromptsUsed(host.id, 'dont_say_it', ['dsi_002', 'dsi_003', 'dsi_004']);
+    arcadeDb.markPromptsUsed(host.id, 'dont_say_it', ['dsi_002', 'dsi_003', 'dsi_004']);
+    const recent = arcadeDb.getUsedPromptIds(host.id, 'dont_say_it', 4);
+    assert.equal(recent.size, 4, 'Duplicate rows must not crowd out distinct prompt IDs within LIMIT');
+    assert.equal(recent.has('dsi_001'), true);
+  } finally {
+    arcadeDb.close();
   }
 });

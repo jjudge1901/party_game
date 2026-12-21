@@ -100,6 +100,9 @@ function createArcadeDb(customPath, options = {}) {
     CREATE INDEX IF NOT EXISTS idx_profiles_host ON profiles(host_id);
     CREATE INDEX IF NOT EXISTS idx_synced_games_host ON synced_games(host_id);
     CREATE INDEX IF NOT EXISTS idx_used_prompts_host_game ON used_prompts(host_id, game_id);
+    DELETE FROM used_prompts
+      WHERE id NOT IN (SELECT MAX(id) FROM used_prompts GROUP BY host_id, game_id, prompt_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_used_prompts_unique ON used_prompts(host_id, game_id, prompt_id);
   `);
 
   // L4 migration: upgrade legacy synced_games tables that had a global client_game_uuid UNIQUE constraint
@@ -170,7 +173,7 @@ function createArcadeDb(customPath, options = {}) {
       'INSERT INTO synced_games (host_id, client_game_uuid, game_id, summary_json, synced_at) VALUES (?, ?, ?, ?, ?)'
     ),
     insertUsedPrompt: db.prepare(
-      'INSERT INTO used_prompts (host_id, game_id, prompt_id, used_at) VALUES (?, ?, ?, ?)'
+      'INSERT OR REPLACE INTO used_prompts (host_id, game_id, prompt_id, used_at) VALUES (?, ?, ?, ?)'
     ),
     listUsedPrompts: db.prepare(
       'SELECT prompt_id FROM used_prompts WHERE host_id = ? AND game_id = ? ORDER BY id DESC LIMIT ?'
