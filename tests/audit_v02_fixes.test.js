@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const { createRoomManager } = require('../server/engine/roomManager');
 const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
+const { registerArcadeSocket } = require('../server/sockets/arcadeSocket');
 const { createArcadeDb } = require('../server/db');
 const auth = require('../server/auth');
 
@@ -289,4 +290,44 @@ test('S17: arcade.js uses declarative GAME_UI_REGISTRY for game modes and timer 
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
   assert.ok(src.includes('const GAME_UI_REGISTRY = Object.freeze('), 'arcade.js should define GAME_UI_REGISTRY');
   assert.equal((src.match(/gameId === 'dont_say_it'/g) || []).length <= 2, true, 'Scattered dont_say_it checks should be consolidated into GAME_UI_REGISTRY');
+});
+
+test('X14: revoked session cookie blocks UPDATE_ROOM_CONFIG, START_GAME, and HOST_ACTION on already-open socket', () => {
+  const handlers = {};
+  const secret = 'test-secret-key-for-x14-testing-only';
+  const token = auth.signSessionToken({ hostId: 1, username: 'host' }, secret);
+  const revocations = auth.createSessionRevocationStore();
+  let called = 0;
+  const fakeSocket = {
+    id: 'sock-x14',
+    handshake: { headers: { cookie: `${auth.SESSION_COOKIE_NAME}=${token}` }, address: '127.0.0.1' },
+    on(ev, fn) { handlers[ev] = fn; },
+    emit() {},
+  };
+  const fakeNs = { on(ev, fn) { if (ev === 'connection') fn(fakeSocket); } };
+  registerArcadeSocket(fakeNs, {
+    auth,
+    arcadeDb: { getHostById: () => ({ id: 1, username: 'host' }) },
+    roomManager: {
+      updateRoomConfig: () => { called += 1; return { ok: true }; },
+      startGame: () => { called += 1; return { ok: true }; },
+      applyHostAction: () => { called += 1; return { ok: true }; },
+      handleDisconnect: () => {},
+    },
+    demoSandbox: { handleHostDisconnect: () => {}, isDemoRoom: () => false },
+    sessionSecret: secret,
+    sessionRevocations: revocations,
+    joinRateLimiter: auth.createRateLimiter({ max: 10, windowMs: 60000 }),
+    isLoopbackAddress: () => true,
+  });
+
+  revocations.revoke(token, Date.now() + 60000);
+  let ack1; let ack2; let ack3;
+  handlers['arcade:updateRoomConfig']({ roomCode: 'ABCD' }, (r) => { ack1 = r; });
+  handlers['arcade:startGame']({ roomCode: 'ABCD' }, (r) => { ack2 = r; });
+  handlers['arcade:hostAction']({ roomCode: 'ABCD', action: { type: 'END_GAME' } }, (r) => { ack3 = r; });
+  assert.equal(ack1.ok, false);
+  assert.equal(ack2.ok, false);
+  assert.equal(ack3.ok, false);
+  assert.equal(called, 0, 'Revoked session must block host actions on already-open socket');
 });

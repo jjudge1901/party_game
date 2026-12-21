@@ -42,6 +42,16 @@ function registerArcadeSocket(arcadeNamespace, {
     const sessionToken = cookies[auth.SESSION_COOKIE_NAME];
     const isLocalLanHost = !auth.isCloudMode() && isLoopbackAddress(socket.handshake && socket.handshake.address);
 
+    function isSessionRevoked() {
+      return Boolean(sessionToken && sessionRevocations && sessionRevocations.isRevoked(sessionToken));
+    }
+
+    function rejectRevokedHost(reply) {
+      const err = { ok: false, code: 'HOST_AUTH_REQUIRED', error: 'Your host session was signed out. Sign in again to continue.' };
+      socket.emit(ARCADE_EVENTS.ERROR, err);
+      return reply(err);
+    }
+
     function resolveHostUser() {
       if (!sessionToken) return null;
       if (sessionRevocations && sessionRevocations.isRevoked(sessionToken)) return null;
@@ -100,6 +110,7 @@ function registerArcadeSocket(arcadeNamespace, {
 
     safeArcadeOn(socket, ARCADE_EVENTS.UPDATE_ROOM_CONFIG, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      if (isSessionRevoked()) return rejectRevokedHost(reply);
       const cfg = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.updateRoomConfig({
         socketId: socket.id,
@@ -182,6 +193,7 @@ function registerArcadeSocket(arcadeNamespace, {
 
     safeArcadeOn(socket, ARCADE_EVENTS.START_GAME, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      if (isSessionRevoked()) return rejectRevokedHost(reply);
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.startGame({ socketId: socket.id, roomCode: data.roomCode });
       if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
@@ -203,6 +215,7 @@ function registerArcadeSocket(arcadeNamespace, {
 
     safeArcadeOn(socket, ARCADE_EVENTS.HOST_ACTION, (payload, ack) => {
       const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      if (isSessionRevoked()) return rejectRevokedHost(reply);
       const data = (payload && typeof payload === 'object') ? payload : {};
       const result = roomManager.applyHostAction({
         socketId: socket.id,
