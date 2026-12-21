@@ -277,3 +277,10 @@ test('S19: dontSayItRenderer uses game-agnostic ArcadeConfig helpers instead of 
   assert.equal(dsiSrc.includes("require('./wyrRenderer')"), false);
   assert.equal(dsiSrc.includes('root.WyrRenderer'), false);
 });
+
+test('S18: built-in game plugin factories live in server/engine/arcadePlugins.js outside roomManager.js', () => {
+  const { createDefaultPlugins } = require('../server/engine/arcadePlugins');
+  const plugins = createDefaultPlugins();
+  assert.equal(typeof plugins.would_you_rather.selectItems, 'function');
+  assert.equal(typeof plugins.dont_say_it.selectItems, 'function');
+});
