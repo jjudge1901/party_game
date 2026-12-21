@@ -159,6 +159,7 @@
   });
 
   const ALLOWED_ROUNDS = Object.freeze([3, 5, 7]);
+  const JOIN_ROUTE_REGEX = /^\/join\/([a-zA-Z]{4})\/?$/;
 
   function sanitizeRounds(value, fallback = 5) {
     const n = Number(value);
@@ -267,6 +268,7 @@
   return {
     BRAND_LABELS,
     ALLOWED_ROUNDS,
+    JOIN_ROUTE_REGEX,
     sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,

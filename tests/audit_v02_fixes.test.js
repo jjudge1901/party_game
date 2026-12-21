@@ -415,3 +415,14 @@ test('S23: dontSayIt.projectPrivate uses shared base payload helper to avoid 6x 
   const body = src.slice(idx, endIdx);
   assert.ok(body.includes('const base = {'), 'projectPrivate should build shared base payload once');
 });
+
+test('S24: JOIN_ROUTE_REGEX is single-sourced in ArcadeConfig and reused by arcade.js and stageController.js', () => {
+  const arcadeConfig = require('../public/shared/arcade-config');
+  assert.ok(arcadeConfig.JOIN_ROUTE_REGEX instanceof RegExp);
+  assert.equal(arcadeConfig.JOIN_ROUTE_REGEX.test('/join/CHET'), true);
+  assert.equal(arcadeConfig.JOIN_ROUTE_REGEX.test('/arcade'), false);
+  const arcadeSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'arcade.js'), 'utf8');
+  const stageSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'stageController.js'), 'utf8');
+  assert.equal(/\/\^\\\/join\\\//.test(arcadeSrc), false, 'arcade.js should reuse JOIN_ROUTE_REGEX');
+  assert.equal(/\/\^\\\/join\\\//.test(stageSrc), false, 'stageController.js should reuse JOIN_ROUTE_REGEX');
+});

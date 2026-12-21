@@ -14,6 +14,7 @@
   const stageMod = window.ArcadeStage || null;
   const {
     BRAND_LABELS,
+    JOIN_ROUTE_REGEX,
     sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
@@ -272,7 +273,7 @@
       pill.className = 'status-pill status-online';
 
       // Auto-reclaim host room or rejoin player seat after reconnect/reload
-      const isJoinRoute = /^\/join\/([a-zA-Z]{4})\/?$/.test(location.pathname);
+      const isJoinRoute = JOIN_ROUTE_REGEX.test(location.pathname);
       const savedHost = loadSavedHost();
       const savedSeat = loadSavedSeat();
       if (savedHost && (state.role === 'host' || (!state.role && !isJoinRoute))) {
@@ -964,7 +965,7 @@
   }
 
   function initFromRoute() {
-    const match = location.pathname.match(/^\/join\/([a-zA-Z]{4})\/?$/);
+    const match = location.pathname.match(JOIN_ROUTE_REGEX);
     if (match) {
       $('joinCodeInput').value = match[1].toUpperCase();
       switchEntryTab('join');

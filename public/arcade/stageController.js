@@ -6,15 +6,16 @@
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(root);
+    module.exports = factory(root, require('../shared/arcade-config'));
   } else {
-    root.ArcadeStage = factory(root);
+    root.ArcadeStage = factory(root, root.ArcadeConfig);
   }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (root, arcadeConfig) {
   'use strict';
 
   const THEME_KEY = 'dj_theme';
   const LITE_KEY = 'dj_lite';
+  const JOIN_ROUTE_REGEX = (arcadeConfig && arcadeConfig.JOIN_ROUTE_REGEX) || new RegExp('^/join/[a-zA-Z]{4}/?$');
   const STATES = Object.freeze({
     ENTRANCE: 'ENTRANCE',
     CABINET_WALKUP: 'CABINET_WALKUP',
@@ -72,7 +73,7 @@
   }
 
   function shouldBypassEntrance({ pathname = '', hash = '', hasSavedHost = false, hasSavedSeat = false } = {}) {
-    if (/^\/join\/[a-zA-Z]{4}\/?$/.test(pathname)) return true;
+    if (JOIN_ROUTE_REGEX.test(pathname)) return true;
     if (hasSavedHost || hasSavedSeat) return true;
     if (hash === '#host' || hash === '#join') return true;
     return false;
