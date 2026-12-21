@@ -30,6 +30,8 @@ function registerArcadeRoutes(app, {
   const arcadePublicDir = path.join(__dirname, '..', '..', 'public', 'arcade');
   const qrCache = new Map();
   const MAX_QR_CACHE = 64;
+  const packCache = new Map();
+  const MAX_PACK_CACHE = 16;
 
   // GameArcade HTML page routes
   app.get('/arcade', (_req, res) => res.sendFile(path.join(arcadePublicDir, 'index.html')));
@@ -209,31 +211,41 @@ function registerArcadeRoutes(app, {
     if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
       return res.status(400).json({ error: 'Invalid pack filename.' });
     }
-    const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
-    let raw;
-    try {
-      raw = await fs.promises.readFile(fullPath, 'utf8');
-    } catch (err) {
-      if (err && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'Pack not found.' });
+    let cached = packCache.get(fileName);
+    if (!cached) {
+      const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
+      let raw;
+      try {
+        raw = await fs.promises.readFile(fullPath, 'utf8');
+      } catch (err) {
+        if (err && err.code === 'ENOENT') {
+          return res.status(404).json({ error: 'Pack not found.' });
+        }
+        return res.status(500).json({ error: 'Failed to load content pack.' });
       }
-      return res.status(500).json({ error: 'Failed to load content pack.' });
+      try {
+        const parsed = JSON.parse(raw);
+        cached = { raw, strippedJson: JSON.stringify(stripSpicyFromPack(parsed)) };
+      } catch (err) {
+        console.error('[Arcade] Pack parse error:', err && err.message ? err.message : err);
+        return res.status(500).json({ error: 'Failed to load content pack.' });
+      }
+      if (packCache.size >= MAX_PACK_CACHE) {
+        const oldestKey = packCache.keys().next().value;
+        if (oldestKey !== undefined) packCache.delete(oldestKey);
+      }
+      packCache.set(fileName, cached);
     }
     const wantSpicy = req.query && req.query.includeSpicy === '1';
     const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
     if (allowSpicy) {
       res.setHeader('Cache-Control', 'private, no-store');
       res.type('application/json');
-      return res.send(raw);
+      return res.send(cached.raw);
     }
-    try {
-      const parsed = JSON.parse(raw);
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      return res.json(stripSpicyFromPack(parsed));
-    } catch (err) {
-      console.error('[Arcade] Pack parse error:', err && err.message ? err.message : err);
-      return res.status(500).json({ error: 'Failed to load content pack.' });
-    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('application/json');
+    return res.send(cached.strippedJson);
   });
 
   // Idempotent offline Car Mode stats sync (keyed per host by (host_id, client_game_uuid))
