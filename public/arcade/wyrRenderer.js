@@ -21,15 +21,20 @@
   function renderCountdownBadge(el, phaseEndsAt, now = Date.now()) {
     if (!el) return;
     if (typeof phaseEndsAt !== 'number' || !Number.isFinite(phaseEndsAt)) {
-      el.classList.add('hidden');
-      el.classList.remove('timer-urgent');
-      el.textContent = '';
+      if (el.textContent !== '') el.textContent = '';
+      if (!el.classList.contains || !el.classList.contains('hidden')) el.classList.add('hidden');
+      if (!el.classList.contains || el.classList.contains('timer-urgent')) el.classList.remove('timer-urgent');
       return;
     }
     const sec = Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
-    el.textContent = `⏱ ${sec}s`;
+    const nextText = `⏱ ${sec}s`;
+    const isUrgent = sec <= 5;
+    if (el.textContent === nextText && el.classList.contains && !el.classList.contains('hidden') && el.classList.contains('timer-urgent') === isUrgent) {
+      return;
+    }
+    el.textContent = nextText;
     el.classList.remove('hidden');
-    el.classList.toggle('timer-urgent', sec <= 5);
+    el.classList.toggle('timer-urgent', isUrgent);
   }
 
   function renderWyrBoard({ pub, mc, els, escapeHtml }) {
