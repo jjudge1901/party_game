@@ -3,16 +3,68 @@ project: partygame
 topic:   all-audit
 type:    review
 status:  active
-version: "01"
+version: "02"
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-20
 tool:    antigravity
-r_id:    R20
+r_id:    R15
 ---
 
-# party_game — Full Code Audit (`all` Lenses)
+# party_game — Full Code Audit (`all` Lenses · v02 at `531771f`)
 
 ### Summary
+All `268/268` automated tests (`npm test`), `4/4` content packs (`verify_packs.js`), and production dependency checks (`npm audit --omit=dev` → `found 0 vulnerabilities`) pass at commit `531771f` (`A4.1` + `T8`), with **0 High** findings and zero regressions across all `v01` fixes.
+Biggest risk: `2` Medium security/state issues in `server/engine/roomManager.js` let a mid-game kicked player rejoin using their unrevoked `reconnectToken` (`X12`) and let a single socket accumulate ghost seats or leak cross-room channel traffic by switching rooms without detaching its previous `socketToRoom` entry (`X13`), alongside `3` Medium crash-hygiene gaps (`C14`–`C16`), `2` suspected perf bottlenecks (`P11`–`P12`), and `4` structural growth smells (`S17`–`S20`).
+Recommended first fix: start with **`X12`** (revoke `seat.reconnectToken` + set `seat.kicked = true` on mid-game `KICK_SEAT` — Low risk), followed by **`X13`** and **`C14`–`C16`**.
+
+---
+
+### Coverage
+- **Test command & result:** `npm test` (`node --test tests/*.test.js`) → `tests 268 / pass 268 / fail 0` (`12396 ms`); `node scripts/verify_packs.js` → `PASS — 4 pack(s) verified with 0 errors`.
+- **Dependency CVE check:** `npm audit --omit=dev` → `found 0 vulnerabilities`.
+- **Read fully (32 files across 4 parallel read-only lens subagents):** `docs/partygame_tasks.md`, `docs/partygame_handoff.md`, `docs/partygame_all-audit_review.md`, `server/index.js`, `server/routes/arcadeRoutes.js`, `server/sockets/arcadeSocket.js`, `server/auth.js`, `server/httpSecurity.js`, `server/db.js`, `server/engine/roomManager.js`, `server/engine/demoSandbox.js`, `server/engine/lifelines.js`, `server/engine/wedgeWarsLifelineBridge.js`, `server/geminiClient.js`, `public/shared/arcade-config.js`, `public/shared/arcade-audio.js`, `public/shared/doublejs-theme.css`, `public/shared/games/dontSayIt.js`, `public/shared/games/wouldYouRather.js`, `public/shared/games/triviaCar.js`, `public/arcade/index.html`, `public/arcade/arcade.js`, `public/arcade/dontSayItRenderer.js`, `public/arcade/wyrRenderer.js`, `public/arcade/stageController.js`, `public/arcade/demo.html`, `public/arcade/demo.js`, `public/arcade/demo.css`, `public/arcade/car.html`, `public/arcade/carAudioEngine.js`, `public/arcade/carOfflineRunner.js`, `public/player/lifeline-bar.js`, `public/sw.js`, `Dockerfile`, `.dockerignore`, `docker-entrypoint.sh`, `render.yaml`, `fly.toml`, `.env.example`.
+- **Skimmed (targeted checks):** `public/arcade/arcade.css` (lines `1–1600`), `public/shared/socket-helpers.js` (`1–300`), `data/tabooPack.json`, `node_modules/engine.io/build/server.js:530-625`.
+- **Skipped:** `.env` (never read per `10_execution.md` §5), `server/imposterManager.js` & `server/imposterWords.js` (frozen per `R20`), legacy LAN-only Wedge Wars files (`server/gameManager.js`, `server/finalWager.js`, `server/questionGenerator.js`, `server/scoring.js`, `server/roundTypes/*`, `public/host/*`, `public/player/player.js` — earlier open items remain tracked in `docs/partygame_tasks.md`), `tests/*` (grepped for callers only).
+
+---
+
+### Findings (v02 — New Open Findings; `0` High, `11` Medium, `13` Low)
+
+| ID | Lens | Severity | Finding | Evidence | Risk if changed | Status |
+|---|---|---|---|---|---|---|
+| **X12** | security | **Medium** | Mid-game `KICK_SEAT` does not invalidate `seat.reconnectToken` or flag `seat.kicked`, allowing a kicked player to immediately rejoin an active game via `arcade:rejoinRoom` | `server/engine/roomManager.js:667-679, 851-857` | Low | Open |
+| **X13** | security / crash | **Medium** | `joinRoom`, `rejoinRoom`, `reclaimHost`, and `createRoom` do not detach an existing `socketToRoom` / Socket.IO room membership for `socket.id`, enabling single-socket ghost-seat lobby DoS, host clobber, and cross-room `PUBLIC_STATE`/`PRIVATE_STATE` leaks | `server/engine/roomManager.js:413-418, 611-651, 682-689, 728-735, 886-908` | Low | Open |
+| **C14** | crash | **Medium** | Uncaught synchronous throws inside `syncRoomTimer` and `scheduleBotVotes` `setTimeout` callbacks can terminate the Node.js process (no `try/catch` and no `uncaughtException` handler) | `server/engine/roomManager.js:224-234`; `server/engine/demoSandbox.js:88-102`; `server/index.js:8-11` | Low | Open |
+| **C15** | crash | **Medium** | Express 4 `async` route handlers call `arcadeDb` (`getHostByUsername` / `getAuthenticatedHost`) outside `try/catch`, causing unhandled Promise rejections & hanging HTTP requests on DB errors | `server/routes/arcadeRoutes.js:48, 80, 104, 206, 222, 272, 277` | Low | Open |
+| **C16** | crash | **Medium** | `RoomManager.startGame` lacks an active-game guard (`if (room.gameState)`) and an empty-item guard (`items.length === 0`), allowing duplicate-click mid-game resets or unhandled throws from `createInitialState` | `server/engine/roomManager.js:740-767`; `public/shared/games/dontSayIt.js:67-69`; `public/shared/games/wouldYouRather.js:60-62` | Low | Open |
+| **P11** | perf | **Medium** | *(suspected)* Uncached disk read, `JSON.parse`, `stripSpicyFromPack`, and JSON re-serialization on every `GET /api/packs/:file` | `server/routes/arcadeRoutes.js:206-235`; `public/sw.js:65-81` | Low | Open |
+| **P12** | perf | **Medium** | *(suspected)* Unbounded duplicate row growth in SQLite `used_prompts` on partial-exhaustion games (e.g., 36-card `tabooPack.json` drawing 30 cards) | `server/engine/roomManager.js:81-90, 268-270`; `server/db.js:92-103, 172-177` | Low | Open |
+| **S17** | structure | **Medium** | Monolithic `arcade.js` (`1,007` lines; `wireEvents` 272 lines, `renderHostRoom` 149 lines) scatters hardcoded `gameId === 'dont_say_it'` branches across 6 functions + 13 manual button bindings | `public/arcade/arcade.js:91-105, 190-204, 445-524, 582-592, 613-655, 681-952` | Medium | Open |
+| **S18** | structure | **Medium** | `createRoomManager` (`770`-line closure; `944` lines total) embeds game plugin factories, sync `fs.readFileSync` pack loaders, game-specific constructor params, 4× `spicy_18` checks, and duplicated player/bot action plumbing | `server/engine/roomManager.js:37-47, 102-152, 167, 448-450, 508-535, 593-635, 752-758, 770-822` | Medium | Open |
+| **S19** | structure | **Medium** | `dontSayItRenderer.js` imports sibling `wyrRenderer.js` solely for `renderCountdownBadge`; `arcade.js` calls `WyrRenderer` for generic timer & leaderboard rendering while `carOfflineRunner.js` duplicates leaderboard HTML | `public/arcade/dontSayItRenderer.js:8-19`; `public/arcade/arcade.js:223-224, 484`; `public/arcade/carOfflineRunner.js:372-374` | Low | Open |
+| **S20** | structure / crash | **Medium** | Bare `catch {}` blocks silently swallow errors without logging in `arcadeRoutes.js` (HTTP 500s), `arcade-audio.js`, and `arcade.js` (`rules/70_coding.md` §2) | `server/routes/arcadeRoutes.js:150, 232, 312`; `public/shared/arcade-audio.js:46, 55`; `public/arcade/arcade.js:715, 731, 756, 772` | Low | Open |
+| **X14** | security | **Low** | Revoked `arcade_session` cookies are not re-checked on already-open `/arcade` host sockets for `UPDATE_ROOM_CONFIG`, `START_GAME`, or `HOST_ACTION` | `server/sockets/arcadeSocket.js:45-50, 101-115, 183-189, 204-214`; `server/routes/arcadeRoutes.js:155-164` | Low | Open |
+| **C17** | crash / perf | **Low** | 250ms `countdownInterval` leaks indefinitely when a player is `KICKED` mid-turn (stale `state.privateState.phaseEndsAt`), plus *(suspected)* 4×/sec redundant DOM writes in `renderCountdownBadge` | `public/arcade/arcade.js:190-228, 294-301`; `public/arcade/wyrRenderer.js:21-33`; `public/arcade/demo.js:43-56` | Low | Open |
+| **C18** | crash | **Low** | `connectSocket()` in `arcade.js` disconnects old sockets without `removeAllListeners()` or stale-socket guards, and `#logoutBtn` leaves stale host UI if clicked mid-room | `public/arcade/arcade.js:244-249, 283-287, 720-734` | Low | Open |
+| **C19** | crash | **Low** | Unhandled Promise rejection on `cache.put()` in Service Worker `fetch` handler (missing `.catch` & `event.waitUntil`) | `public/sw.js:78-81` | Low | Open |
+| **C21** | crash | **Low** | `/demo` `phoneSocket` lacks `connect_error` handling and `reconfigureDemoSession` omits `removeAllListeners()` | `public/arcade/demo.js:244-271, 314-317` | Low | Open |
+| **P13** | perf | **Low** | *(suspected)* Global `demoSandbox.onChannelEmit` listener triggers `privateSnapshots` & disconnected-seat projections on all non-demo rooms | `server/index.js:176`; `server/engine/roomManager.js:382-406`; `server/engine/demoSandbox.js:108-139` | Low | Open |
+| **P14** | perf | **Low** | *(suspected)* Synchronous `getBoundingClientRect()` and `matchMedia` on every raw `pointermove` event before rAF throttling | `public/arcade/stageController.js:292-314` | Low | Open |
+| **P16** | perf | **Low** | *(suspected)* Permanent `will-change: transform` on full-viewport `.dj-stage-camera` even in `LITE MODE` and `prefers-reduced-motion: reduce` | `public/arcade/arcade.css:1118-1125`; `public/shared/doublejs-theme.css:359-376` | Low | Open |
+| **P17** | perf | **Low** | *(suspected)* `express.static` serves static assets (including 198 KB `entrance_style_b.webp`) with default `maxAge: 0` | `server/index.js:66` | Low | Open |
+| **S21** | structure | **Low** | Duplicated utilities (`normalizeTotalRounds`, `parseDemoRounds` clamping `3..8` instead of odd `3,5,7`, `normalizeCode`, `isLoopbackAddress`, 60-line `sessionStorage` wrappers, 250ms countdown loops, `buildLeaderboard`) | `public/shared/games/wouldYouRather.js:25-34`; `public/shared/games/dontSayIt.js:31-40`; `server/engine/demoSandbox.js:24-35`; `public/arcade/arcade.js:344-404` | Low | Open |
+| **S22** | structure | **Low** | Confirmed 0-production-caller exports (`auth.hashPassword`/`verifyPassword`, `LifelineManager.resolveHelperBonuses`, `db.recordHostTokens`, `ArcadeAudio.unlock`), *likely dead* `dontSayIt.getAudioCue` & `projectMc().currentCard`, and unused SW precache entries | `server/auth.js:65-85`; `server/engine/lifelines.js:236-247`; `server/db.js:209-220`; `public/shared/arcade-audio.js:95-97`; `public/sw.js:17, 20` | Low | Open |
+| **S23** | structure | **Low** | Long functions & repeated return-object boilerplate in `dontSayIt.projectPrivate` (`129` lines) and `dontSayIt.applyAction` (`98` lines) | `public/shared/games/dontSayIt.js:259-356, 426-554` | Low | Open |
+| **S24** | structure | **Low** | Duplicated `/join/:code` route regex across 3 call sites | `public/arcade/arcade.js:257, 955`; `public/arcade/stageController.js:75` | Low | Open |
+
+### Detail — High severity only
+*None (`0` High findings in v02).*
+
+---
+
+## Historical Record — v01 Audit (`2026-12-18` at `8b38dac`, all non-legacy items Fixed)
+
+### Summary (v01)
 All `166/166` automated tests pass at commit `8b38dac` (`T1`–`T4` + `A1`–`A3`), and core SQLite parameterization, `/api/packs/:file` path allowlisting, WebSocket origin enforcement, and unrevealed vote privacy hold up cleanly.
 Biggest risk: `7` verified **High** issues in the newly shipped cloud/arcade & `/demo` layer allow a single unauthenticated client to crash the Node.js process (`C1`), escalate guest actions to host controls or impersonate bots (`X2`), exhaust all `25` room slots via leaked `/demo` rooms (`C2`) + spoofable `X-Forwarded-For` rate limits (`X4`), register uninvited cloud hosts if `HOST_INVITE_CODE` is unset (`X5`), or bake `.env`/`arcade.sqlite` into local Docker/Fly builds (`X1`).
 Recommended first fix: start with **`C1`** (guard `/arcade` Socket.IO handlers and primitive coercions against synchronous throws — Low risk), then **`X2`** and **`C2`** before deploying publicly.
