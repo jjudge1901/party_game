@@ -434,78 +434,54 @@
     const card = currentCard(state);
     const skipsRemaining = state.maxSkips === null ? null : Math.max(0, state.maxSkips - state.skipsUsed);
     const canActivateJJ = Boolean(isGiver && !state.jjActive && !state.teams[aId].jjUsed);
+    const base = { gameId: state.gameId, phase: state.phase, seatId, teamId: myTeamId, teamName: myTeamName };
+    const cardPayload = card ? { id: card.id, targetWord: card.targetWord, forbiddenWords: card.forbiddenWords.slice() } : null;
 
     if (state.phase === PHASES.GAME_OVER) {
       const board = Array.isArray(precomputedBoard) ? precomputedBoard : buildLeaderboard(state);
       const rank = board.findIndex((entry) => entry.seatId === seatId) + 1;
-      return {
-        gameId: state.gameId,
-        phase: state.phase,
-        seatId,
-        teamId: myTeamId,
-        teamName: myTeamName,
+      return Object.assign({}, base, {
         screenMode: isLivingRoom ? 'LOOK_UP' : 'SUMMARY',
         message: isLivingRoom ? 'LOOK UP! Final team standings are on the big screen!' : 'Game Over!',
         myScore: state.scores[seatId] || 0,
         myRank: rank || null,
-      };
+      });
     }
 
     if (state.phase === PHASES.TURN_SUMMARY) {
-      return {
-        gameId: state.gameId,
-        phase: state.phase,
-        seatId,
-        teamId: myTeamId,
-        teamName: myTeamName,
+      return Object.assign({}, base, {
         screenMode: isLivingRoom ? 'LOOK_UP' : 'SUMMARY',
         message: 'LOOK UP! Check the turn recap on the big screen!',
         myScore: state.scores[seatId] || 0,
-      };
+      });
     }
 
     if (state.phase === PHASES.TURN_READY) {
       if (isGiver) {
-        return {
-          gameId: state.gameId,
-          phase: state.phase,
-          seatId,
-          teamId: myTeamId,
-          teamName: myTeamName,
+        return Object.assign({}, base, {
           role: 'CLUE_GIVER',
           screenMode: 'CLUE_GIVER',
           instruction: `You're up for ${myTeamName}! Tap START TURN when your team is ready.`,
           canStartTurn: true,
           canActivateJJ,
           jjActive: state.jjActive,
-          card: null, // Card stays hidden until timer starts
+          card: null,
           skipsRemaining,
           phaseEndsAt: null,
-        };
+        });
       }
-      return {
-        gameId: state.gameId,
-        phase: state.phase,
-        seatId,
-        teamId: myTeamId,
-        teamName: myTeamName,
+      return Object.assign({}, base, {
         role: isWatchdog ? 'WATCHDOG' : 'GUESSER',
         screenMode: isLivingRoom ? 'LOOK_UP' : 'WAITING',
         message: isWatchdog
           ? `WATCHDOG READY! You will monitor ${giver ? giver.name : 'the Clue Giver'} for forbidden words.`
           : `LOOK UP! Get ready to guess clues from ${giver ? giver.name : 'your teammate'}!`,
         phaseEndsAt: null,
-      };
+      });
     }
 
-    // TURN_ACTIVE
     if (isGiver) {
-      return {
-        gameId: state.gameId,
-        phase: state.phase,
-        seatId,
-        teamId: myTeamId,
-        teamName: myTeamName,
+      return Object.assign({}, base, {
         role: 'CLUE_GIVER',
         screenMode: 'CLUE_GIVER',
         instruction: "Describe the word — DON'T say any forbidden words!",
@@ -516,41 +492,30 @@
         canActivateJJ,
         jjActive: state.jjActive,
         skipsRemaining,
-        card: card ? { id: card.id, targetWord: card.targetWord, forbiddenWords: card.forbiddenWords.slice() } : null,
+        card: cardPayload,
         phaseEndsAt: state.phaseEndsAt || null,
-      };
+      });
     }
 
     if (isWatchdog) {
-      return {
-        gameId: state.gameId,
-        phase: state.phase,
-        seatId,
-        teamId: myTeamId,
-        teamName: myTeamName,
+      return Object.assign({}, base, {
         role: 'WATCHDOG',
         screenMode: 'BUZZER',
         instruction: `WATCHDOG! Tap BUZZ if ${giver ? giver.name : 'the Clue Giver'} says a forbidden word!`,
         canBuzz: true,
         jjActive: state.jjActive,
-        card: card ? { id: card.id, targetWord: card.targetWord, forbiddenWords: card.forbiddenWords.slice() } : null,
+        card: cardPayload,
         phaseEndsAt: state.phaseEndsAt || null,
-      };
+      });
     }
 
-    // Active-team Guesser — NEVER receives targetWord or forbiddenWords
-    return {
-      gameId: state.gameId,
-      phase: state.phase,
-      seatId,
-      teamId: myTeamId,
-      teamName: myTeamName,
+    return Object.assign({}, base, {
       role: 'GUESSER',
       screenMode: isLivingRoom ? 'LOOK_UP' : 'GUESSER',
       message: `LOOK UP! Shout your guesses to ${giver ? giver.name : 'your teammate'}!`,
       jjActive: state.jjActive,
       phaseEndsAt: state.phaseEndsAt || null,
-    };
+    });
   }
 
   // Channel 3: Host / MC controls only

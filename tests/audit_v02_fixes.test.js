@@ -407,3 +407,11 @@ test('S22: dead zero-caller ArcadeAudio.unlock export is removed', () => {
   const audioMod = require('../public/shared/arcade-audio');
   assert.equal(audioMod.unlock, undefined, 'Unused unlock export should be removed');
 });
+
+test('S23: dontSayIt.projectPrivate uses shared base payload helper to avoid 6x field repetition', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'games', 'dontSayIt.js'), 'utf8');
+  const idx = src.indexOf('function projectPrivate(');
+  const endIdx = src.indexOf('function projectMc(', idx);
+  const body = src.slice(idx, endIdx);
+  assert.ok(body.includes('const base = {'), 'projectPrivate should build shared base payload once');
+});
