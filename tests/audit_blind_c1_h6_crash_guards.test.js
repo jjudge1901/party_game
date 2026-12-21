@@ -97,16 +97,12 @@ test('Blind C1: auth helpers reject non-string poison objects without throwing',
   assert.equal(auth.getSessionSecret({ SESSION_SECRET: POISON_TO_STRING }, 'fallback_secret_123456'), 'fallback_secret_123456');
   assert.equal(auth.getSessionSecret({ SESSION_SECRET: POISON_NULL_PROTO }, 'fallback_secret_123456'), 'fallback_secret_123456');
 
-  const validHash = auth.hashPassword('goodpass123');
-  assert.equal(auth.verifyPassword(POISON_TO_STRING, validHash), false);
-  assert.equal(auth.verifyPassword('goodpass123', POISON_NULL_PROTO), false);
-  assert.equal(auth.verifyPassword('goodpass123', validHash), true);
-
+  const validHash = await auth.hashPasswordAsync('goodpass123');
   assert.equal(await auth.verifyPasswordAsync(POISON_TO_STRING, validHash), false);
   assert.equal(await auth.verifyPasswordAsync('goodpass123', POISON_NULL_PROTO), false);
   assert.equal(await auth.verifyPasswordAsync('goodpass123', validHash), true);
 
-  assert.throws(() => auth.hashPassword(POISON_TO_STRING), /between 4 and 128/);
+  await assert.rejects(() => auth.hashPasswordAsync(POISON_TO_STRING), /between 4 and 128/);
   await assert.rejects(() => auth.hashPasswordAsync(POISON_NULL_PROTO), /between 4 and 128/);
 });
 

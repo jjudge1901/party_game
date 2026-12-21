@@ -63,7 +63,8 @@ function createRateLimiter({ max, windowMs, maxKeys = 5000 }) {
       return prune(String(key || 'unknown'), now).length >= max;
     },
     recordFailure(key, now = Date.now()) {
-      if (now - lastSweepAt >= windowMs || hits.size >= maxKeys) {
+      const sweepCooldownMs = Math.min(windowMs, 1000);
+      if (now - lastSweepAt >= windowMs || (hits.size >= maxKeys && now - lastSweepAt >= sweepCooldownMs)) {
         sweep(now);
       }
       const k = String(key || 'unknown');

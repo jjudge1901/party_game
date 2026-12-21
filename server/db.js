@@ -212,19 +212,6 @@ function createArcadeDb(customPath, options = {}) {
     return stmts.getHostById.get(Number(id)) || null;
   }
 
-  function recordHostTokens(hostId, tokensUsed, dailyCap = DEFAULT_DAILY_TOKEN_CAP) {
-    const host = getHostById(hostId);
-    if (!host) throw new Error(`Host ${hostId} not found.`);
-    const today = todayUtcDate();
-    const current = host.token_day === today ? host.daily_tokens : 0;
-    const nextTotal = current + Math.max(0, Number(tokensUsed) || 0);
-    if (nextTotal > dailyCap) {
-      return { allowed: false, dailyTokens: current, dailyCap };
-    }
-    stmts.updateHostTokens.run(nextTotal, today, host.id);
-    return { allowed: true, dailyTokens: nextTotal, dailyCap };
-  }
-
   function listProfiles(hostId) {
     return stmts.listProfiles.all(Number(hostId));
   }
@@ -335,7 +322,6 @@ function createArcadeDb(customPath, options = {}) {
     createHost,
     getHostByUsername,
     getHostById,
-    recordHostTokens,
     listProfiles,
     createProfile,
     deleteProfile,

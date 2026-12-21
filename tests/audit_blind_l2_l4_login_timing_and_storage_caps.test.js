@@ -102,11 +102,11 @@ test('Blind L2: POST /api/auth/login runs verifyPasswordAsync with DUMMY_PASSWOR
   }
 });
 
-test('Blind L4: synced_games client_game_uuid is host-scoped and auto-migrates legacy global UNIQUE tables', () => {
+test('Blind L4: synced_games client_game_uuid is host-scoped and auto-migrates legacy global UNIQUE tables', async () => {
   // Part A: Fresh DB isolates identical UUIDs across hosts
   const memDb = createArcadeDb(':memory:');
   try {
-    const hash = auth.hashPassword('test1234');
+    const hash = await auth.hashPasswordAsync('test1234');
     const hostA = memDb.createHost('hostA', hash);
     const hostB = memDb.createHost('hostB', hash);
 
@@ -187,7 +187,7 @@ test('Blind L4: per-host profile/sync caps, summary byte cap, and write rate lim
     maxSyncedGamesPerHost: 2,
     maxSyncSummaryBytes: 256,
   });
-  const hash = auth.hashPassword('pin1234');
+  const hash = await auth.hashPasswordAsync('pin1234');
   const host1 = db.createHost('capHost1', hash);
   const host2 = db.createHost('capHost2', hash);
 

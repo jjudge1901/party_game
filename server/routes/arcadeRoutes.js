@@ -30,8 +30,6 @@ function registerArcadeRoutes(app, {
   const arcadePublicDir = path.join(__dirname, '..', '..', 'public', 'arcade');
   const qrCache = new Map();
   const MAX_QR_CACHE = 64;
-  const packCache = new Map();
-  const MAX_PACK_CACHE = 16;
 
   // GameArcade HTML page routes
   app.get('/arcade', (_req, res) => res.sendFile(path.join(arcadePublicDir, 'index.html')));
@@ -153,7 +151,7 @@ function registerArcadeRoutes(app, {
         profiles: arcadeDb.listProfiles(host.id),
       });
     } catch (err) {
-      console.error('[Arcade] Login error:', err && err.message ? err.message : err);
+      console.error('[ArcadeRoutes] Login failed:', err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Login failed.' });
     }
   });
@@ -208,14 +206,19 @@ function registerArcadeRoutes(app, {
     return res.json({ ok: true });
   });
 
-  // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes *.sqlite* or unauthenticated spicy_18)
+  // Strict allowlisted read-only pack endpoint for Offline Car Mode PWA caching (never exposes server-only packs like jeopardyPack.json, *.sqlite*, or unauthenticated spicy_18)
+  const CAR_MODE_PUBLIC_PACKS = new Set(['wouldYouRatherPack.json', 'triviaPack.json']);
+  const packCache = new Map();
   app.get('/api/packs/:file', async (req, res) => {
     const fileName = String(req.params.file || '');
     if (!/^[a-zA-Z0-9]+Pack\.json$/.test(fileName)) {
       return res.status(400).json({ error: 'Invalid pack filename.' });
     }
-    let cached = packCache.get(fileName);
-    if (!cached) {
+    if (!CAR_MODE_PUBLIC_PACKS.has(fileName)) {
+      return res.status(404).json({ error: 'Pack not found.' });
+    }
+    let entry = packCache.get(fileName);
+    if (!entry) {
       const fullPath = path.join(__dirname, '..', '..', 'data', fileName);
       let raw;
       try {
@@ -228,27 +231,22 @@ function registerArcadeRoutes(app, {
       }
       try {
         const parsed = JSON.parse(raw);
-        cached = { raw, strippedJson: JSON.stringify(stripSpicyFromPack(parsed)) };
+        entry = { raw, stripped: stripSpicyFromPack(parsed) };
+        packCache.set(fileName, entry);
       } catch (err) {
-        console.error('[Arcade] Pack parse error:', err && err.message ? err.message : err);
+        console.error(`[ArcadeRoutes] Failed to parse pack ${fileName}:`, err && err.message ? err.message : err);
         return res.status(500).json({ error: 'Failed to load content pack.' });
       }
-      if (packCache.size >= MAX_PACK_CACHE) {
-        const oldestKey = packCache.keys().next().value;
-        if (oldestKey !== undefined) packCache.delete(oldestKey);
-      }
-      packCache.set(fileName, cached);
     }
     const wantSpicy = req.query && req.query.includeSpicy === '1';
     const allowSpicy = wantSpicy && Boolean(getAuthenticatedHost(req));
     if (allowSpicy) {
       res.setHeader('Cache-Control', 'private, no-store');
       res.type('application/json');
-      return res.send(cached.raw);
+      return res.send(entry.raw);
     }
     res.setHeader('Cache-Control', 'public, max-age=300');
-    res.type('application/json');
-    return res.send(cached.strippedJson);
+    return res.json(entry.stripped);
   });
 
   // Idempotent offline Car Mode stats sync (keyed per host by (host_id, client_game_uuid))
@@ -327,7 +325,7 @@ function registerArcadeRoutes(app, {
       qrCache.set(joinUrl, dataUrl);
       return res.json({ roomCode: code, joinUrl, qrDataUrl: dataUrl });
     } catch (err) {
-      console.error('[Arcade] QR generation error:', err && err.message ? err.message : err);
+      console.error(`[ArcadeRoutes] QR generation failed for room ${code}:`, err && err.message ? err.message : err);
       return res.status(500).json({ error: 'Failed to generate room QR code.' });
     }
   });

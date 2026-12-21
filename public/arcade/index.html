@@ -3,34 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GameArcade — Multiplayer Party Platform</title>
+  <title>Double J's Arcade — Multiplayer Party Platform</title>
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0a0e1a">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#0b0c10">
   <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/shared/doublejs-theme.css">
   <link rel="stylesheet" href="/arcade/arcade.css">
   <link rel="stylesheet" href="/shared/visual-polish.css">
 </head>
-<body>
+<body class="dj-body">
   <div class="arcade-backdrop" aria-hidden="true">
     <div class="orb orb-cyan"></div>
     <div class="orb orb-pink"></div>
     <div class="orb orb-gold"></div>
   </div>
 
-  <div class="arcade-shell">
+  <!-- ─── Spatial Entrance Floor (Style A / Style B Diorama + 16:9 SVG Hitboxes) ─── -->
+  <section id="djEntranceStage" class="dj-entrance-stage" aria-label="Double J's Arcade Entrance Floor">
+    <div class="dj-stage-viewport">
+      <div id="djStageCamera" class="dj-stage-camera">
+        <img id="djEntranceBackdrop" class="dj-entrance-img" src="/assets/arcade/entrance_style_a.webp" alt="Double J's Arcade floor with Wedge Wars, Split Decision, and Buzzer Blitz cabinets" width="1600" height="900">
+
+        <!-- Per-Theme 16:9 SVG Hitboxes (Style A: Analog Diorama) -->
+        <svg id="djHitboxesAnalog" class="dj-hitbox-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive arcade cabinets">
+          <g class="dj-hitbox-group" data-cabinet="wedge_wars" role="button" tabindex="0" aria-label="Walk up to Wedge Wars cabinet (Shortcut 1)">
+            <polygon class="dj-hitbox-poly" points="280,260 565,248 565,860 280,860" />
+            <title>1 · Wedge Wars — Trivia &amp; Double J Pick</title>
+          </g>
+          <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
+            <polygon class="dj-hitbox-poly" points="565,200 985,235 985,900 565,900" />
+            <title>2 · Split Decision — Would You Rather + JJ 2×</title>
+          </g>
+          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Buzzer Blitz cabinet — Coming Soon (Shortcut 3)">
+            <polygon class="dj-hitbox-poly dj-hitbox-soon" points="985,255 1205,280 1205,860 985,860" />
+            <title>3 · Buzzer Blitz — Coming Soon (Wave 1)</title>
+          </g>
+        </svg>
+
+        <!-- Per-Theme 16:9 SVG Hitboxes (Style B: 16-Bit Pixel Arcade) -->
+        <svg id="djHitboxesPixel" class="dj-hitbox-svg hidden" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive pixel arcade cabinets">
+          <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
+            <polygon class="dj-hitbox-poly" points="215,305 530,320 530,795 215,795" />
+            <title>2 · Split Decision — Would You Rather + JJ 2×</title>
+          </g>
+          <g class="dj-hitbox-group" data-cabinet="wedge_wars" role="button" tabindex="0" aria-label="Walk up to Wedge Wars cabinet (Shortcut 1)">
+            <polygon class="dj-hitbox-poly" points="610,340 810,350 810,695 610,695" />
+            <title>1 · Wedge Wars — Trivia &amp; Double J Pick</title>
+          </g>
+          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Buzzer Blitz cabinet — Coming Soon (Shortcut 3)">
+            <polygon class="dj-hitbox-poly dj-hitbox-soon" points="1155,310 1425,310 1425,790 1155,790" />
+            <title>3 · Buzzer Blitz — Coming Soon (Wave 1)</title>
+          </g>
+        </svg>
+      </div>
+
+      <div id="djCrtFlash" class="dj-crt-flash" aria-hidden="true"></div>
+
+      <!-- Minimal 5% Monospace Corner Chrome -->
+      <div class="dj-floor-hud-top">
+        <div class="dj-floor-wordmark">
+          <span class="dj-coin-badge" aria-hidden="true">JJ</span>
+          <span>DOUBLE J'S ARCADE</span>
+        </div>
+        <nav class="dj-floor-nav" aria-label="Arcade Floor Navigation">
+          <button id="djNavHostBtn" type="button" class="dj-hud-pill">HOST</button>
+          <button id="djNavJoinBtn" type="button" class="dj-hud-pill">JOIN</button>
+          <a href="/demo" class="dj-hud-pill">DEMO</a>
+          <a href="/arcade/car" class="dj-hud-pill">CAR MODE</a>
+        </nav>
+      </div>
+
+      <div class="dj-floor-hud-bottom">
+        <div class="dj-floor-cabinets-bar" aria-label="Cabinet Quick Select">
+          <button type="button" class="dj-hud-pill" data-cabinet="wedge_wars">1 · WEDGE WARS</button>
+          <button type="button" class="dj-hud-pill active" data-cabinet="would_you_rather">2 · SPLIT DECISION</button>
+          <button type="button" class="dj-hud-pill" data-cabinet="buzzer_blitz">3 · BUZZER BLITZ (SOON)</button>
+        </div>
+        <div class="dj-floor-toggles">
+          <button id="djThemeToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A · ANALOG</button>
+          <button id="djSoundToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">SOUND: OFF</button>
+          <button id="djLiteToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE MODE</button>
+        </div>
+      </div>
+    </div>
+    <p class="dj-floor-hint">CLICK A CABINET TO WALK UP · PRESS 1–3 QUICK JUMP · ESC TO RETURN</p>
+  </section>
+
+  <div id="arcadeAppShell" class="arcade-shell">
     <header class="arcade-topbar glass-panel">
       <div class="brand-lockup">
-        <span class="brand-mark" aria-hidden="true">🕹️</span>
+        <span class="dj-coin-badge" aria-hidden="true">JJ</span>
         <div>
-          <h1 class="brand-title">GameArcade</h1>
-          <p class="brand-sub">Eyes-Up Multiplayer Party Platform</p>
+          <h1 class="brand-title">Double J's Arcade</h1>
+          <p class="brand-sub">Retro 1980s Multiplayer Party Arcade</p>
         </div>
       </div>
 
       <nav class="topbar-actions" aria-label="Primary actions">
+        <button id="djBackToFloorBtn" type="button" class="dj-hud-pill hidden" title="Return to Arcade Floor (ESC)">← FLOOR (ESC)</button>
+        <button id="djTopThemeBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A · ANALOG</button>
+        <button id="djTopSoundBtn" type="button" class="dj-hud-pill" aria-pressed="false">🔇 OFF</button>
+        <button id="djTopLiteBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE</button>
         <span id="connectionPill" class="status-pill status-connecting">Connecting...</span>
         <a href="/demo" class="btn-secondary" title="1-Click Split-Screen TV + Phone Sandbox">✨ Live /demo</a>
         <a href="/arcade/car" class="btn-ghost" title="Offline CarPlay / Bluetooth Road-Trip Mode">🚗 Car Mode</a>
@@ -125,16 +198,17 @@
         <!-- Room Creator Card -->
         <div id="hostLaunchCard" class="glass-panel-strong panel-card">
           <div class="panel-header">
-            <h2>Launch a GameArcade Room</h2>
-            <p class="muted">Pick your display setup and 2-Axis Knowledge Tier × Modifier.</p>
+            <h2>Launch a Double J's Arcade Room</h2>
+            <p class="muted">Pick your cabinet, display setup, and 2-Axis Knowledge Tier × Vibe.</p>
           </div>
 
           <form id="createRoomForm" class="arcade-form">
             <div class="form-row-2">
               <label class="field">
-                <span>Game</span>
+                <span>Cabinet Game</span>
                 <select id="launchGameSelect">
-                  <option value="would_you_rather">Would You Rather (Ready)</option>
+                  <option value="would_you_rather">Split Decision (Ready)</option>
+                  <option value="jeopardy">Buzzer Blitz (5×4 Trivia Grid)</option>
                   <option value="out_of_context">Out of Context (Fill-in-the-Blank)</option>
                 </select>
               </label>
@@ -153,11 +227,11 @@
                 <select id="launchTopologySelect"></select>
               </label>
               <label class="field">
-                <span>Rounds</span>
+                <span>Rounds (Odd Only)</span>
                 <select id="launchRoundsSelect">
                   <option value="3">3 Rounds (Quick)</option>
                   <option value="5" selected>5 Rounds (Standard)</option>
-                  <option value="8">8 Rounds (Party)</option>
+                  <option value="7">7 Rounds (Party)</option>
                 </select>
               </label>
             </div>
@@ -207,22 +281,127 @@
         </div>
       </div>
 
-      <!-- Host Lobby Stage -->
-      <section id="hostLobbyStage" class="host-lobby-grid">
-        <div class="glass-panel-strong panel-card qr-card">
-          <h3>Scan or Visit to Join</h3>
-          <img id="hostQrImg" class="qr-img hidden" alt="Room join QR code">
-          <p id="hostJoinUrlText" class="join-url-pill"></p>
+      <!-- Host Lobby Stage (2.1: 4:3 Curved CRT + 25% Operator Settings Sidebar) -->
+      <section id="hostLobbyStage" class="dj-takeover-shell">
+        <div class="dj-crt-bezel">
+          <div class="dj-crt-screen dj-lobby-crt">
+            <div class="dj-crt-header">
+              <span>HOST LOBBY</span>
+              <span id="hostLobbyGameLabel">SPLIT DECISION</span>
+              <span id="hostLobbyRoundsLabel">5 ROUNDS</span>
+            </div>
+
+            <div class="host-lobby-grid dj-lobby-interior">
+              <div class="panel-card qr-card dj-lobby-qr-col">
+                <div id="hostLobbyCodeDisplay" class="dj-dotmatrix dj-lobby-code">----</div>
+                <div class="dj-qr-plate">
+                  <img id="hostQrImg" class="qr-img hidden" alt="Room join QR code">
+                </div>
+                <span class="dj-scan-caption">SCAN TO JOIN</span>
+                <p id="hostJoinUrlText" class="join-url-pill"></p>
+              </div>
+
+              <div class="panel-card roster-card dj-lobby-roster-col">
+                <div class="roster-header">
+                  <h3>PLAYERS SEATED (<span id="hostSeatCount">0</span>)</h3>
+                  <span class="muted small">Need 2+ players</span>
+                </div>
+                <div id="hostSeatsGrid" class="seats-grid"></div>
+              </div>
+            </div>
+
+            <div class="lobby-cta">
+              <button id="hostStartGameBtn" type="button" class="btn-primary btn-lg dj-press-start-btn" disabled>PRESS START TO PLAY ▶</button>
+            </div>
+          </div>
         </div>
 
-        <div class="glass-panel-strong panel-card roster-card">
-          <div class="roster-header">
-            <h3>Players Seated (<span id="hostSeatCount">0</span>)</h3>
-            <span class="muted">Need at least 2 players</span>
+        <aside id="hostOperatorSidebar" class="dj-operator-sidebar" aria-label="Arcade Operator Settings">
+          <div class="dj-sidebar-head">
+            <span class="dj-coin-badge" aria-hidden="true">JJ</span>
+            <h3 class="dj-sidebar-title">SETTINGS</h3>
           </div>
-          <div id="hostSeatsGrid" class="seats-grid"></div>
-          <div class="lobby-cta">
-            <button id="hostStartGameBtn" type="button" class="btn-primary btn-lg" disabled>Start Would You Rather ▶</button>
+          <div class="dj-setting-group">
+            <span class="dj-setting-label">ROUNDS (ODD ONLY)</span>
+            <div id="opRoundsGroup" class="dj-rocker-row" role="group" aria-label="Rounds">
+              <button type="button" class="dj-rocker-btn" data-op-rounds="3">3</button>
+              <button type="button" class="dj-rocker-btn active" data-op-rounds="5">5</button>
+              <button type="button" class="dj-rocker-btn" data-op-rounds="7">7</button>
+            </div>
+          </div>
+
+          <div class="dj-setting-group">
+            <span class="dj-setting-label">AUDIENCE</span>
+            <div id="opTierGroup" class="dj-rocker-row" role="group" aria-label="Audience Tier">
+              <button type="button" class="dj-rocker-btn" data-op-tier="family_k5">K-5</button>
+              <button type="button" class="dj-rocker-btn active" data-op-tier="family_5_12">5-12</button>
+              <button type="button" class="dj-rocker-btn" data-op-tier="adult_standard">ADULT</button>
+              <button type="button" class="dj-rocker-btn" data-op-tier="adult_hard">HARD</button>
+            </div>
+          </div>
+
+          <div class="dj-setting-group">
+            <span class="dj-setting-label">VIBE</span>
+            <div id="opModifierGroup" class="dj-rocker-row" role="group" aria-label="Content Vibe">
+              <button type="button" class="dj-rocker-btn active" data-op-modifier="classic">CLASSIC</button>
+              <button type="button" class="dj-rocker-btn" data-op-modifier="weird_wild">SILLY</button>
+              <button type="button" class="dj-rocker-btn" data-op-modifier="spicy_18">18+</button>
+            </div>
+          </div>
+
+          <div class="dj-setting-group">
+            <span class="dj-setting-label">MODE</span>
+            <div id="opModeGroup" class="dj-rocker-row" role="group" aria-label="Play Mode">
+              <button type="button" class="dj-rocker-btn active" data-op-mode="split_vote">SPLIT VOTE</button>
+              <button type="button" class="dj-rocker-btn" data-op-mode="predict_spotlight">SPOTLIGHT</button>
+            </div>
+          </div>
+
+          <div class="dj-setting-group">
+            <span class="dj-setting-label">SANDBOX</span>
+            <a href="/demo" class="dj-rocker-btn dj-sidebar-link">OPEN LIVE /DEMO →</a>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Host Active Game Stage: Buzzer Blitz (publicBoardState + mcControlState) -->
+      <section id="bbHostStage" class="hidden">
+        <div class="game-header-bar glass-panel">
+          <span id="bbBoardTitle" class="category-pill">Buzzer Blitz</span>
+          <span id="bbControlBadge" class="round-pill">Board Control</span>
+          <span id="bbTimerBadge" class="timer-pill hidden" aria-live="off"></span>
+          <span id="bbProgressBadge" class="progress-pill">0 / 20 Clues</span>
+        </div>
+
+        <div id="bbScoreboardStrip" class="bb-scoreboard-strip"></div>
+
+        <div id="bbGridWrap" class="bb-grid glass-panel-strong"></div>
+
+        <div id="bbClueStage" class="bb-clue-stage glass-panel-strong hidden">
+          <div id="bbDoubleJBanner" class="bb-doublej-banner hidden">
+            <span class="bb-jj-coin" aria-hidden="true">JJ</span>
+            <strong>DOUBLE J — Wager up!</strong>
+          </div>
+          <div id="bbClueMeta" class="bb-clue-meta"></div>
+          <p id="bbClueText" class="bb-clue-text"></p>
+          <div id="bbHintsBox" class="bb-hints-box hidden"></div>
+          <div id="bbClueStatus" class="bb-clue-status"></div>
+          <div id="bbRevealAnswerBox" class="bb-reveal-answer hidden"></div>
+        </div>
+
+        <!-- Private Host MC Judge Bar (mcControlState) -->
+        <div id="bbMcBar" class="mc-bar bb-mc-bar glass-panel">
+          <div class="bb-mc-left">
+            <span class="mc-label">Host MC Judge</span>
+            <span id="bbMcAnswerBox" class="bb-mc-answer hidden"></span>
+          </div>
+          <div class="mc-buttons">
+            <button id="bbMcOpenBuzzBtn" type="button" class="btn-secondary hidden">Open Buzzers</button>
+            <button id="bbMcJudgeCorrectBtn" type="button" class="btn-primary bb-btn-correct hidden">✓ Correct</button>
+            <button id="bbMcJudgeWrongBtn" type="button" class="btn-secondary bb-btn-wrong hidden">✕ Wrong</button>
+            <button id="bbMcRevealBtn" type="button" class="btn-ghost hidden">Reveal Answer</button>
+            <button id="bbMcBackBoardBtn" type="button" class="btn-primary hidden">Back to Board →</button>
+            <button id="bbMcEndGameBtn" type="button" class="btn-ghost">End Game</button>
           </div>
         </div>
       </section>
@@ -365,6 +544,41 @@
         <button id="oocSubmitCardsBtn" type="button" class="btn-primary btn-lg hidden" disabled>Submit Card</button>
       </section>
 
+      <!-- Active Buzzer Blitz Phone Controller -->
+      <section id="bbPhoneCard" class="glass-panel-strong panel-card bb-phone-card hidden">
+        <div class="player-input-head">
+          <p id="bbPhoneInstruction" class="player-instruction">Get ready!</p>
+          <span id="bbPhoneTimer" class="timer-pill hidden" aria-live="off"></span>
+        </div>
+
+        <div id="bbPhonePickWrap" class="bb-phone-pick hidden"></div>
+
+        <form id="bbPhoneWagerWrap" class="bb-phone-wager hidden">
+          <div class="bb-doublej-banner">
+            <span class="bb-jj-coin" aria-hidden="true">JJ</span>
+            <strong>DOUBLE J — Wager up!</strong>
+          </div>
+          <p id="bbWagerRangeHint" class="muted small"></p>
+          <input id="bbWagerInput" type="number" min="100" max="400" step="50" value="200" required>
+          <button type="submit" class="btn-primary btn-lg">Lock Wager</button>
+        </form>
+
+        <div id="bbPhoneBuzzerWrap" class="bb-phone-buzzer hidden">
+          <button id="bbBuzzBtn" type="button" class="bb-buzz-btn bb-buzz-wait">WAIT FOR LIGHT...</button>
+        </div>
+
+        <form id="bbPhoneAnswerWrap" class="bb-phone-answer hidden">
+          <p id="bbAnswerClue" class="bb-answer-clue"></p>
+          <div id="bbPhoneHintsList" class="bb-hints-box hidden"></div>
+          <div class="bb-lifeline-row">
+            <button id="bbHintBtn" type="button" class="btn-secondary">💡 Hint</button>
+            <button id="bbPhoneFriendBtn" type="button" class="btn-secondary">📞 Phone-a-Friend</button>
+          </div>
+          <input id="bbAnswerInput" type="text" maxlength="200" placeholder="Type answer (or speak to Host MC)..." autocomplete="off">
+          <button type="submit" class="btn-primary btn-lg">Submit Answer</button>
+        </form>
+      </section>
+
       <!-- Eyes-Up "LOOK UP!" Blackout Overlay (Living Room idle lock) -->
       <section id="lookUpScreen" class="lookup-blackout hidden" aria-live="polite">
         <div class="lookup-content">
@@ -385,8 +599,11 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/arcade-config.js"></script>
+  <script src="/shared/arcade-audio.js"></script>
+  <script src="/arcade/stageController.js"></script>
   <script src="/arcade/wyrRenderer.js"></script>
   <script src="/arcade/oocRenderer.js"></script>
+  <script src="/arcade/buzzerBlitzRenderer.js"></script>
   <script src="/arcade/arcade.js"></script>
 </body>
 </html>

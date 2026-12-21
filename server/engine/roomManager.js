@@ -17,12 +17,14 @@ const {
   isYouthTier,
   sanitizeTier,
   sanitizeTopology,
+  sanitizeRounds,
   canEnableSpicy,
   sanitizeModifier,
   shuffleArray,
 } = require('../../public/shared/arcade-config');
 const wouldYouRather = require('../../public/shared/games/wouldYouRather');
 const outOfContext = require('../../public/shared/games/outOfContext');
+const jeopardy = require('../../public/shared/games/jeopardy');
 const { constantTimeEquals, createRateLimiter } = require('../auth');
 
 const MAX_ROOMS = 25;
@@ -32,6 +34,26 @@ const DEMO_ROOM_TTL_MS = 10 * 60 * 1000; // 10 minutes idle TTL for /demo rooms
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O for readability
 const PLAYER_ACTION_TYPES = new Set(['VOTE']);
 const HOST_ACTION_TYPES = new Set(['REVEAL_NOW', 'NEXT_ROUND', 'END_GAME', 'TIMER_EXPIRED']);
+const JEOPARDY_PLAYER_ACTIONS = new Set([
+  'SELECT_CLUE',
+  'SUBMIT_WAGER',
+  'BUZZ',
+  'SUBMIT_ANSWER',
+  'USE_HINT',
+  'PHONE_A_FRIEND',
+]);
+const JEOPARDY_HOST_ACTIONS = new Set([
+  'SELECT_CLUE',
+  'SUBMIT_WAGER',
+  'OPEN_BUZZ',
+  'JUDGE_ANSWER',
+  'REVEAL_CLUE',
+  'REVEAL_NOW',
+  'RETURN_TO_BOARD',
+  'NEXT_ROUND',
+  'END_GAME',
+  'TIMER_EXPIRED',
+]);
 
 function loadWouldYouRatherPack(packPath) {
   const target = packPath || path.join(__dirname, '..', '..', 'data', 'wouldYouRatherPack.json');
@@ -46,6 +68,12 @@ function loadFillInBlankPack(packPath) {
     prompts: Array.isArray(parsed.prompts) ? parsed.prompts : [],
     responses: Array.isArray(parsed.responses) ? parsed.responses : [],
   };
+}
+
+function loadJeopardyPack(packPath) {
+  const target = packPath || path.join(__dirname, '..', '..', 'data', 'jeopardyPack.json');
+  const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+  return Array.isArray(parsed.boards) ? parsed.boards : [];
 }
 
 function getSocketById(namespace, socketId) {
@@ -168,6 +196,58 @@ function createOutOfContextPlugin(packPath) {
   };
 }
 
+function createJeopardyPlugin(packPath) {
+  const boards = loadJeopardyPack(packPath);
+  return {
+    id: 'jeopardy',
+    reducer: jeopardy,
+    allowedPlayerActions: JEOPARDY_PLAYER_ACTIONS,
+    allowedHostActions: JEOPARDY_HOST_ACTIONS,
+    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'host_mc'),
+    sanitizeHostAction: (action) => {
+      const clean = { type: action.type };
+      if (action.type === 'SELECT_CLUE') {
+        clean.categoryIndex = parseSafeNumber(action.categoryIndex, -1);
+        clean.clueIndex = parseSafeNumber(action.clueIndex, -1);
+      } else if (action.type === 'JUDGE_ANSWER') {
+        clean.correct = Boolean(action.correct);
+      } else if (action.type === 'SUBMIT_WAGER') {
+        clean.amount = parseSafeNumber(action.amount, 100);
+      }
+      return clean;
+    },
+    selectItems({ room, usedIds, db }) {
+      const allowSpicy = room.modifier === 'spicy_18' && canEnableSpicy(room.tier, Array.from(room.seats.values()));
+      let eligible = boards.filter((b) => {
+        const isBoardSpicy = Array.isArray(b.modifiers) && b.modifiers.includes('spicy_18');
+        if (isBoardSpicy && !allowSpicy) return false;
+        return Array.isArray(b.tiers) && b.tiers.includes(room.tier);
+      });
+      if (eligible.length === 0) {
+        eligible = boards.filter((b) => !(Array.isArray(b.modifiers) && b.modifiers.includes('spicy_18')));
+      }
+      const unseen = eligible.filter((b) => !usedIds.has(b.id));
+      if (unseen.length > 0) {
+        return [shuffleArray(unseen)[0]];
+      }
+      if (db && room.hostId && eligible.length > 0) {
+        db.clearUsedPrompts(room.hostId, room.gameId);
+      }
+      return eligible.length > 0 ? [shuffleArray(eligible)[0]] : [];
+    },
+    createGameState({ seats, items, room }) {
+      return jeopardy.createInitialState({
+        seats,
+        board: items[0],
+        mode: room.mode,
+        topology: room.topology,
+        tier: room.tier,
+        modifier: room.modifier,
+      });
+    },
+  };
+}
+
 function normalizeRoomCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
@@ -181,7 +261,7 @@ function parseSafeNumber(value, fallback) {
   return fallback;
 }
 
-function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, oocPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
+function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJoinLimiter = null, wyrPackPath = null, oocPackPath = null, jeopardyPackPath = null, onChannelEmit = null, plugins = null, voteDurationMs = undefined }) {
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
@@ -192,6 +272,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     {
       would_you_rather: createWouldYouRatherPlugin(wyrPackPath),
       out_of_context: createOutOfContextPlugin(oocPackPath),
+      jeopardy: createJeopardyPlugin(jeopardyPackPath),
     },
     plugins && typeof plugins === 'object' ? plugins : {}
   );
@@ -245,10 +326,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       const current = rooms.get(room.code);
       if (!current || !current.gameState) return;
       if (current.gameState.phase !== expectedPhase || current.gameState.phaseEndsAt !== endsAt) return;
-      const plugin = getPlugin(current.gameId);
-      current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
-      syncRoomTimer(current);
-      emitChannels(current);
+      try {
+        const plugin = getPlugin(current.gameId);
+        current.gameState = plugin.reducer.applyAction(current.gameState, { type: 'TIMER_EXPIRED' });
+        syncRoomTimer(current);
+        emitChannels(current);
+      } catch (err) {
+        console.error(`[RoomManager] Timer callback error in room ${room.code}:`, err && err.message ? err.message : err);
+      }
     }, delayMs);
     if (typeof timer.unref === 'function') timer.unref();
     roomTimers.set(room.code, timer);
@@ -434,7 +519,11 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         mcControlState: mcPayload,
       };
       for (const listener of activeListeners) {
-        listener(snapshot);
+        try {
+          listener(snapshot);
+        } catch (err) {
+          console.error(`[RoomManager] Channel listener error in room ${room.code}:`, err && err.message ? err.message : err);
+        }
       }
     }
   }
@@ -485,7 +574,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       ? gameId
       : 'would_you_rather';
     const plugin = getPlugin(cleanGame);
-    const cleanRounds = Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5));
+    const cleanRounds = sanitizeRounds(parseSafeNumber(totalRounds, 5), 5);
 
     const code = generateRoomCode();
     const room = {
@@ -534,7 +623,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       ? plugin.sanitizeMode(mode)
       : room.mode;
     const nextTotalRounds = totalRounds !== undefined
-      ? Math.max(1, Math.min(12, parseSafeNumber(totalRounds, 5) || 5))
+      ? sanitizeRounds(parseSafeNumber(totalRounds, 5), 5)
       : room.totalRounds;
 
     const seatsArr = Array.from(room.seats.values());
@@ -685,43 +774,60 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     return { ok: true, room, seat };
   }
 
+  function failJoinRateLimit(clientIp, rateMsg, fallback) {
+    if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
+    }
+    return fallback;
+  }
+
+  function rebindSocketToRoom(oldSocketId, newSocket, code, mapping) {
+    if (oldSocketId && oldSocketId !== newSocket.id) {
+      socketToRoom.delete(oldSocketId);
+      leaveSocketRoom(getSocketById(namespace, oldSocketId), code);
+    }
+    joinSocketRoom(newSocket, code);
+    socketToRoom.set(newSocket.id, mapping);
+  }
+
+  function dispatchReducerAction(room, plugin, reducerAction) {
+    const nextState = plugin.reducer.applyAction(room.gameState, reducerAction);
+    if (nextState === room.gameState) return { ok: true, room };
+    room.gameState = nextState;
+    syncRoomTimer(room);
+    emitChannels(room);
+    return { ok: true, room };
+  }
+
   function rejoinRoom({ socket, roomCode, seatId, reconnectToken, clientIp = 'unknown' }) {
+    const rateMsg = 'Too many invalid reconnect attempts. Wait 1 minute and try again.';
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
     }
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' });
     }
 
     const seat = typeof seatId === 'string' ? room.seats.get(seatId) : null;
     const validToken = Boolean(
       seat &&
+      !seat.kicked &&
+      typeof seat.reconnectToken === 'string' &&
       typeof reconnectToken === 'string' &&
       reconnectToken.length > 0 &&
       constantTimeEquals(reconnectToken, seat.reconnectToken)
     );
     if (!validToken) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid reconnect attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'INVALID_RECONNECT_TOKEN', error: 'Invalid seat reconnect token.' });
     }
 
     detachSocket(socket);
     // L6: Evict stale socket control and room membership before rebinding seat to new socket
-    if (seat.socketId && seat.socketId !== socket.id) {
-      socketToRoom.delete(seat.socketId);
-      leaveSocketRoom(getSocketById(namespace, seat.socketId), code);
-    }
+    rebindSocketToRoom(seat.socketId, socket, code, { roomCode: code, role: 'player', seatId });
     seat.socketId = socket.id;
     seat.connected = true;
-    joinSocketRoom(socket, code);
-    socketToRoom.set(socket.id, { roomCode: code, role: 'player', seatId });
     socket.emit(ARCADE_EVENTS.ROOM_JOINED, {
       roomCode: code,
       seatId,
@@ -736,16 +842,14 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   }
 
   function reclaimHost({ socket, roomCode, hostToken, hostUser = null, requireHostSession = false, clientIp = 'unknown' }) {
+    const rateMsg = 'Too many invalid host reclaim attempts. Wait 1 minute and try again.';
     if (joinRateLimiter && joinRateLimiter.isBlocked(clientIp)) {
-      return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
+      return { ok: false, code: 'RATE_LIMITED', error: rateMsg };
     }
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room || room.isDemo) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'ROOM_NOT_FOUND', error: 'That room is no longer available.' });
     }
 
     const ownerOk = Boolean(hostUser && room.hostId != null && hostUser.id === room.hostId);
@@ -754,21 +858,13 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     const missingRequiredSession = Boolean(requireHostSession && room.hostId != null && !ownerOk);
 
     if (wrongHostSession || missingRequiredSession || (!tokenOk && !ownerOk)) {
-      if (joinRateLimiter && joinRateLimiter.recordFailure(clientIp).blocked) {
-        return { ok: false, code: 'RATE_LIMITED', error: 'Too many invalid host reclaim attempts. Wait 1 minute and try again.' };
-      }
-      return { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' };
+      return failJoinRateLimit(clientIp, rateMsg, { ok: false, code: 'FORBIDDEN', error: 'Invalid host reclaim credentials.' });
     }
 
     detachSocket(socket);
-    if (room.hostSocketId && room.hostSocketId !== socket.id) {
-      socketToRoom.delete(room.hostSocketId);
-      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), room.code);
-    }
+    rebindSocketToRoom(room.hostSocketId, socket, room.code, { roomCode: room.code, role: 'host' });
     room.hostSocketId = socket.id;
     room.lastActivityAt = Date.now();
-    joinSocketRoom(socket, room.code);
-    socketToRoom.set(socket.id, { roomCode: room.code, role: 'host' });
     emitChannels(room);
     return { ok: true, room };
   }
@@ -778,6 +874,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
     if (room.hostSocketId !== socketId) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can start the game.' };
+    }
+    if (room.gameState) {
+      return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Game is already in progress.' };
     }
     const seatsArr = Array.from(room.seats.values());
     if (seatsArr.length < 2) {
@@ -829,10 +928,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Not a seated player in this room.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId: actingSeatId }));
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    return dispatchReducerAction(room, plugin, Object.assign({}, action, { seatId: actingSeatId }));
   }
 
   function applyBotAction({ roomCode, seatId, action }) {
@@ -850,10 +946,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'FORBIDDEN', error: 'Seat is not a bot.' };
     }
 
-    room.gameState = plugin.reducer.applyAction(room.gameState, Object.assign({}, action, { seatId }));
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    return dispatchReducerAction(room, plugin, Object.assign({}, action, { seatId }));
   }
 
   function applyHostAction({ socketId, roomCode, action }) {
@@ -887,6 +980,8 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
         room.seats.delete(targetSeatId);
       } else {
         seat.connected = false;
+        seat.kicked = true;
+        seat.reconnectToken = null;
         seat.socketId = null;
       }
       emitChannels(room);
@@ -912,10 +1007,10 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     if (!action || typeof action !== 'object' || !allowedHostActions.has(action.type)) {
       return { ok: false, code: 'FORBIDDEN', error: 'Action not allowed for Host MC controls.' };
     }
-    room.gameState = plugin.reducer.applyAction(room.gameState, { type: action.type });
-    syncRoomTimer(room);
-    emitChannels(room);
-    return { ok: true, room };
+    const sanitizedAction = typeof plugin.sanitizeHostAction === 'function'
+      ? plugin.sanitizeHostAction(action)
+      : { type: action.type };
+    return dispatchReducerAction(room, plugin, sanitizedAction);
   }
 
   function handleDisconnect(socketId) {

@@ -10,7 +10,12 @@
   const cfg = window.ArcadeConfig;
   const renderer = window.WyrRenderer;
   const oocRenderer = window.OocRenderer;
+  const audio = window.ArcadeAudio || null;
+  const stageMod = window.ArcadeStage || null;
+  const bbRenderer = window.BuzzerBlitzRenderer;
   const {
+    BRAND_LABELS,
+    sanitizeRounds,
     KNOWLEDGE_TIERS,
     CONTENT_MODIFIERS,
     TOPOLOGIES,
@@ -21,31 +26,7 @@
   } = cfg;
 
   const $ = (id) => document.getElementById(id);
-
-  const ARCADE_GAME_UI = Object.freeze({
-    would_you_rather: Object.freeze({
-      startLabel: 'Start Would You Rather ▶',
-      playerTimerId: 'playerTimerBadge',
-      modes: [
-        { value: 'split_vote', label: 'Room Split Vote' },
-        { value: 'predict_spotlight', label: 'Predict the Spotlight' },
-      ],
-    }),
-    out_of_context: Object.freeze({
-      startLabel: 'Start Out of Context ▶',
-      playerTimerId: 'oocPlayerTimerBadge',
-      modes: [
-        { value: 'judge_pick', label: 'Rotating Card Judge' },
-        { value: 'crowd_vote', label: 'Crowd Vote (All Vote)' },
-      ],
-    }),
-  });
-
-  function getGameUiMeta(gameId) {
-    return (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(ARCADE_GAME_UI, gameId))
-      ? ARCADE_GAME_UI[gameId]
-      : ARCADE_GAME_UI.would_you_rather;
-  }
+  let stageCtrl = null;
 
   const state = {
     socket: null,
@@ -61,6 +42,7 @@
     mcState: null,
     passAroundSelectedSeatId: null,
     oocSelectedCardIds: [],
+    lastHostPhase: null,
   };
 
   function showToast(message, isOk = false) {
@@ -109,10 +91,7 @@
   }
 
   function updateLaunchModeOptions() {
-    const meta = getGameUiMeta($('launchGameSelect').value);
-    $('launchModeSelect').innerHTML = meta.modes
-      .map((m) => `<option value="${escapeHtml(m.value)}">${escapeHtml(m.label)}</option>`)
-      .join('');
+    $('launchModeSelect').innerHTML = getGameAdapter($('launchGameSelect').value).modeOptionsHtml;
   }
 
   function updateSpicyOptionAvailability() {
@@ -141,6 +120,9 @@
     $('entryScreen').classList.toggle('hidden', name !== 'entry');
     $('hostRoomScreen').classList.toggle('hidden', name !== 'host');
     $('playerRoomScreen').classList.toggle('hidden', name !== 'player');
+    if (name !== 'entry' && stageCtrl && typeof stageCtrl.enterTakeover === 'function') {
+      stageCtrl.enterTakeover();
+    }
   }
 
   function setAuthMode(mode) {
@@ -192,13 +174,49 @@
     }
   }
 
+  const GAME_UI_ADAPTERS = Object.freeze({
+    would_you_rather: {
+      hostStageId: 'hostGameStage',
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'playerTimerBadge',
+      startLabel: 'Start Split Decision ▶',
+      modeOptionsHtml: '<option value="split_vote">Room Split Vote</option><option value="predict_spotlight">Predict the Spotlight</option>',
+    },
+    jeopardy: {
+      hostStageId: 'bbHostStage',
+      hostTimerId: 'bbTimerBadge',
+      playerTimerId: 'bbPhoneTimer',
+      startLabel: 'Start Buzzer Blitz ▶',
+      modeOptionsHtml: '<option value="host_mc">Host MC Judge + Auto-Judge</option><option value="auto_judge">Auto-Judge Priority</option>',
+    },
+    out_of_context: {
+      hostStageId: 'hostGameStage',
+      hostTimerId: 'boardTimerBadge',
+      playerTimerId: 'oocPlayerTimerBadge',
+      startLabel: 'Start Out of Context ▶',
+      modeOptionsHtml: '<option value="judge_pick">Rotating Card Judge</option><option value="crowd_vote">Crowd Vote (All Vote)</option>',
+    },
+  });
+
+  const ARCADE_GAME_UI = Object.freeze(GAME_UI_ADAPTERS);
+
+  function getGameAdapter(gameId) {
+    return Object.prototype.hasOwnProperty.call(GAME_UI_ADAPTERS, gameId)
+      ? GAME_UI_ADAPTERS[gameId]
+      : GAME_UI_ADAPTERS.would_you_rather;
+  }
+
+  function getGameUiMeta(gameId) {
+    return getGameAdapter(gameId);
+  }
+
   let renderScheduled = false;
   let countdownInterval = null;
 
   function syncCountdownLoop() {
     const endsAt = state.role === 'host'
       ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-      : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE') ? state.privateState.phaseEndsAt : null);
+      : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE' || state.privateState.screenMode === 'BUZZER' || state.privateState.screenMode === 'ANSWER_INPUT') ? state.privateState.phaseEndsAt : null);
     if (typeof endsAt !== 'number') {
       if (countdownInterval && typeof clearInterval === 'function') {
         clearInterval(countdownInterval);
@@ -208,18 +226,17 @@
     }
     if (!countdownInterval && typeof setInterval === 'function') {
       countdownInterval = setInterval(() => {
+        const activeGameId = state.publicState && state.publicState.game && state.publicState.game.gameId;
+        const adapter = getGameAdapter(activeGameId);
         const activeEndsAt = state.role === 'host'
           ? (state.publicState && state.publicState.game && state.publicState.game.phaseEndsAt)
-          : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE') ? state.privateState.phaseEndsAt : null);
+          : (state.privateState && (state.privateState.screenMode === 'INPUT' || state.privateState.screenMode === 'JUDGE' || state.privateState.screenMode === 'BUZZER' || state.privateState.screenMode === 'ANSWER_INPUT') ? state.privateState.phaseEndsAt : null);
         if (typeof activeEndsAt !== 'number') {
           clearInterval(countdownInterval);
           countdownInterval = null;
           return;
         }
-        const timerId = state.role === 'host'
-          ? 'boardTimerBadge'
-          : getGameUiMeta(state.privateState && state.privateState.gameId).playerTimerId;
-        const el = $(timerId);
+        const el = $(state.role === 'host' ? adapter.hostTimerId : adapter.playerTimerId);
         if (typeof renderer.renderCountdownBadge === 'function') {
           renderer.renderCountdownBadge(el, activeEndsAt);
         }
@@ -243,6 +260,7 @@
 
   function connectSocket() {
     if (state.socket) {
+      if (typeof state.socket.removeAllListeners === 'function') state.socket.removeAllListeners();
       state.socket.disconnect();
     }
     const socket = window.io('/arcade', { transports: ['websocket', 'polling'] });
@@ -296,7 +314,10 @@
         state.roomCode = null;
         state.seatId = null;
         state.reconnectToken = null;
+        state.privateState = null;
+        state.publicState = null;
         clearSavedSeat();
+        syncCountdownLoop();
         showMainScreen('entry');
       }
       showToast(err.error || 'Action failed.');
@@ -315,6 +336,7 @@
       $('playerAvatarBadge').textContent = payload.emoji || '🎮';
       $('playerNameBadge').textContent = payload.name || 'Player';
       $('playerRoomCodeBadge').textContent = payload.roomCode;
+      if (audio && typeof audio.playCoinDrop === 'function') audio.playCoinDrop();
       showMainScreen('player');
     });
 
@@ -340,67 +362,45 @@
     });
   }
 
-  function saveSeat(seat) {
-    try {
-      sessionStorage.setItem('arcade_seat', JSON.stringify(seat));
-    } catch (err) {
-      console.warn('[Arcade] Could not persist seat token:', err && err.message ? err.message : err);
-    }
+  function createSessionStore(key, label, validator) {
+    return {
+      save(value) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          console.warn(`[Arcade] Could not persist ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+      load() {
+        try {
+          const raw = sessionStorage.getItem(key);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return validator ? (validator(parsed) ? parsed : null) : parsed;
+        } catch (err) {
+          console.warn(`[Arcade] Could not read saved ${label}:`, err && err.message ? err.message : err);
+          return null;
+        }
+      },
+      clear() {
+        try {
+          if (typeof sessionStorage.removeItem === 'function') sessionStorage.removeItem(key);
+          else sessionStorage.setItem(key, '');
+        } catch (err) {
+          console.warn(`[Arcade] Could not clear saved ${label}:`, err && err.message ? err.message : err);
+        }
+      },
+    };
   }
 
-  function loadSavedSeat() {
-    try {
-      const raw = sessionStorage.getItem('arcade_seat');
-      return raw ? JSON.parse(raw) : null;
-    } catch (err) {
-      console.warn('[Arcade] Could not read saved seat token:', err && err.message ? err.message : err);
-      return null;
-    }
-  }
-
-  function clearSavedSeat() {
-    try {
-      if (typeof sessionStorage.removeItem === 'function') {
-        sessionStorage.removeItem('arcade_seat');
-      } else {
-        sessionStorage.setItem('arcade_seat', '');
-      }
-    } catch (err) {
-      console.warn('[Arcade] Could not clear saved seat token:', err && err.message ? err.message : err);
-    }
-  }
-
-  function saveHost(hostSession) {
-    try {
-      sessionStorage.setItem('arcade_host', JSON.stringify(hostSession));
-    } catch (err) {
-      console.warn('[Arcade] Could not persist host reclaim token:', err && err.message ? err.message : err);
-    }
-  }
-
-  function loadSavedHost() {
-    try {
-      const raw = sessionStorage.getItem('arcade_host');
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.roomCode && parsed.hostToken ? parsed : null;
-    } catch (err) {
-      console.warn('[Arcade] Could not read saved host reclaim token:', err && err.message ? err.message : err);
-      return null;
-    }
-  }
-
-  function clearSavedHost() {
-    try {
-      if (typeof sessionStorage.removeItem === 'function') {
-        sessionStorage.removeItem('arcade_host');
-      } else {
-        sessionStorage.setItem('arcade_host', '');
-      }
-    } catch (err) {
-      console.warn('[Arcade] Could not clear saved host reclaim token:', err && err.message ? err.message : err);
-    }
-  }
+  const seatStore = createSessionStore('arcade_seat', 'seat token');
+  const hostStore = createSessionStore('arcade_host', 'host reclaim token', (p) => Boolean(p && p.roomCode && p.hostToken));
+  const saveSeat = seatStore.save;
+  const loadSavedSeat = seatStore.load;
+  const clearSavedSeat = seatStore.clear;
+  const saveHost = hostStore.save;
+  const loadSavedHost = hostStore.load;
+  const clearSavedHost = hostStore.clear;
 
   async function loadRoomQr(roomCode) {
     try {
@@ -437,17 +437,39 @@
     const inLobby = pub.status === 'LOBBY';
     const isGameOver = Boolean(pub.game && pub.game.phase === 'GAME_OVER');
     const inGame = !inLobby && !isGameOver;
+    const currentPhase = inLobby ? 'LOBBY' : (pub.game ? pub.game.phase : null);
+    const prevPhase = state.lastHostPhase;
+    state.lastHostPhase = currentPhase;
+    const activeGameId = (pub.game && pub.game.gameId) || pub.gameId;
+    const adapter = getGameAdapter(activeGameId);
+    const isJeopardy = activeGameId === 'jeopardy';
 
     $('hostLobbyStage').classList.toggle('hidden', !inLobby);
-    $('hostGameStage').classList.toggle('hidden', !inGame);
+    for (const ad of Object.values(GAME_UI_ADAPTERS)) {
+      const stageEl = $(ad.hostStageId);
+      if (stageEl) stageEl.classList.toggle('hidden', !(inGame && ad === adapter));
+    }
     $('hostGameOverStage').classList.toggle('hidden', !isGameOver);
     $('hostReturnLobbyBtn').classList.toggle('hidden', inLobby);
 
     if (inLobby) {
-      $('hostSeatCount').textContent = String(pub.seats.length);
+      const lobbyCodeEl = $('hostLobbyCodeDisplay');
+      if (lobbyCodeEl) lobbyCodeEl.textContent = pub.roomCode;
+      const lobbyGameEl = $('hostLobbyGameLabel');
+      if (lobbyGameEl) {
+        const gameName = (BRAND_LABELS && BRAND_LABELS.games && BRAND_LABELS.games[pub.gameId]) || 'Split Decision';
+        lobbyGameEl.textContent = gameName.toUpperCase();
+      }
+      const lobbyRoundsEl = $('hostLobbyRoundsLabel');
+      const activeRounds = sanitizeRounds ? sanitizeRounds(pub.totalRounds, 5) : (pub.totalRounds || 5);
+      if (lobbyRoundsEl) lobbyRoundsEl.textContent = `${activeRounds} ROUNDS`;
+
+      syncOperatorSidebar(pub, activeRounds);
+
       const startBtn = $('hostStartGameBtn');
+      startBtn.textContent = adapter.startLabel;
+      $('hostSeatCount').textContent = String(pub.seats.length);
       startBtn.disabled = !(mc && mc.canStart);
-      startBtn.textContent = getGameUiMeta(pub.gameId).startLabel;
       if (pub.seats.length === 0) {
         $('hostSeatsGrid').innerHTML = '<div class="muted">Waiting for players to join with code <strong>' + escapeHtml(pub.roomCode) + '</strong>...</div>';
       } else {
@@ -456,7 +478,7 @@
             ${s.isBot ? '' : `<button type="button" class="seat-kick-btn" data-kick-seat="${escapeHtml(s.seatId)}" title="Remove player" aria-label="Remove ${escapeHtml(s.name)}">×</button>`}
             <div class="seat-emoji">${escapeHtml(s.emoji)}</div>
             <div class="seat-name">${escapeHtml(s.name)}</div>
-            <div class="seat-tier">${escapeHtml((KNOWLEDGE_TIERS[s.tier] || {}).shortLabel || s.tier)}${s.connected ? '' : ' · offline'}</div>
+            <div class="seat-tier dj-seat-status-row"><span class="dj-led-dot${s.connected ? '' : ' offline'}" aria-hidden="true"></span>${escapeHtml((KNOWLEDGE_TIERS[s.tier] || {}).shortLabel || s.tier)}${s.connected ? ' · READY' : ' · offline'}</div>
           </div>`
         )).join('');
       }
@@ -465,6 +487,9 @@
 
     if (isGameOver && pub.game) {
       $('hostLeaderboardList').innerHTML = renderer.renderLeaderboardHtml(pub.game.leaderboard, escapeHtml);
+      if (prevPhase !== 'GAME_OVER' && audio && typeof audio.playHighScoreArpeggio === 'function') {
+        audio.playHighScoreArpeggio();
+      }
       return;
     }
 
@@ -475,6 +500,37 @@
       const oocStage = $('oocBoardStage');
       if (wyrStage) wyrStage.classList.toggle('hidden', isOoc);
       if (oocStage) oocStage.classList.toggle('hidden', !isOoc);
+
+      if (isJeopardy && bbRenderer) {
+        bbRenderer.renderHostBoard({
+          pub,
+          mc,
+          escapeHtml,
+          els: {
+            titleBadge: $('bbBoardTitle'),
+            controlBadge: $('bbControlBadge'),
+            timerBadge: $('bbTimerBadge'),
+            progressBadge: $('bbProgressBadge'),
+            scoreboard: $('bbScoreboardStrip'),
+            gridWrap: $('bbGridWrap'),
+            clueStage: $('bbClueStage'),
+            doubleJBanner: $('bbDoubleJBanner'),
+            clueMeta: $('bbClueMeta'),
+            clueText: $('bbClueText'),
+            hintsBox: $('bbHintsBox'),
+            clueStatus: $('bbClueStatus'),
+            revealAnswerBox: $('bbRevealAnswerBox'),
+            mcBar: $('bbMcBar'),
+            mcAnswerBox: $('bbMcAnswerBox'),
+            mcOpenBuzzBtn: $('bbMcOpenBuzzBtn'),
+            mcJudgeCorrectBtn: $('bbMcJudgeCorrectBtn'),
+            mcJudgeWrongBtn: $('bbMcJudgeWrongBtn'),
+            mcRevealBtn: $('bbMcRevealBtn'),
+            mcBackBoardBtn: $('bbMcBackBoardBtn'),
+          },
+        });
+        return;
+      }
 
       if (isOoc && oocRenderer) {
         $('passAroundTray').classList.add('hidden');
@@ -547,10 +603,81 @@
     }
   }
 
+  function syncOperatorSidebar(pub, activeRounds) {
+    const syncGroup = (groupId, attr, currentVal, disabledCheck) => {
+      const group = $(groupId);
+      if (!group || typeof group.querySelectorAll !== 'function') return;
+      group.querySelectorAll('button').forEach((btn) => {
+        const val = btn.dataset ? btn.dataset[attr] : null;
+        btn.classList.toggle('active', String(val) === String(currentVal));
+        if (typeof disabledCheck === 'function') {
+          btn.disabled = Boolean(disabledCheck(val));
+        }
+      });
+    };
+    syncGroup('opRoundsGroup', 'opRounds', activeRounds);
+    syncGroup('opTierGroup', 'opTier', pub.tier);
+    syncGroup('opModifierGroup', 'opModifier', pub.modifier, (val) => val === 'spicy_18' && !pub.spicyAllowed);
+    syncGroup('opModeGroup', 'opMode', pub.mode);
+  }
+
+  function sendOperatorConfigUpdate(patch) {
+    if (!state.socket || !state.roomCode) return;
+    if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
+    state.socket.emit(
+      ARCADE_EVENTS.UPDATE_ROOM_CONFIG,
+      Object.assign({ roomCode: state.roomCode }, patch),
+      (ack) => {
+        if (ack && !ack.ok) {
+          showToast(ack.error || 'Could not update cabinet setting.');
+        }
+      }
+    );
+  }
+
   function renderPlayerRoom() {
     const activeGameId = (state.privateState && state.privateState.gameId) || (state.publicState && state.publicState.gameId);
-    const isOoc = activeGameId === 'out_of_context';
-    if (isOoc && oocRenderer) {
+    if (activeGameId === 'jeopardy' && bbRenderer) {
+      if ($('oocPhonePanel')) $('oocPhonePanel').classList.add('hidden');
+      bbRenderer.renderPlayerPhone({
+        pub: state.publicState,
+        priv: state.privateState,
+        seatId: state.seatId,
+        escapeHtml,
+        els: {
+          scorePill: $('playerScorePill'),
+          airportStrip: $('airportTopStrip'),
+          airportRound: $('airportRoundPill'),
+          airportStatus: $('airportStatusText'),
+          airportSummary: $('airportBoardSummary'),
+          wyrInputWrap: $('playerInputCard'),
+          bbPhoneCard: $('bbPhoneCard'),
+          lookUpWrap: $('lookUpScreen'),
+          statusWrap: $('playerStatusCard'),
+          lookUpMsg: $('lookUpMessage'),
+          lookUpBadge: $('lookUpBadge'),
+          statusHead: $('playerStatusHeading'),
+          statusBody: $('playerStatusBody'),
+          bbPhoneInstruction: $('bbPhoneInstruction'),
+          bbPhoneTimer: $('bbPhoneTimer'),
+          bbPhonePickWrap: $('bbPhonePickWrap'),
+          bbPhoneWagerWrap: $('bbPhoneWagerWrap'),
+          bbWagerInput: $('bbWagerInput'),
+          bbWagerRangeHint: $('bbWagerRangeHint'),
+          bbPhoneBuzzerWrap: $('bbPhoneBuzzerWrap'),
+          bbBuzzBtn: $('bbBuzzBtn'),
+          bbPhoneAnswerWrap: $('bbPhoneAnswerWrap'),
+          bbAnswerClue: $('bbAnswerClue'),
+          bbPhoneHintsList: $('bbPhoneHintsList'),
+          bbHintBtn: $('bbHintBtn'),
+          bbPhoneFriendBtn: $('bbPhoneFriendBtn'),
+        },
+      });
+      return;
+    }
+
+    if (activeGameId === 'out_of_context' && oocRenderer) {
+      if ($('bbPhoneCard')) $('bbPhoneCard').classList.add('hidden');
       const priv = state.privateState;
       if (!priv || priv.screenMode !== 'INPUT') {
         state.oocSelectedCardIds = [];
@@ -589,8 +716,8 @@
       return;
     }
 
-    const oocPanel = $('oocPhonePanel');
-    if (oocPanel) oocPanel.classList.add('hidden');
+    if ($('oocPhonePanel')) $('oocPhonePanel').classList.add('hidden');
+    if ($('bbPhoneCard')) $('bbPhoneCard').classList.add('hidden');
     renderer.renderWyrPhone({
       pub: state.publicState,
       priv: state.privateState,
@@ -641,7 +768,8 @@
           credentials: 'same-origin',
           body: JSON.stringify(body),
         });
-        const data = await res.json();
+        let data = {};
+        try { data = await res.json(); } catch { data = {}; }
         if (!res.ok) {
           showToast(data.error || 'Authentication failed.');
           return;
@@ -721,7 +849,7 @@
         topology: $('launchTopologySelect').value,
         tier: $('launchTierSelect').value,
         modifier: $('launchModifierSelect').value,
-        totalRounds: Number($('launchRoundsSelect').value),
+        totalRounds: sanitizeRounds ? sanitizeRounds($('launchRoundsSelect').value, 5) : Number($('launchRoundsSelect').value),
       }, (ack) => {
         if (!ack || !ack.ok) {
           showToast((ack && ack.error) || 'Could not create room.');
@@ -732,6 +860,7 @@
         if (ack.hostToken) {
           saveHost({ roomCode: ack.roomCode, hostToken: ack.hostToken });
         }
+        if (audio && typeof audio.playCoinDrop === 'function') audio.playCoinDrop();
         showMainScreen('host');
         if (state.publicState) scheduleRender();
         loadRoomQr(ack.roomCode);
@@ -777,8 +906,26 @@
     });
 
     $('hostStartGameBtn').addEventListener('click', () => {
+      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       state.socket.emit(ARCADE_EVENTS.START_GAME, { roomCode: state.roomCode });
     });
+
+    const opSidebar = $('hostOperatorSidebar');
+    if (opSidebar && typeof opSidebar.addEventListener === 'function') {
+      opSidebar.addEventListener('click', (ev) => {
+        const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button') : null;
+        if (!btn || btn.disabled || !btn.dataset) return;
+        if (btn.dataset.opRounds) {
+          sendOperatorConfigUpdate({ totalRounds: sanitizeRounds ? sanitizeRounds(btn.dataset.opRounds, 5) : Number(btn.dataset.opRounds) });
+        } else if (btn.dataset.opTier) {
+          sendOperatorConfigUpdate({ tier: btn.dataset.opTier });
+        } else if (btn.dataset.opModifier) {
+          sendOperatorConfigUpdate({ modifier: btn.dataset.opModifier });
+        } else if (btn.dataset.opMode) {
+          sendOperatorConfigUpdate({ mode: btn.dataset.opMode });
+        }
+      });
+    }
 
     $('hostSeatsGrid').addEventListener('click', (ev) => {
       const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-kick-seat]') : null;
@@ -880,6 +1027,129 @@
         });
       });
     }
+
+    wireBuzzerBlitzEvents();
+  }
+
+  function wireBuzzerBlitzEvents() {
+
+    if ($('bbGridWrap')) {
+      $('bbGridWrap').addEventListener('click', (ev) => {
+        const cell = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-bb-cat]') : null;
+        if (!cell || !state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, {
+          roomCode: state.roomCode,
+          action: {
+            type: 'SELECT_CLUE',
+            categoryIndex: Number(cell.dataset.bbCat),
+            clueIndex: Number(cell.dataset.bbClue),
+          },
+        });
+      });
+    }
+    if ($('bbMcOpenBuzzBtn')) {
+      $('bbMcOpenBuzzBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'OPEN_BUZZ' } });
+      });
+    }
+    if ($('bbMcJudgeCorrectBtn')) {
+      $('bbMcJudgeCorrectBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: true } });
+      });
+    }
+    if ($('bbMcJudgeWrongBtn')) {
+      $('bbMcJudgeWrongBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'JUDGE_ANSWER', correct: false } });
+      });
+    }
+    if ($('bbMcRevealBtn')) {
+      $('bbMcRevealBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'REVEAL_CLUE' } });
+      });
+    }
+    if ($('bbMcBackBoardBtn')) {
+      $('bbMcBackBoardBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'RETURN_TO_BOARD' } });
+      });
+    }
+    if ($('bbMcEndGameBtn')) {
+      $('bbMcEndGameBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.HOST_ACTION, { roomCode: state.roomCode, action: { type: 'END_GAME' } });
+      });
+    }
+    if ($('bbPhonePickWrap')) {
+      $('bbPhonePickWrap').addEventListener('click', (ev) => {
+        const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-bb-pick-cat]') : null;
+        if (!btn || !state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: {
+            type: 'SELECT_CLUE',
+            categoryIndex: Number(btn.dataset.bbPickCat),
+            clueIndex: Number(btn.dataset.bbPickClue),
+          },
+        });
+      });
+    }
+    if ($('bbPhoneWagerWrap')) {
+      $('bbPhoneWagerWrap').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_WAGER', amount: Number($('bbWagerInput').value) },
+        });
+      });
+    }
+    if ($('bbBuzzBtn')) {
+      $('bbBuzzBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        const nonce = $('bbBuzzBtn').dataset.buzzNonce || undefined;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'BUZZ', nonce },
+        });
+      });
+    }
+    if ($('bbHintBtn')) {
+      $('bbHintBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'USE_HINT' },
+        });
+      });
+    }
+    if ($('bbPhoneFriendBtn')) {
+      $('bbPhoneFriendBtn').addEventListener('click', () => {
+        if (!state.socket || !state.roomCode || !state.privateState) return;
+        const helpers = state.privateState.helperChoices || [];
+        if (helpers.length === 0) return;
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'PHONE_A_FRIEND', helperSeatId: helpers[0].seatId },
+        });
+      });
+    }
+    if ($('bbPhoneAnswerWrap')) {
+      $('bbPhoneAnswerWrap').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        if (!state.socket || !state.roomCode) return;
+        const text = $('bbAnswerInput').value.trim();
+        if (!text) return;
+        $('bbAnswerInput').value = '';
+        state.socket.emit(ARCADE_EVENTS.PLAYER_ACTION, {
+          roomCode: state.roomCode,
+          action: { type: 'SUBMIT_ANSWER', text },
+        });
+      });
+    }
   }
 
   function initFromRoute() {
@@ -888,8 +1158,44 @@
       $('joinCodeInput').value = match[1].toUpperCase();
       switchEntryTab('join');
       $('joinNameInput').focus();
+    } else if (location.hash === '#join') {
+      switchEntryTab('join');
     } else {
       switchEntryTab('host');
+    }
+
+    if (stageMod && typeof stageMod.createStageController === 'function') {
+      stageCtrl = stageMod.createStageController({
+        document,
+        audio,
+        canReturnToFloor: () => state.role === null,
+        onNavigateNav: (tab) => switchEntryTab(tab === 'join' ? 'join' : 'host'),
+        onEnterCabinet: (cabinetId) => {
+          if (cabinetId === 'buzzer_blitz') {
+            showToast('Buzzer Blitz cabinet is COMING SOON (Wave 1 · T5)!');
+            return;
+          }
+          if (cabinetId === 'wedge_wars') {
+            if (state.authInfo && state.authInfo.cloudMode) {
+              showToast('Wedge Wars TV is LAN-only in cloud mode — launch Split Decision or try /demo!');
+              switchEntryTab('host');
+              return;
+            }
+            if (typeof location !== 'undefined' && location.assign) {
+              location.assign('/wedge-wars/tv');
+            }
+            return;
+          }
+          $('launchGameSelect').value = 'would_you_rather';
+          switchEntryTab('host');
+        },
+      });
+      stageCtrl.init({
+        pathname: location.pathname || '',
+        hash: location.hash || '',
+        hasSavedHost: Boolean(loadSavedHost()),
+        hasSavedSeat: Boolean(loadSavedSeat()),
+      });
     }
   }
 
