@@ -2,11 +2,11 @@
 project: partygame
 type:    spec
 status:  active
-version: "02"
+version: "03"
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-21
 tool:    antigravity
-r_id:    R38
+r_id:    R9
 ---
 
 # party_game — Project Specification
@@ -40,6 +40,23 @@ r_id:    R38
 - **`[Planned · Slices 1 & 4]` Isolated `/arcade` Multi-Room Router & Four Topologies (`server/engine/roomManager.js`, `public/arcade/*`, `public/sw.js`):** Will isolate multi-room cloud/arcade sessions under `io.of('/arcade')` while keeping root `/` LAN play intact, emitting 3 separated state channels — `publicBoardState` (zero unrevealed answers), `privatePlayerState` (with automatic `"LOOK UP!"` idle screen blackout), and `mcControlState` (Host-only controls) — across `Living Room` (`TV + Phones/Pods`), `Airport` (`Phones-Only` + `public/player/airport-strip.js` + Host slide-out bar), `Car Mode` (`Single-Phone` + `Range #2` CarPlay/Bluetooth `speechSynthesis` radio cadence + Offline Service Worker PWA `public/sw.js`), and `Pass-Around`.
 - **`[Planned · Slices 1–4]` Isomorphic Reducers, Lifelines, & Hybrid Judge (`public/shared/arcade-config.js`, `public/shared/games/*.js`, `server/engine/hybridJudge.js`):** Pure state reducers (`wouldYouRather.js` in Slice 1, `jeopardy.js` in Slice 3, `triviaCar.js` in Slice 4) shared between Node and the offline Car Mode browser runner; `Range #1` Mario-Kart rubber-band Lifelines (Slice 2) replenishing Graduated Hints and Co-op Phone-a-Friend tokens (`+50%` helper bonus, zero point tax on trailing/youth seats); and 3-stage `hybridJudge` (Slice 2) resolving normalization and Double-Metaphone/Levenshtein kid-spelling matches locally in `< 2 ms` (`0` tokens).
 
+### 2c. Shipped Double J's Arcade Brand & Spatial UI (`A4.1`–`A4.3`)
+- **Theme & Hardware Layout Layer (`public/shared/doublejs-theme.css`, `docs/partygame_brand_spec.md` `v03`):**
+  - Dual-theme CSS token system: **Style A** (`[data-theme="analog"]` — 1980s analog CRT diorama), **Style B** (`[data-theme="pixel"]` — rough 16-bit pixel arcade), and **`LITE MODE`** (`[data-lite="true"]`), persisted via `localStorage` (`dj_theme`, `dj_lite`, `dj_sound`).
+  - `.dj-takeover-shell` pairs a `4:3` curved CRT viewport (`75%`) with a `minmax(280px, 25%)` recessed hardware Operator/Player sidebar at `>= 1024px`, switching to handheld phone layout below `1024px`.
+  - Enforces zero external Google Fonts `@import`, zero `blur(>= 50px)` filters, disabled `backdrop-filter` blur on opaque Double J panels/`LITE MODE`, and zero CRT scanlines/vignette over `#hostQrImg` or `#qrCode`.
+- **Spatial Entrance Stage & Camera Rig (`public/arcade/stageController.js`, `public/assets/arcade/entrance_style_{a,b}.webp`):**
+  - Drives `ENTRANCE` → `CABINET_WALKUP` (`480ms` CSS camera zoom + `120ms` CRT flash) → `TV_TAKEOVER` on a locked `16:9` stage with per-theme SVG hitbox polygons (`viewBox="0 0 1600 900"`) and `< 200 KB` WebP backdrops.
+  - Bypasses `ENTRANCE` automatically on `/join/:code` or active host/seat reconnects; guards `1`/`2`/`3`/`ESC` hotkeys against focused form inputs; snaps transitions (`0ms`, parallax off) under `LITE MODE` and `prefers-reduced-motion: reduce`.
+- **Procedural Web Audio Synth & Offline Cache (`public/shared/arcade-audio.js`, `public/sw.js`):**
+  - Zero-dependency Web Audio synth (muted until `SOUND ON`) providing `playCoinDrop()`, `playCabinetDegauss()`, `playButtonClack()`, `playJJStinger()` (`C5→E5→G5→C6`), and `playHighScoreArpeggio()`, with suspended/closed `AudioContext` guards. `public/sw.js` (`v4`) precaches `/shared/doublejs-theme.css` and `/shared/arcade-audio.js` for offline Car Mode while live `/arcade` routes bypass the Service Worker.
+- **`/demo` TV Takeover & Handheld Phone Controller (`public/arcade/demo.html`, `public/arcade/demo.css`, `public/arcade/demo.js`, `public/arcade/wyrRenderer.js`):**
+  - Renders `Split Decision` inside the `4:3` CRT + `25%` Player Sidebar beside the Style A/B handheld Phone Controller (`PRESS A OR B!` → `LOOK UP!`), keeps the 3-channel `Under the Hood` inspector tucked in a corner pill, and triggers the `JJ` 2× visual + audio reveal cue.
+- **Brand Labels, Odd Rounds, & Wedge Wars Skin (`public/shared/arcade-config.js`, `public/shared/socket-helpers.js`, `public/host/*`, `public/player/*`):**
+  - Displays trademark-safe `Double J's Arcade` labels (`Split Decision`, `Wedge Wars`, `Buzzer Blitz`, `Double J Pick`, `Double J`) while preserving internal wire keys (`would_you_rather`, `switchagories`).
+  - Enforces odd rounds only (`[3, 5, 7]`) across `/arcade`, `/demo`, Car Mode, and Wedge Wars.
+  - Skins Wedge Wars TV and Phone with `doublejs-theme.css` tokens + `.dj-hud-pill` style controls and renders earned wedges **only** as 6-slice circular SVG pies (reusing `host.js`'s `createWedgePie()` and `.game-over__wedge-pie` on Phone Game Over; zero engine rewrite).
+
 ## 3. Interfaces & Hard Constraints
 - **Runtime & Dependency Ceiling:** Target runtime is Node.js `>=24.0.0` (`node:sqlite`, `node:crypto`, `node:test`, built-in `fetch`; pinning `"engines": { "node": ">=24.0.0" }` in `package.json` is queued in `Slice 1`) with zero frontend build step and zero new `npm` runtime dependencies beyond `express`, `socket.io`, `qrcode`, `dotenv`, and `@google/generative-ai`.
 - **Shipped LAN Security Baseline (Current Code):** Local origin allowlist (`localhost`, `127.0.0.1`, LAN IP), loopback/`HOST_TOKEN` host check, `128-bit` private `reconnectToken` seat rebinding (`X1`), `AVATAR_EMOJIS` allowlisting + DOM escaping (`G9`), `<topic>` / `<player_answer>` prompt-injection delimiters (`G11`), and Youth Gemini safety thresholds (`G18`). Open LAN audit items (`X2`–`X8`, `S1`–`S16`, `P6`–`P10` from `docs/archive/partygame_all-audit_review.md`) remain tracked in `docs/partygame_tasks.md` (`## Parked Ideas`).
@@ -61,9 +78,11 @@ r_id:    R38
 - **Wedge Wars Round Modules:** `server/roundTypes/standardRound.js`, `server/roundTypes/freeTextRound.js`, `server/roundTypes/blitzRound.js`, `server/roundTypes/closeCallRound.js`, `server/roundTypes/grabBagRound.js`, `server/roundTypes/switchagoriesRound.js`, `server/roundTypes/stealRound.js`
 - **Shared Contracts, Clients, & Data:** `public/shared/socket-helpers.js`, `public/shared/common.css`, `public/host/index.html`, `public/host/host.js`, `public/host/host.css`, `public/player/index.html`, `public/player/player.js`, `public/player/player.css`, `data/triviaBank.json`
 - **Verification Scripts & Test Suite:** `scripts/smoke_playtest.js`, `tests/*.test.js` (`65` test files / `144` contract & regression checks)
-- **Active Continuity & Architecture Plan:** `docs/partygame_game-arcade_plan.md` (`v03`), `docs/partygame_handoff.md`, `docs/partygame_tasks.md`
-- **Consolidated & Archived Legacy Docs (`docs/archive/`):** `docs/archive/backlog.md`, `docs/archive/partygame_artifacts_index.md`, `docs/archive/partygame_scripts_index.md`, `docs/archive/partygame_wedge-wars-upgrade_plan.md` (`1` remaining parked emotes item carried to `docs/partygame_tasks.md`), `docs/archive/partygame_general-audit_review.md` (`24/24` Fixed), `docs/archive/partygame_imposter-general-audit_review.md` (`10/10` Fixed), `docs/archive/partygame_all-audit_review.md` (`28` `Open` findings `S1`–`S16`, `X2`–`X8`, `P6`–`P10` carried verbatim into `docs/partygame_tasks.md`)
+- **Active Continuity & Architecture Plan:** `docs/partygame_game-arcade_plan.md` (`v03`), `docs/partygame_brand_spec.md` (`v03`), `docs/partygame_handoff.md`, `docs/partygame_tasks.md`
+- **Shipped Double J's Arcade UI & Assets (`A4.1`–`A4.3`):** `public/shared/doublejs-theme.css`, `public/shared/arcade-audio.js`, `public/arcade/stageController.js`, `public/arcade/wyrRenderer.js`, `public/arcade/demo.{html,css,js}`, `public/assets/arcade/entrance_style_{a,b}.webp`, `tests/arcade_a4_{1,2,3}_*.test.js`
+- **Consolidated & Archived Legacy Docs (`docs/archive/`):** `docs/archive/backlog.md`, `docs/archive/partygame_artifacts_index.md`, `docs/archive/partygame_scripts_index.md`, `docs/archive/partygame_wedge-wars-upgrade_plan.md` (`1` remaining parked emotes item carried to `docs/partygame_tasks.md`), `docs/archive/partygame_doublejs-arcade-ui_plan.md` (shipped `A4.1`–`A4.3` folded into `v03`), `docs/archive/partygame_general-audit_review.md` (`24/24` Fixed), `docs/archive/partygame_imposter-general-audit_review.md` (`10/10` Fixed), `docs/archive/partygame_all-audit_review.md` (`28` `Open` findings `S1`–`S16`, `X2`–`X8`, `P6`–`P10` carried verbatim into `docs/partygame_tasks.md`)
 
 ## Changelog
 - **2026-12-07 (`v01`):** Synthesized canonical Contract v8.4.3 master Project Specification from shipped Wedge Wars + Imposter source code, archived v8.1 audits/plans/indexes, and approved `docs/partygame_game-arcade_plan.md` `v03`.
 - **2026-12-07 (`v02`):** Addressed Claude Code Pilot #1 upgrade review (`scratch/partygame_upgrade_review.md`): separated shipped LAN baseline from `[Planned · Slice N]` Wave 1 `GameArcade` architecture & security (`M1`), corrected test-suite (`65` files / `144` checks, `L1`) and UI line counts (`6,105` lines, `L2`), documented `server/gameManager.js` `2,368 / 2,400`-line extraction guardrail (`L3`), and cross-referenced all `28` `Open` audit items + emotes carried into `docs/partygame_tasks.md` (`H1`).
+- **2026-12-21 (`v03`):** Folded shipped **Double J's Arcade** brand & spatial UI (`A4.1`–`A4.3`: dual-theme Style A/B/`LITE MODE` tokens, Entrance Stage & CSS camera rig, procedural Web Audio synth, `/demo` TV takeover + handheld phone controller, odd `[3, 5, 7]` rounds, `Double J Pick` copy, and circular-only Wedge Wars pie wedges) into §2c and archived `docs/archive/partygame_doublejs-arcade-ui_plan.md` (`status: superseded`).
