@@ -61,21 +61,27 @@
   }
 
   function playTone(audioCtx, { type = 'square', freq = 440, endFreq = null, startOffset = 0, duration = 0.1, gain = 0.08 }) {
-    const now = audioCtx.currentTime + startOffset;
-    const osc = audioCtx.createOscillator();
-    const amp = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (typeof endFreq === 'number' && endFreq > 0) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    try {
+      const now = audioCtx.currentTime + startOffset;
+      const osc = audioCtx.createOscillator();
+      const amp = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (typeof endFreq === 'number' && endFreq > 0) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      }
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.linearRampToValueAtTime(gain, now + 0.01);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(amp);
+      amp.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+      return true;
+    } catch {
+      if (audioCtx && audioCtx.state === 'closed') ctx = null;
+      return false;
     }
-    amp.gain.setValueAtTime(0.0001, now);
-    amp.gain.linearRampToValueAtTime(gain, now + 0.01);
-    amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.connect(amp);
-    amp.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   }
 
   function isEnabled() {

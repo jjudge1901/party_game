@@ -148,8 +148,23 @@ function verifyPostOriginMiddleware(allowedOrigins, env = process.env) {
       return next();
     }
     const origin = req.headers && req.headers.origin;
-    if (origin && !isAllowedOrigin(origin, allowedOrigins, env)) {
-      return res.status(403).json({ error: 'Origin not allowed' });
+    if (origin) {
+      if (!isAllowedOrigin(origin, allowedOrigins, env)) {
+        return res.status(403).json({ error: 'Origin not allowed' });
+      }
+      return next();
+    }
+    const referer = req.headers && req.headers.referer;
+    if (referer) {
+      let refOrigin = '';
+      try {
+        refOrigin = new URL(referer).origin;
+      } catch {
+        return res.status(403).json({ error: 'Origin not allowed' });
+      }
+      if (!isAllowedOrigin(refOrigin, allowedOrigins, env)) {
+        return res.status(403).json({ error: 'Origin not allowed' });
+      }
     }
     return next();
   };

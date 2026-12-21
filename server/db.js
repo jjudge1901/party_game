@@ -103,6 +103,10 @@ function createArcadeDb(customPath, options = {}) {
     DELETE FROM used_prompts
       WHERE id NOT IN (SELECT MAX(id) FROM used_prompts GROUP BY host_id, game_id, prompt_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_used_prompts_unique ON used_prompts(host_id, game_id, prompt_id);
+    CREATE TABLE IF NOT EXISTS revoked_sessions (
+      token_hash TEXT PRIMARY KEY,
+      exp_ms INTEGER NOT NULL
+    );
   `);
 
   // L4 migration: upgrade legacy synced_games tables that had a global client_game_uuid UNIQUE constraint
@@ -186,6 +190,18 @@ function createArcadeDb(customPath, options = {}) {
     ),
     clearUsedPrompts: db.prepare(
       'DELETE FROM used_prompts WHERE host_id = ? AND game_id = ?'
+    ),
+    upsertRevokedSession: db.prepare(
+      'INSERT OR REPLACE INTO revoked_sessions (token_hash, exp_ms) VALUES (?, ?)'
+    ),
+    getRevokedSession: db.prepare(
+      'SELECT exp_ms FROM revoked_sessions WHERE token_hash = ?'
+    ),
+    deleteRevokedSession: db.prepare(
+      'DELETE FROM revoked_sessions WHERE token_hash = ?'
+    ),
+    pruneRevokedSessions: db.prepare(
+      'DELETE FROM revoked_sessions WHERE exp_ms <= ?'
     ),
   };
 
@@ -316,6 +332,26 @@ function createArcadeDb(customPath, options = {}) {
     stmts.clearUsedPrompts.run(Number(hostId), String(gameId));
   }
 
+  function revokeSessionHash(tokenHash, expMs) {
+    if (!tokenHash) return;
+    stmts.upsertRevokedSession.run(String(tokenHash), Number(expMs) || 0);
+  }
+
+  function isSessionHashRevoked(tokenHash, now = Date.now()) {
+    if (!tokenHash) return false;
+    const row = stmts.getRevokedSession.get(String(tokenHash));
+    if (!row) return false;
+    if (Number(row.exp_ms) <= now) {
+      stmts.deleteRevokedSession.run(String(tokenHash));
+      return false;
+    }
+    return true;
+  }
+
+  function pruneRevokedSessions(now = Date.now()) {
+    stmts.pruneRevokedSessions.run(Number(now) || Date.now());
+  }
+
   function close() {
     db.close();
   }
@@ -332,6 +368,9 @@ function createArcadeDb(customPath, options = {}) {
     markPromptsUsed,
     getUsedPromptIds,
     clearUsedPrompts,
+    revokeSessionHash,
+    isSessionHashRevoked,
+    pruneRevokedSessions,
     close,
   };
 }

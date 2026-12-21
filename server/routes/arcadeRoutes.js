@@ -106,11 +106,11 @@ function registerArcadeRoutes(app, {
     }
     try {
       if (arcadeDb.getHostByUsername(cleanUser)) {
+        authRateLimiter.recordFailure(ip);
         return res.status(409).json({ error: 'Username is already registered.' });
       }
       const hash = await auth.hashPasswordAsync(rawPassword);
       const host = arcadeDb.createHost(cleanUser, hash);
-      authRateLimiter.reset(ip);
       const token = auth.signSessionToken({ hostId: host.id, username: host.username }, sessionSecret);
       res.setHeader('Set-Cookie', auth.buildSessionCookieHeader(token, { secure: auth.isCloudMode() }));
       return res.status(201).json({
@@ -119,7 +119,12 @@ function registerArcadeRoutes(app, {
         profiles: [],
       });
     } catch (err) {
-      console.error('[Arcade] Register error:', err && err.message ? err.message : err);
+      const msg = err && err.message ? err.message : String(err);
+      if (/UNIQUE/i.test(msg) || (err && err.code === 'SQLITE_CONSTRAINT_UNIQUE')) {
+        authRateLimiter.recordFailure(ip);
+        return res.status(409).json({ error: 'Username is already registered.' });
+      }
+      console.error('[Arcade] Register error:', msg);
       return res.status(500).json({ error: 'Registration failed.' });
     }
   });

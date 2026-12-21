@@ -356,6 +356,17 @@ body.dj-body[data-theme="pixel"] {
   box-shadow: none;
 }
 
+[data-lite="true"] .glass-panel,
+[data-lite="true"] .glass-panel-strong {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.dj-body .arcade-backdrop,
+[data-lite="true"] .arcade-backdrop {
+  display: none;
+}
+
 [data-lite="true"] .dj-stage-camera {
   will-change: auto;
 }

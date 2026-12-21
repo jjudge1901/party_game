@@ -202,7 +202,7 @@ const demoSandbox = createDemoSandbox({
 const arcadeDeps = {
   auth, arcadeDb, roomManager, demoSandbox,
   sessionSecret: SESSION_SECRET,
-  sessionRevocations: auth.createSessionRevocationStore(),
+  sessionRevocations: auth.createSessionRevocationStore({ db: arcadeDb }),
   authRateLimiter, joinRateLimiter, isLoopbackAddress,
   getLocalOrigin: () => `http://${localIP}:${activePort}`,
 };

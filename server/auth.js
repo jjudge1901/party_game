@@ -142,7 +142,7 @@ function buildSessionCookieHeader(token, { secure = false, clear = false } = {})
   return parts.join('; ');
 }
 
-function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
+function createSessionRevocationStore({ maxEntries = 5000, db = null } = {}) {
   const revoked = new Map();
   let lastPruneAt = 0;
   const hashToken = (token) => crypto.createHash('sha256').update(typeof token === 'string' ? token : '', 'utf8').digest('hex');
@@ -150,6 +150,9 @@ function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
   function prune(now = Date.now()) {
     for (const [digest, exp] of revoked.entries()) {
       if (exp <= now) revoked.delete(digest);
+    }
+    if (db && typeof db.pruneRevokedSessions === 'function') {
+      try { db.pruneRevokedSessions(now); } catch { /* ignore prune error */ }
     }
     lastPruneAt = now;
   }
@@ -160,8 +163,14 @@ function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
       const now = Date.now();
       if (revoked.size >= maxEntries && now - lastPruneAt >= 1000) prune(now);
       const digest = hashToken(token);
+      const expiry = Number(expMs) || now + SESSION_TTL_MS;
       revoked.delete(digest);
-      revoked.set(digest, Number(expMs) || now + SESSION_TTL_MS);
+      revoked.set(digest, expiry);
+      if (db && typeof db.revokeSessionHash === 'function') {
+        try { db.revokeSessionHash(digest, expiry); } catch (err) {
+          console.error('[Auth] Failed to persist revoked session:', err && err.message ? err.message : err);
+        }
+      }
       while (revoked.size > maxEntries) {
         const oldest = revoked.keys().next().value;
         if (oldest === undefined) break;
@@ -172,12 +181,24 @@ function createSessionRevocationStore({ maxEntries = 5000 } = {}) {
       if (!token || typeof token !== 'string') return false;
       const digest = hashToken(token);
       const exp = revoked.get(digest);
-      if (exp === undefined) return false;
-      if (exp <= now) {
-        revoked.delete(digest);
-        return false;
+      if (exp !== undefined) {
+        if (exp <= now) {
+          revoked.delete(digest);
+          return false;
+        }
+        return true;
       }
-      return true;
+      if (db && typeof db.isSessionHashRevoked === 'function') {
+        try {
+          if (db.isSessionHashRevoked(digest, now)) {
+            revoked.set(digest, now + 60_000);
+            return true;
+          }
+        } catch (err) {
+          console.error('[Auth] Failed to check revoked session:', err && err.message ? err.message : err);
+        }
+      }
+      return false;
     },
     size() {
       return revoked.size;

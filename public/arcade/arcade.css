@@ -1390,12 +1390,16 @@ button, a.btn-ghost {
   font-size: 0.76rem;
 }
 
+.dj-body .glass-panel,
+.dj-body .glass-panel-strong,
 .dj-body .arcade-topbar,
 .dj-body .panel-card,
 .dj-body .room-banner {
   background: var(--dj-panel-bg, #181412);
   border-color: var(--dj-panel-border, rgba(242, 182, 50, 0.24));
   border-radius: var(--dj-radius-md, 8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* 2.1 Host Lobby CRT Interior */
