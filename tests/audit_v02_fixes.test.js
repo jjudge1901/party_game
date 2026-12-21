@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { createRoomManager } = require('../server/engine/roomManager');
+const { registerArcadeRoutes } = require('../server/routes/arcadeRoutes');
+const auth = require('../server/auth');
 
 function makeMockSocket(id) {
   const emitted = [];
@@ -119,4 +121,42 @@ test('C14: syncRoomTimer catches synchronous throws inside setTimeout without cr
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(timerFired, true, 'Timer callback must have fired and caught the synchronous throw safely');
   rm.deleteRoom(room.code);
+});
+
+test('C15: async arcade routes catch arcadeDb throws and return HTTP 500 instead of unhandled rejections', async () => {
+  const routes = {};
+  const mockApp = {
+    get(p, ...fns) { routes[`GET ${p}`] = fns[fns.length - 1]; },
+    post(p, ...fns) { routes[`POST ${p}`] = fns[fns.length - 1]; },
+    delete(p, ...fns) { routes[`DELETE ${p}`] = fns[fns.length - 1]; },
+  };
+  const throwingDb = {
+    getHostByUsername() { throw new Error('SQLITE_BUSY'); },
+    getHostById() { throw new Error('SQLITE_BUSY'); },
+  };
+  registerArcadeRoutes(mockApp, {
+    auth,
+    arcadeDb: throwingDb,
+    roomManager: { roomCount: () => 0, getRoom: () => null },
+    sessionSecret: 'test-secret-key-for-c15-testing-only',
+    authRateLimiter: auth.createRateLimiter({ max: 10, windowMs: 60000 }),
+    joinRateLimiter: auth.createRateLimiter({ max: 10, windowMs: 60000 }),
+    getLocalOrigin: () => 'http://localhost:3000',
+  });
+
+  let statusCode = 200;
+  let jsonBody = null;
+  const res = {
+    status(c) { statusCode = c; return this; },
+    json(b) { jsonBody = b; return this; },
+    setHeader() {},
+  };
+  const req = {
+    headers: {},
+    socket: { remoteAddress: '127.0.0.1' },
+    body: { username: 'alice', password: 'password123', inviteCode: '' },
+  };
+  await routes['POST /api/auth/register'](req, res);
+  assert.equal(statusCode, 500);
+  assert.equal(jsonBody && jsonBody.error, 'Registration failed.');
 });

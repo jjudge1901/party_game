@@ -45,7 +45,12 @@ function registerArcadeRoutes(app, {
     if (sessionRevocations && sessionRevocations.isRevoked(token)) return null;
     const session = auth.verifySessionToken(token, sessionSecret);
     if (!session) return null;
-    return arcadeDb.getHostById(session.hostId);
+    try {
+      return arcadeDb.getHostById(session.hostId);
+    } catch (err) {
+      console.error('[Arcade] Session host lookup error:', err && err.message ? err.message : err);
+      return null;
+    }
   }
 
   function requireHostApi(req, res, next) {
@@ -101,11 +106,10 @@ function registerArcadeRoutes(app, {
     if (rawPassword.length < 4 || rawPassword.length > 128) {
       return res.status(400).json({ error: 'Password or PIN must be between 4 and 128 characters.' });
     }
-    if (arcadeDb.getHostByUsername(cleanUser)) {
-      return res.status(409).json({ error: 'Username is already registered.' });
-    }
-
     try {
+      if (arcadeDb.getHostByUsername(cleanUser)) {
+        return res.status(409).json({ error: 'Username is already registered.' });
+      }
       const hash = await auth.hashPasswordAsync(rawPassword);
       const host = arcadeDb.createHost(cleanUser, hash);
       authRateLimiter.reset(ip);
