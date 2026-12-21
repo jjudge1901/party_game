@@ -75,6 +75,10 @@
     } catch (_err) {
       // Ignore storage access restrictions
     }
+    if (document.documentElement) {
+      document.documentElement.dataset.theme = savedTheme;
+      document.documentElement.dataset.lite = savedLite ? 'true' : 'false';
+    }
     document.body.dataset.theme = savedTheme;
     document.body.dataset.lite = savedLite ? 'true' : 'false';
   }
@@ -1424,8 +1428,9 @@
   }
 
   function selectGrabBag(el, index) {
-    if (el.classList.contains('grab-bag-btn--picked') || el.classList.contains('grab-bag-btn--disabled')) return;
+    if (el.disabled || el.classList.contains('grab-bag-btn--picked') || el.classList.contains('grab-bag-btn--disabled')) return;
 
+    el.disabled = true;
     el.classList.add('grab-bag-btn--picked');
 
     socket.emit(EVENTS.PLAYER_ANSWER, {
@@ -1450,11 +1455,14 @@
       var idx = parseInt(btns[i].getAttribute('data-index'), 10);
       var alreadyPicked = !!pickedSet[idx];
       if (alreadyPicked) {
+        btns[i].disabled = true;
         btns[i].classList.remove('grab-bag-btn--disabled');
         btns[i].classList.add('grab-bag-btn--picked');
       } else if (isMyTurn) {
+        btns[i].disabled = false;
         btns[i].classList.remove('grab-bag-btn--picked', 'grab-bag-btn--disabled');
       } else {
+        btns[i].disabled = true;
         btns[i].classList.remove('grab-bag-btn--picked');
         btns[i].classList.add('grab-bag-btn--disabled');
       }
@@ -1493,6 +1501,7 @@
 
     var btn = Number.isInteger(data.optionIndex) ? dom.answerArea.querySelector('.grab-bag-btn[data-index="' + data.optionIndex + '"]') : null;
     if (btn) {
+      btn.disabled = true;
       btn.classList.remove('grab-bag-btn--disabled');
       btn.classList.add('grab-bag-btn--picked');
       btn.classList.add(data.correct ? 'grab-bag-btn--correct' : 'grab-bag-btn--wrong');

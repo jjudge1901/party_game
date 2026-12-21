@@ -31,6 +31,11 @@
           <option value="living_room">Living Room ("LOOK UP!" Lock)</option>
           <option value="airport">Airport (Phones-Only Strip)</option>
         </select>
+        <select id="demoRoundsSelect" class="demo-select" aria-label="Round Count">
+          <option value="3">3 Rounds</option>
+          <option value="5" selected>5 Rounds</option>
+          <option value="7">7 Rounds</option>
+        </select>
         <button id="demoRestartBtn" type="button" class="dj-hud-pill">↻ NEW ROOM</button>
         <button id="demoThemeToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A</button>
         <button id="demoLiteToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE</button>
@@ -42,7 +47,7 @@
 
     <div class="demo-callout-strip">
       <span class="dj-led-dot" aria-hidden="true"></span>
-      <span><strong>Try it in 10 seconds:</strong> Tap <strong>A</strong> or <strong>B</strong> on the handheld controller. Watch it lock to <code>LOOK UP!</code> while the bots vote and the CRT reveals the <strong>JJ 2×</strong> split.</span>
+      <span id="demoCalloutText"><strong>Try it in 10 seconds:</strong> Tap <strong>A</strong> or <strong>B</strong> on the handheld controller. Watch it lock to <code>LOOK UP!</code> while the bots vote — Final Round triggers <strong>JJ 2×</strong> double points!</span>
     </div>
 
     <!-- Split-Screen Showcase: Full-Screen TV Takeover (4:3 CRT + 25% Player Sidebar) + Handheld Phone Controller -->
@@ -145,7 +150,7 @@
 
           <div class="demo-sidebar-foot">
             <span class="dj-setting-label">SCORING</span>
-            <p class="demo-scoring-note">Majority +50 · Minority +25 · Spotlight +100 · <strong>JJ 2×</strong> on bonus reveals.</p>
+            <p class="demo-scoring-note">Majority +50 · Minority +25 · Spotlight +100 · Final Round <strong>JJ 2×</strong> doubles all points.</p>
           </div>
         </aside>
       </section>
@@ -240,13 +245,13 @@
         <div id="inspectorEventLog" class="event-log-list"></div>
       </div>
     </section>
-  </div>
 
-  <!-- Corner INSPECTOR Pill Dock -->
-  <div class="demo-inspector-dock">
-    <button id="toggleInspectorBtn" type="button" class="dj-hud-pill btn-inspector" aria-expanded="false" aria-controls="inspectorDrawer">
-      INSPECTOR <span id="packetCounterBadge" class="packet-badge">0</span>
-    </button>
+    <!-- Non-Overlapping Corner INSPECTOR Pill Dock -->
+    <div class="demo-inspector-dock">
+      <button id="toggleInspectorBtn" type="button" class="dj-hud-pill btn-inspector" aria-expanded="false" aria-controls="inspectorDrawer">
+        INSPECTOR <span id="packetCounterBadge" class="packet-badge">0</span>
+      </button>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

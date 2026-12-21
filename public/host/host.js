@@ -482,6 +482,14 @@
     if (exitBtn) {
       exitBtn.classList.toggle('hidden', screenId === 'lobby');
     }
+    const pauseBtn = $('#pauseGameBtn');
+    if (pauseBtn) {
+      pauseBtn.classList.toggle('hidden', screenId === 'lobby' || screenId === 'gameOver');
+    }
+    const backArcade = $('#wwBackToArcadeLink');
+    if (backArcade) {
+      backArcade.classList.toggle('hidden', screenId !== 'lobby');
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -2163,6 +2171,8 @@
         }
         showScreen('lobby');
       }
+    } else if (typeof window !== 'undefined' && window.location && typeof window.location.assign === 'function') {
+      window.location.assign('/arcade');
     }
   }
 
@@ -2178,8 +2188,12 @@
       btn.addEventListener('click', () => {
         const parsed = parseInt(btn.getAttribute('data-value'), 10);
         const safeRounds = ALLOWED_WW_ROUNDS.includes(parsed) ? parsed : 5;
-        roundBtns.forEach((b) => b.classList.remove('active'));
+        roundBtns.forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         state.settings.rounds = safeRounds;
         updateEstimatedDuration();
       });
@@ -2235,6 +2249,10 @@
     const exitBtn = $('#exitGameBtn');
     if (exitBtn) {
       exitBtn.addEventListener('click', () => handleEscape());
+    }
+    const pauseGameBtn = $('#pauseGameBtn');
+    if (pauseGameBtn) {
+      pauseGameBtn.addEventListener('click', () => handlePauseToggle());
     }
     const pauseResumeBtn = $('#pauseResumeBtn');
     if (pauseResumeBtn) {
@@ -2536,10 +2554,20 @@
     function applyTheme(theme, lite) {
       const cleanTheme = theme === 'pixel' ? 'pixel' : 'analog';
       const cleanLite = Boolean(lite);
+      if (document.documentElement) {
+        document.documentElement.dataset.theme = cleanTheme;
+        document.documentElement.dataset.lite = cleanLite ? 'true' : 'false';
+      }
       document.body.dataset.theme = cleanTheme;
       document.body.dataset.lite = cleanLite ? 'true' : 'false';
-      if (analogBtn) analogBtn.classList.toggle('active', cleanTheme === 'analog');
-      if (pixelBtn) pixelBtn.classList.toggle('active', cleanTheme === 'pixel');
+      if (analogBtn) {
+        analogBtn.classList.toggle('active', cleanTheme === 'analog');
+        analogBtn.setAttribute('aria-pressed', cleanTheme === 'analog' ? 'true' : 'false');
+      }
+      if (pixelBtn) {
+        pixelBtn.classList.toggle('active', cleanTheme === 'pixel');
+        pixelBtn.setAttribute('aria-pressed', cleanTheme === 'pixel' ? 'true' : 'false');
+      }
       if (liteBtn) {
         liteBtn.classList.toggle('active', cleanLite);
         liteBtn.setAttribute('aria-pressed', cleanLite ? 'true' : 'false');

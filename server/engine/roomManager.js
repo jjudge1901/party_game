@@ -608,7 +608,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     return { ok: true, room };
   }
 
-  function updateRoomConfig({ socketId, roomCode, topology, tier, modifier, mode, totalRounds }) {
+  function updateRoomConfig({ socketId, roomCode, gameId, topology, tier, modifier, mode, totalRounds }) {
     const room = rooms.get(normalizeRoomCode(roomCode));
     if (!room) return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
     if (room.hostSocketId !== socketId) {
@@ -618,11 +618,15 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'GAME_IN_PROGRESS', error: 'Return to lobby before changing settings.' };
     }
 
-    const plugin = getPlugin(room.gameId);
+    const nextGameId = (typeof gameId === 'string' && Object.prototype.hasOwnProperty.call(pluginRegistry, gameId))
+      ? gameId
+      : room.gameId;
+    const plugin = getPlugin(nextGameId);
     const nextTopology = topology !== undefined ? sanitizeTopology(topology) : room.topology;
     const nextTier = tier !== undefined ? sanitizeTier(tier) : room.tier;
-    const nextMode = (mode !== undefined && typeof plugin.sanitizeMode === 'function')
-      ? plugin.sanitizeMode(mode)
+    const modeInput = mode !== undefined ? mode : (nextGameId !== room.gameId ? undefined : room.mode);
+    const nextMode = typeof plugin.sanitizeMode === 'function'
+      ? plugin.sanitizeMode(modeInput)
       : room.mode;
     const nextTotalRounds = totalRounds !== undefined
       ? sanitizeRounds(parseSafeNumber(totalRounds, 5), 5)
@@ -659,6 +663,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
 
     // Commit atomically only after every validation check succeeds
+    room.gameId = nextGameId;
     room.topology = nextTopology;
     room.tier = nextTier;
     room.mode = nextMode;
@@ -705,8 +710,9 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
       return { ok: false, code: 'ROOM_FULL', error: 'Room is full (max 12 players).' };
     }
 
-    // H4: Count successful human joins toward a per-IP burst limit (8/min allows a home-Wi-Fi family, blocks 12-seat floods)
-    if (!isBot && clientIp && clientIp !== 'unknown' && effectiveSeatJoinLimiter.isBlocked(clientIp)) {
+    // H4: Count successful human joins toward a per-IP burst limit (8/min allows a home-Wi-Fi family, blocks 12-seat floods).
+    // Exempt /demo rooms here because demoSandbox enforces demoRateLimiter + maxDemoRoomsPerIp + 1-human DEMO_ROOM_LOCKED.
+    if (!isBot && !room.isDemo && clientIp && clientIp !== 'unknown' && effectiveSeatJoinLimiter.isBlocked(clientIp)) {
       return { ok: false, code: 'RATE_LIMITED', error: 'Too many room joins from your network. Wait 1 minute and try again.' };
     }
 
@@ -749,7 +755,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     };
 
     room.seats.set(seatId, seat);
-    if (!isBot && clientIp && clientIp !== 'unknown') {
+    if (!isBot && !room.isDemo && clientIp && clientIp !== 'unknown') {
       effectiveSeatJoinLimiter.recordFailure(clientIp);
     }
 
@@ -1043,6 +1049,66 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     }
   }
 
+  function listHostRooms({ hostUser = null, clientIp = 'unknown' } = {}) {
+    pruneExpiredRooms();
+    const ownerId = hostUser && hostUser.id != null ? hostUser.id : null;
+    const out = [];
+    for (const r of rooms.values()) {
+      if (r.isDemo) continue;
+      const owned = ownerId != null
+        ? r.hostId === ownerId
+        : (r.hostId == null && clientIp && clientIp !== 'unknown' && r.hostIp === clientIp);
+      if (!owned) continue;
+      out.push({
+        roomCode: r.code,
+        gameId: r.gameId,
+        mode: r.mode,
+        status: r.gameState ? 'PLAYING' : 'LOBBY',
+        seatCount: r.seats.size,
+        totalRounds: r.totalRounds,
+        tier: r.tier,
+        modifier: r.modifier,
+        createdAt: r.createdAt,
+        hostToken: r.hostReconnectToken,
+      });
+    }
+    out.sort((a, b) => b.createdAt - a.createdAt);
+    return out;
+  }
+
+  function closeRoom({ socketId = null, roomCode, hostUser = null, clientIp = 'unknown', hostToken = null }) {
+    const code = normalizeRoomCode(roomCode);
+    const room = rooms.get(code);
+    if (!room || room.isDemo) {
+      return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room not found.' };
+    }
+    const isActiveHost = Boolean(socketId && room.hostSocketId === socketId);
+    const isAccountOwner = Boolean(hostUser && hostUser.id != null && room.hostId === hostUser.id);
+    const isLanOwner = Boolean(room.hostId == null && clientIp && clientIp !== 'unknown' && room.hostIp === clientIp);
+    const hasValidToken = typeof hostToken === 'string' && hostToken.length > 0 && constantTimeEquals(hostToken, room.hostReconnectToken);
+    if (!isActiveHost && !isAccountOwner && !isLanOwner && !hasValidToken) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Only the Host can close this room.' };
+    }
+    for (const seat of room.seats.values()) {
+      if (seat.socketId) {
+        const pSock = getSocketById(namespace, seat.socketId);
+        leaveSocketRoom(pSock, code);
+        if (pSock) {
+          pSock.emit(ARCADE_EVENTS.ERROR, {
+            ok: false,
+            code: 'ROOM_CLOSED',
+            error: 'The Host closed this room.',
+          });
+        }
+      }
+    }
+    if (room.hostSocketId) {
+      leaveSocketRoom(getSocketById(namespace, room.hostSocketId), code);
+    }
+    deleteRoom(code);
+    return { ok: true, roomCode: code };
+  }
+
   function getRoom(roomCode) {
     return rooms.get(normalizeRoomCode(roomCode)) || null;
   }
@@ -1054,6 +1120,8 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
     addChannelListener,
     createRoom,
     deleteRoom,
+    closeRoom,
+    listHostRooms,
     pruneExpiredRooms,
     updateRoomConfig,
     joinRoom,

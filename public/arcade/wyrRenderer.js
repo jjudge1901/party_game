@@ -93,10 +93,11 @@
     if (els.optionB) els.optionB.textContent = g.prompt ? g.prompt.optionB : '';
 
     const isReveal = Boolean(g.phase === 'REVEAL_DEBATE' && g.reveal);
+    const isJjBonus = Boolean(g.isJjBonusRound || (g.reveal && g.reveal.isJjBonusRound));
     if (els.revealBarA) els.revealBarA.classList.toggle('hidden', !isReveal);
     if (els.revealBarB) els.revealBarB.classList.toggle('hidden', !isReveal);
     if (els.revealCallout) els.revealCallout.classList.toggle('hidden', !isReveal);
-    if (els.jjRevealCue) els.jjRevealCue.classList.toggle('hidden', !isReveal);
+    if (els.jjRevealCue) els.jjRevealCue.classList.toggle('hidden', !(isReveal && isJjBonus));
 
     if (isReveal) {
       const seatLookup = new Map((pub.seats || []).map((s) => [s.seatId, s]));
@@ -137,7 +138,16 @@
     const isAirport = Boolean(pub && pub.topology === 'airport');
     if (els.airportStrip) els.airportStrip.classList.toggle('hidden', !isAirport);
     if (isAirport && pub) {
-      if (pub.game) {
+      if (pub.game && pub.game.phase === 'GAME_OVER') {
+        const leader = Array.isArray(pub.game.leaderboard) && pub.game.leaderboard[0];
+        if (els.airportRound) els.airportRound.textContent = 'Final Standings';
+        if (els.airportStatus) els.airportStatus.textContent = 'Match Complete';
+        if (els.airportSummary) {
+          els.airportSummary.textContent = leader
+            ? `Winner: ${leader.emoji} ${leader.name} (${leader.score} pts)`
+            : 'Match complete!';
+        }
+      } else if (pub.game) {
         if (els.airportRound) els.airportRound.textContent = `Round ${pub.game.roundNumber}/${pub.game.totalRounds}`;
         if (els.airportStatus) els.airportStatus.textContent = `${pub.game.lockedCount}/${pub.game.totalSeats} locked`;
         if (els.airportSummary) {

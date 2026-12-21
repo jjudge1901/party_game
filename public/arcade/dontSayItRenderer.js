@@ -27,7 +27,8 @@
     renderCountdown(els.timerBadge, g.phaseEndsAt);
 
     if (els.jjBanner) {
-      els.jjBanner.classList.toggle('hidden', !g.jjActive);
+      const showJj = Boolean(g.jjActive && (g.phase === 'TURN_ACTIVE' || g.phase === 'TURN_READY'));
+      els.jjBanner.classList.toggle('hidden', !showJj);
     }
 
     if (els.teamsRow && Array.isArray(g.teams)) {
@@ -159,6 +160,11 @@
       const hasCard = Boolean(priv.card);
       if (els.cardBox) els.cardBox.classList.toggle('hidden', !hasCard);
       if (hasCard) {
+        if (els.wordLabel) {
+          els.wordLabel.textContent = isGiver
+            ? 'GET YOUR TEAM TO SAY'
+            : 'WATCHDOG · LISTEN FOR FORBIDDEN WORDS';
+        }
         if (els.targetWord) els.targetWord.textContent = priv.card.targetWord;
         if (els.forbiddenList) {
           els.forbiddenList.innerHTML = (priv.card.forbiddenWords || [])

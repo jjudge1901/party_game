@@ -127,6 +127,7 @@ function registerArcadeSocket(arcadeNamespace, {
       const result = roomManager.updateRoomConfig({
         socketId: socket.id,
         roomCode: cfg.roomCode,
+        gameId: cfg.gameId,
         topology: cfg.topology,
         tier: cfg.tier,
         modifier: cfg.modifier,
@@ -135,6 +136,37 @@ function registerArcadeSocket(arcadeNamespace, {
       });
       if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
       return reply(result.ok ? { ok: true } : result);
+    });
+
+    safeArcadeOn(socket, ARCADE_EVENTS.LIST_MY_ROOMS, (_payload, ack) => {
+      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      const hostUser = resolveHostUser();
+      if (!hostUser && !isLocalLanHost) {
+        return reply({ ok: true, rooms: [] });
+      }
+      const rooms = roomManager.listHostRooms({
+        hostUser,
+        clientIp: auth.getClientIp(socket),
+      });
+      return reply({ ok: true, rooms });
+    });
+
+    safeArcadeOn(socket, ARCADE_EVENTS.CLOSE_ROOM, (payload, ack) => {
+      const reply = (obj) => { if (typeof ack === 'function') ack(obj); };
+      if (isSessionRevoked()) return rejectRevokedHost(reply);
+      const data = (payload && typeof payload === 'object') ? payload : {};
+      const authErr = ensureActiveHostSession(data.roomCode);
+      if (authErr) { socket.emit(ARCADE_EVENTS.ERROR, authErr); return reply(authErr); }
+      const hostUser = resolveHostUser();
+      const result = roomManager.closeRoom({
+        socketId: socket.id,
+        roomCode: data.roomCode,
+        hostUser,
+        clientIp: auth.getClientIp(socket),
+        hostToken: data.hostToken,
+      });
+      if (!result.ok) socket.emit(ARCADE_EVENTS.ERROR, result);
+      return reply(result);
     });
 
     safeArcadeOn(socket, START_DEMO_EVENT, (payload, ack) => {

@@ -1729,3 +1729,12 @@ body.dj-body {
 .dj-body[data-theme="pixel"] .join__btn {
   border-radius: 2px;
 }
+
+.join__arcade-link {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.join__arcade-link .dj-hud-pill {
+  width: 100%;
+}

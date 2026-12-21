@@ -24,7 +24,7 @@
     }),
     family_5_12: Object.freeze({
       id: 'family_5_12',
-      label: 'Family & Tweens (5–12)',
+      label: 'Family & Tweens',
       shortLabel: '5–12',
       ageHint: 'Ages 10–17',
       isYouth: true,
@@ -126,6 +126,8 @@
     JOIN_ROOM: 'arcade:joinRoom',
     REJOIN_ROOM: 'arcade:rejoinRoom',
     RECLAIM_HOST: 'arcade:reclaimHost',
+    LIST_MY_ROOMS: 'arcade:listMyRooms',
+    CLOSE_ROOM: 'arcade:closeRoom',
     UPDATE_ROOM_CONFIG: 'arcade:updateRoomConfig',
     START_GAME: 'arcade:startGame',
     PLAYER_ACTION: 'arcade:playerAction',
@@ -145,6 +147,7 @@
     games: Object.freeze({
       would_you_rather: 'Split Decision',
       wedge_wars: 'Wedge Wars',
+      jeopardy: 'Buzzer Blitz',
       buzzer_blitz: 'Buzzer Blitz',
       sherlock_file: 'The Sherlock File',
       out_of_context: 'Out of Context',
@@ -291,9 +294,17 @@
   }
 
   function renderLeaderboardHtml(leaderboard, esc = escapeHtml) {
-    return (leaderboard || []).map((row, idx) => (
-      `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${esc(row.emoji)} ${esc(row.name)}</span><strong>${row.score} pts</strong></div>`
-    )).join('');
+    const rows = Array.isArray(leaderboard) ? leaderboard : [];
+    let lastScore = null;
+    let currentRank = 0;
+    return rows.map((row, idx) => {
+      const score = Number(row.score) || 0;
+      if (lastScore === null || score !== lastScore) {
+        currentRank = idx + 1;
+        lastScore = score;
+      }
+      return `<div class="leader-row"><span class="leader-name"><strong>#${currentRank}</strong> ${esc(row.emoji)} ${esc(row.name)}</span> <strong class="leader-score">${score} pts</strong></div>`;
+    }).join('');
   }
 
   function renderCountdownBadge(el, phaseEndsAt, now = Date.now()) {

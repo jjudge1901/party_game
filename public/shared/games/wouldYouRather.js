@@ -104,11 +104,20 @@
     return state.seats[state.spotlightIndex % state.seats.length];
   }
 
+  function isJjBonusRound(state) {
+    if (!state) return false;
+    const prompt = currentPrompt(state);
+    if (prompt && prompt.isJjBonus) return true;
+    return state.totalRounds >= 3 && state.roundIndex === state.totalRounds - 1;
+  }
+
   function computeReveal(state, now) {
     const prompt = currentPrompt(state);
     const votesA = [];
     const votesB = [];
     const scores = Object.assign({}, state.scores);
+    const jjBonus = isJjBonusRound(state);
+    const mult = jjBonus ? 2 : 1;
 
     for (const seat of state.seats) {
       const choice = state.votes[seat.seatId];
@@ -133,14 +142,16 @@
         for (const seat of state.seats) {
           if (seat.seatId === spotlightSeat.seatId) continue;
           if (state.votes[seat.seatId] === spotlightPick) {
-            scores[seat.seatId] = (scores[seat.seatId] || 0) + 100;
-            roundPoints[seat.seatId] = 100;
+            const pts = 100 * mult;
+            scores[seat.seatId] = (scores[seat.seatId] || 0) + pts;
+            roundPoints[seat.seatId] = pts;
             correctCount += 1;
           }
         }
         if (correctCount > 0) {
-          scores[spotlightSeat.seatId] = (scores[spotlightSeat.seatId] || 0) + 50;
-          roundPoints[spotlightSeat.seatId] = 50;
+          const pts = 50 * mult;
+          scores[spotlightSeat.seatId] = (scores[spotlightSeat.seatId] || 0) + pts;
+          roundPoints[spotlightSeat.seatId] = pts;
         }
         headline = `${spotlightSeat.name} picked Option ${spotlightPick}! (${correctCount} guessed right)`;
       }
@@ -149,8 +160,9 @@
         headline = '50 / 50 Deadlock — Debate Time!';
         for (const seat of state.seats) {
           if (state.votes[seat.seatId]) {
-            scores[seat.seatId] = (scores[seat.seatId] || 0) + 50;
-            roundPoints[seat.seatId] = 50;
+            const pts = 50 * mult;
+            scores[seat.seatId] = (scores[seat.seatId] || 0) + pts;
+            roundPoints[seat.seatId] = pts;
           }
         }
       } else if (totalVotes > 0) {
@@ -162,11 +174,13 @@
           : `Option ${majority} wins the room (${majority === 'A' ? pctA : pctB}%)!`;
         for (const seat of state.seats) {
           if (state.votes[seat.seatId] === majority) {
-            scores[seat.seatId] = (scores[seat.seatId] || 0) + 50;
-            roundPoints[seat.seatId] = 50;
+            const pts = 50 * mult;
+            scores[seat.seatId] = (scores[seat.seatId] || 0) + pts;
+            roundPoints[seat.seatId] = pts;
           } else if (state.votes[seat.seatId] === minority) {
-            scores[seat.seatId] = (scores[seat.seatId] || 0) + 25;
-            roundPoints[seat.seatId] = 25;
+            const pts = 25 * mult;
+            scores[seat.seatId] = (scores[seat.seatId] || 0) + pts;
+            roundPoints[seat.seatId] = pts;
           }
         }
       } else {
@@ -183,6 +197,8 @@
       pctB,
       spotlightSeatId: spotlightSeat ? spotlightSeat.seatId : null,
       spotlightPick: spotlightSeat ? (state.votes[spotlightSeat.seatId] || null) : null,
+      isJjBonusRound: jjBonus,
+      multiplier: mult,
       roundPoints,
       debatePrompt: prompt.debateTip || 'Defend your pick! You have 30 seconds.',
     };
@@ -281,6 +297,7 @@
       modifier: state.modifier,
       roundNumber: state.roundIndex + 1,
       totalRounds: state.totalRounds,
+      isJjBonusRound: isJjBonusRound(state),
       spotlightSeat: spotlight ? { seatId: spotlight.seatId, name: spotlight.name, emoji: spotlight.emoji } : null,
       prompt: prompt
         ? {
@@ -378,6 +395,7 @@
       phase: state.phase,
       roundNumber: state.roundIndex + 1,
       totalRounds: state.totalRounds,
+      isJjBonusRound: isJjBonusRound(state),
       lockedCount,
       totalSeats: state.seats.length,
       canRevealNow,

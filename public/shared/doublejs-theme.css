@@ -113,19 +113,23 @@ body.dj-body[data-theme="pixel"] {
 .dj-hud-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.72rem;
+  min-height: 44px;
+  padding: 0.35rem 0.78rem;
   border-radius: var(--dj-radius-sm);
   border: 1px solid var(--dj-panel-border);
-  background: rgba(16, 15, 20, 0.86);
+  background: rgba(16, 15, 20, 0.88);
   color: var(--dj-ink);
   font-family: var(--dj-font-mono);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .dj-hud-pill:hover {
@@ -149,9 +153,9 @@ body.dj-body[data-theme="pixel"] {
   width: 100%;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .dj-takeover-shell {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 25%);
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 26%);
   }
 }
 
@@ -291,6 +295,21 @@ body.dj-body[data-theme="pixel"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
   gap: 0.35rem;
+}
+
+.dj-rocker-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dj-rocker-danger {
+  border-color: rgba(217, 59, 52, 0.55);
+  color: #fca5a5;
+}
+
+.dj-rocker-danger:hover:not(:disabled) {
+  border-color: #ef4444;
+  background: rgba(217, 59, 52, 0.22);
+  color: #ffffff;
 }
 
 .dj-rocker-btn {

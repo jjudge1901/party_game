@@ -90,7 +90,7 @@ test('A4.2: wyrRenderer supports PRESS A OR B! default, JJ reveal cue toggle, an
   });
   assert.equal(instructionEl.textContent, 'Predict what Bot will pick!');
 
-  // 2. renderWyrBoard toggles jjRevealCue on REVEAL_DEBATE
+  // 2. renderWyrBoard toggles jjRevealCue ONLY on JJ 2x bonus REVEAL_DEBATE rounds
   const jjCueEl = makeClassEl();
   jjCueEl.classList.add('hidden');
   wyrRenderer.renderWyrBoard({
@@ -100,17 +100,38 @@ test('A4.2: wyrRenderer supports PRESS A OR B! default, JJ reveal cue toggle, an
         phase: 'REVEAL_DEBATE',
         roundNumber: 1,
         totalRounds: 5,
+        isJjBonusRound: false,
         lockedCount: 1,
         totalSeats: 1,
         prompt: { category: 'Weird', optionA: 'A', optionB: 'B' },
-        reveal: { pctA: 100, pctB: 0, votesA: ['s1'], votesB: [], headline: 'Unanimous!', debatePrompt: 'Talk!' },
+        reveal: { pctA: 100, pctB: 0, votesA: ['s1'], votesB: [], isJjBonusRound: false, headline: 'Unanimous!', debatePrompt: 'Talk!' },
       },
     },
     mc: null,
     els: { jjRevealCue: jjCueEl },
     escapeHtml: arcadeConfig.escapeHtml,
   });
-  assert.equal(jjCueEl.classList.contains('hidden'), false, 'JJ reveal cue must be visible during REVEAL_DEBATE');
+  assert.equal(jjCueEl.classList.contains('hidden'), true, 'JJ reveal cue must stay hidden on standard 1x rounds');
+
+  wyrRenderer.renderWyrBoard({
+    pub: {
+      seats: [{ seatId: 's1', name: 'You', emoji: '⚡' }],
+      game: {
+        phase: 'REVEAL_DEBATE',
+        roundNumber: 5,
+        totalRounds: 5,
+        isJjBonusRound: true,
+        lockedCount: 1,
+        totalSeats: 1,
+        prompt: { category: 'Weird', optionA: 'A', optionB: 'B' },
+        reveal: { pctA: 100, pctB: 0, votesA: ['s1'], votesB: [], isJjBonusRound: true, headline: 'Unanimous!', debatePrompt: 'Talk!' },
+      },
+    },
+    mc: null,
+    els: { jjRevealCue: jjCueEl },
+    escapeHtml: arcadeConfig.escapeHtml,
+  });
+  assert.equal(jjCueEl.classList.contains('hidden'), false, 'JJ reveal cue must be visible during JJ 2x bonus REVEAL_DEBATE');
 
   // 3. renderPlayerSidebarHtml renders recessed cards with live scores and LED lock indicators
   assert.equal(typeof wyrRenderer.renderPlayerSidebarHtml, 'function');

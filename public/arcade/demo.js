@@ -141,6 +141,33 @@
 
   function showDemoError(message) {
     const msg = message || 'Unable to launch demo sandbox. Click New Room to retry.';
+    if (demoCountdownInterval && typeof clearInterval === 'function') {
+      clearInterval(demoCountdownInterval);
+      demoCountdownInterval = null;
+    }
+    state.roomCode = null;
+    state.humanSeatId = null;
+    state.publicState = null;
+    state.privateState = null;
+    state.mcState = null;
+    if ($('tvPlayArea')) $('tvPlayArea').classList.remove('hidden');
+    if ($('tvGameOverArea')) $('tvGameOverArea').classList.add('hidden');
+    if ($('demoRoomCode')) $('demoRoomCode').textContent = '----';
+    if ($('demoRoundPill')) $('demoRoundPill').textContent = 'Sandbox Paused';
+    if ($('demoLockPill')) $('demoLockPill').textContent = 'Offline';
+    if ($('demoTimerPill')) $('demoTimerPill').classList.add('hidden');
+    if ($('demoPhoneTimer')) $('demoPhoneTimer').classList.add('hidden');
+    if ($('tvSpotlightBanner')) $('tvSpotlightBanner').classList.add('hidden');
+    if ($('tvJjRevealCue')) $('tvJjRevealCue').classList.add('hidden');
+    if ($('tvRevealBarA')) $('tvRevealBarA').classList.add('hidden');
+    if ($('tvRevealBarB')) $('tvRevealBarB').classList.add('hidden');
+    if ($('tvRevealCallout')) $('tvRevealCallout').classList.add('hidden');
+    if ($('tvVotersA')) $('tvVotersA').innerHTML = '';
+    if ($('tvVotersB')) $('tvVotersB').innerHTML = '';
+    if ($('tvRosterRow')) $('tvRosterRow').innerHTML = '';
+    if ($('demoRevealBtn')) $('demoRevealBtn').classList.add('hidden');
+    if ($('demoNextBtn')) $('demoNextBtn').classList.add('hidden');
+    if ($('demoAirportStrip')) $('demoAirportStrip').classList.add('hidden');
     $('tvOptionA').textContent = msg;
     $('tvOptionB').textContent = 'Click ↻ New Room to retry.';
     $('demoPhoneInput').classList.add('hidden');
@@ -169,6 +196,8 @@
       if (prevPhase !== 'GAME_OVER' && audio && typeof audio.playHighScoreArpeggio === 'function') {
         audio.playHighScoreArpeggio();
       }
+      if ($('tvSpotlightBanner')) $('tvSpotlightBanner').classList.add('hidden');
+      if ($('tvJjRevealCue')) $('tvJjRevealCue').classList.add('hidden');
       if (typeof renderer.renderPlayerSidebarHtml === 'function') {
         $('tvRosterRow').innerHTML = renderer.renderPlayerSidebarHtml(pub.seats, [], g.leaderboard, escapeHtml, 'FINAL');
       }
@@ -313,10 +342,23 @@
     $('packetCounterBadge').textContent = '0';
   }
 
+  function syncDemoCalloutCopy() {
+    const callout = $('demoCalloutText');
+    const topo = $('demoTopologySelect') ? $('demoTopologySelect').value : 'living_room';
+    if (!callout) return;
+    if (topo === 'airport') {
+      callout.innerHTML = '<strong>Airport Mode:</strong> Tap <strong>A</strong> or <strong>B</strong> on your phone — the compact shared strip updates right on screen (no TV needed). Final Round triggers <strong>JJ 2×</strong> double points!';
+    } else {
+      callout.innerHTML = '<strong>Try it in 10 seconds:</strong> Tap <strong>A</strong> or <strong>B</strong> on the handheld controller. Watch it lock to <code>LOOK UP!</code> while the bots vote — Final Round triggers <strong>JJ 2×</strong> double points!';
+    }
+  }
+
   function startDemoOnTvSocket(tvSocket, seq) {
     const topology = $('demoTopologySelect').value;
     const mode = $('demoModeSelect').value;
-    tvSocket.emit(ARCADE_EVENTS.START_DEMO, { topology, mode, tier: 'adult_standard', totalRounds: 5 }, (ack) => {
+    const totalRounds = $('demoRoundsSelect') ? Number($('demoRoundsSelect').value) || 5 : 5;
+    syncDemoCalloutCopy();
+    tvSocket.emit(ARCADE_EVENTS.START_DEMO, { topology, mode, tier: 'adult_standard', totalRounds }, (ack) => {
       if (seq !== state.sessionSeq) return;
       if (!ack || !ack.ok) {
         showDemoError((ack && ack.error) || 'Could not start demo room.');
@@ -423,10 +465,11 @@
   }
 
   function wireUi() {
-    $('demoRestartBtn').addEventListener('click', launchDemoSession);
+    $('demoRestartBtn').addEventListener('click', reconfigureDemoSession);
     $('tvPlayAgainBtn').addEventListener('click', reconfigureDemoSession);
     $('demoModeSelect').addEventListener('change', reconfigureDemoSession);
     $('demoTopologySelect').addEventListener('change', reconfigureDemoSession);
+    if ($('demoRoundsSelect')) $('demoRoundsSelect').addEventListener('change', reconfigureDemoSession);
 
     const themeBtn = $('demoThemeToggleBtn');
     if (themeBtn) {
@@ -461,6 +504,8 @@
         if (typeof drawer.scrollIntoView === 'function') {
           drawer.scrollIntoView({ behavior: state.lite ? 'auto' : 'smooth', block: 'nearest' });
         }
+      } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: state.lite ? 'auto' : 'smooth' });
       }
     });
 

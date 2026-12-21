@@ -18,6 +18,8 @@
     <div class="orb orb-gold"></div>
   </div>
 
+  <div id="toastBanner" class="toast-banner toast-floating hidden" role="alert" aria-live="polite"></div>
+
   <!-- ─── Spatial Entrance Floor (Style A / Style B Diorama + 16:9 SVG Hitboxes) ─── -->
   <section id="djEntranceStage" class="dj-entrance-stage" aria-label="Double J's Arcade Entrance Floor">
     <div class="dj-stage-viewport">
@@ -27,32 +29,32 @@
         <!-- Per-Theme 16:9 SVG Hitboxes (Style A: Analog Diorama) -->
         <svg id="djHitboxesAnalog" class="dj-hitbox-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive arcade cabinets">
           <g class="dj-hitbox-group" data-cabinet="wedge_wars" role="button" tabindex="0" aria-label="Walk up to Wedge Wars cabinet (Shortcut 1)">
-            <polygon class="dj-hitbox-poly" points="280,260 565,248 565,860 280,860" />
+            <polygon class="dj-hitbox-poly" points="280,260 565,248 565,770 280,770" />
             <title>1 · Wedge Wars — Trivia &amp; Double J Pick</title>
           </g>
           <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
-            <polygon class="dj-hitbox-poly" points="565,200 985,235 985,900 565,900" />
+            <polygon class="dj-hitbox-poly" points="565,200 985,235 985,770 565,770" />
             <title>2 · Split Decision — Would You Rather + JJ 2×</title>
           </g>
-          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Buzzer Blitz cabinet — Coming Soon (Shortcut 3)">
-            <polygon class="dj-hitbox-poly dj-hitbox-soon" points="985,255 1205,280 1205,860 985,860" />
-            <title>3 · Buzzer Blitz — Coming Soon (Wave 1)</title>
+          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Walk up to Buzzer Blitz cabinet (Shortcut 3)">
+            <polygon class="dj-hitbox-poly" points="985,255 1205,280 1205,770 985,770" />
+            <title>3 · Buzzer Blitz — 5×4 Trivia Grid + Double J</title>
           </g>
         </svg>
 
         <!-- Per-Theme 16:9 SVG Hitboxes (Style B: 16-Bit Pixel Arcade) -->
         <svg id="djHitboxesPixel" class="dj-hitbox-svg hidden" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive pixel arcade cabinets">
           <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
-            <polygon class="dj-hitbox-poly" points="215,305 530,320 530,795 215,795" />
+            <polygon class="dj-hitbox-poly" points="215,305 530,320 530,770 215,770" />
             <title>2 · Split Decision — Would You Rather + JJ 2×</title>
           </g>
           <g class="dj-hitbox-group" data-cabinet="wedge_wars" role="button" tabindex="0" aria-label="Walk up to Wedge Wars cabinet (Shortcut 1)">
             <polygon class="dj-hitbox-poly" points="610,340 810,350 810,695 610,695" />
             <title>1 · Wedge Wars — Trivia &amp; Double J Pick</title>
           </g>
-          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Buzzer Blitz cabinet — Coming Soon (Shortcut 3)">
-            <polygon class="dj-hitbox-poly dj-hitbox-soon" points="1155,310 1425,310 1425,790 1155,790" />
-            <title>3 · Buzzer Blitz — Coming Soon (Wave 1)</title>
+          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Walk up to Buzzer Blitz cabinet (Shortcut 3)">
+            <polygon class="dj-hitbox-poly" points="1155,310 1425,310 1425,770 1155,770" />
+            <title>3 · Buzzer Blitz — 5×4 Trivia Grid + Double J</title>
           </g>
         </svg>
       </div>
@@ -77,7 +79,9 @@
         <div class="dj-floor-cabinets-bar" aria-label="Cabinet Quick Select">
           <button type="button" class="dj-hud-pill" data-cabinet="wedge_wars">1 · WEDGE WARS</button>
           <button type="button" class="dj-hud-pill active" data-cabinet="would_you_rather">2 · SPLIT DECISION</button>
-          <button type="button" class="dj-hud-pill" data-cabinet="buzzer_blitz">3 · BUZZER BLITZ (SOON)</button>
+          <button type="button" class="dj-hud-pill" data-cabinet="buzzer_blitz">3 · BUZZER BLITZ</button>
+          <button type="button" class="dj-hud-pill" data-cabinet="out_of_context">4 · OUT OF CONTEXT</button>
+          <button type="button" class="dj-hud-pill" data-cabinet="dont_say_it">5 · DON'T SAY IT!</button>
         </div>
         <div class="dj-floor-toggles">
           <button id="djThemeToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A · ANALOG</button>
@@ -86,7 +90,7 @@
         </div>
       </div>
     </div>
-    <p class="dj-floor-hint">CLICK A CABINET TO WALK UP · PRESS 1–3 QUICK JUMP · ESC TO RETURN</p>
+    <p class="dj-floor-hint">CLICK A CABINET TO WALK UP · PRESS 1–5 QUICK JUMP · ESC TO RETURN</p>
   </section>
 
   <div id="arcadeAppShell" class="arcade-shell">
@@ -113,10 +117,9 @@
       </nav>
     </header>
 
-    <div id="toastBanner" class="toast-banner hidden" role="alert"></div>
-
+    <main class="arcade-main">
     <!-- ─── Screen 1: Entry (Join Room or Host Setup) ─── -->
-    <main id="entryScreen" class="screen-section">
+    <section id="entryScreen" class="screen-section">
       <div class="mode-tabs" role="tablist">
         <button id="tabJoinBtn" type="button" class="mode-tab active" role="tab" aria-selected="true">Join Room (4-Letter Code)</button>
         <button id="tabHostBtn" type="button" class="mode-tab" role="tab" aria-selected="false">Host a Room</button>
@@ -248,10 +251,20 @@
               </label>
             </div>
 
-            <p id="spicyLockHint" class="hint-note hidden">🔒 Spicy 18+ is locked for Kids K–5 and Family 5–12 tiers.</p>
+            <p id="spicyLockHint" class="hint-note hidden">🔒 Spicy 18+ is locked for Kids K–5 and Family &amp; Tweens tiers.</p>
 
             <button type="submit" class="btn-primary btn-lg">Create Live Room ✦</button>
           </form>
+
+          <!-- Active Rooms Management (rejoin or close orphaned rooms) -->
+          <div id="activeRoomsSection" class="active-rooms-section hidden">
+            <div class="section-divider"></div>
+            <div class="active-rooms-head">
+              <h3>Your Active Rooms</h3>
+              <span class="muted small">Max 2 active rooms</span>
+            </div>
+            <div id="activeRoomsList" class="active-rooms-list"></div>
+          </div>
 
           <!-- Family Profiles (shown when Host signed in) -->
           <div id="profilesSection" class="profiles-section hidden">
@@ -266,10 +279,10 @@
           </div>
         </div>
       </section>
-    </main>
+    </section>
 
     <!-- ─── Screen 2: Host / Shared TV Board View ─── -->
-    <main id="hostRoomScreen" class="screen-section hidden">
+    <section id="hostRoomScreen" class="screen-section hidden">
       <div class="room-banner glass-panel">
         <div class="room-code-badge">
           <span class="badge-label">ROOM CODE</span>
@@ -279,6 +292,7 @@
         <div class="room-banner-actions">
           <button id="copyJoinLinkBtn" type="button" class="btn-secondary">Copy Join Link</button>
           <button id="hostReturnLobbyBtn" type="button" class="btn-ghost hidden">Back to Lobby</button>
+          <button id="hostCloseRoomBtn" type="button" class="btn-ghost btn-danger-ghost">Close Room</button>
         </div>
       </div>
 
@@ -305,7 +319,7 @@
               <div class="panel-card roster-card dj-lobby-roster-col">
                 <div class="roster-header">
                   <h3>PLAYERS SEATED (<span id="hostSeatCount">0</span>)</h3>
-                  <span class="muted small">Need 2+ players</span>
+                  <span id="hostNeedPlayersHint" class="muted small">Need 2+ players</span>
                 </div>
                 <div id="hostSeatsGrid" class="seats-grid"></div>
               </div>
@@ -323,6 +337,16 @@
             <h3 class="dj-sidebar-title">SETTINGS</h3>
           </div>
           <div class="dj-setting-group">
+            <span class="dj-setting-label">CABINET GAME</span>
+            <div id="opGameGroup" class="dj-rocker-row dj-rocker-2col" role="group" aria-label="Cabinet Game">
+              <button type="button" class="dj-rocker-btn active" data-op-game="would_you_rather">SPLIT</button>
+              <button type="button" class="dj-rocker-btn" data-op-game="jeopardy">BUZZER</button>
+              <button type="button" class="dj-rocker-btn" data-op-game="out_of_context">CONTEXT</button>
+              <button type="button" class="dj-rocker-btn" data-op-game="dont_say_it">DON'T SAY</button>
+            </div>
+          </div>
+
+          <div id="opRoundsSection" class="dj-setting-group">
             <span class="dj-setting-label">ROUNDS (ODD ONLY)</span>
             <div id="opRoundsGroup" class="dj-rocker-row" role="group" aria-label="Rounds">
               <button type="button" class="dj-rocker-btn" data-op-rounds="3">3</button>
@@ -359,8 +383,11 @@
           </div>
 
           <div class="dj-setting-group">
-            <span class="dj-setting-label">SANDBOX</span>
-            <a href="/demo" class="dj-rocker-btn dj-sidebar-link">OPEN LIVE /DEMO →</a>
+            <span class="dj-setting-label">ROOM</span>
+            <div class="dj-rocker-row">
+              <a href="/demo" class="dj-rocker-btn dj-sidebar-link">LIVE /DEMO →</a>
+              <button id="opCloseRoomBtn" type="button" class="dj-rocker-btn dj-rocker-danger">CLOSE ROOM</button>
+            </div>
           </div>
         </aside>
       </section>
@@ -530,10 +557,10 @@
           <button id="playAgainLobbyBtn" type="button" class="btn-primary btn-lg">Back to Room Lobby</button>
         </div>
       </section>
-    </main>
+    </section>
 
     <!-- ─── Screen 3: Player Phone Controller (privatePlayerState) ─── -->
-    <main id="playerRoomScreen" class="screen-section hidden">
+    <section id="playerRoomScreen" class="screen-section hidden">
       <div class="player-header glass-panel">
         <div class="player-identity">
           <span id="playerAvatarBadge" class="avatar-lg">🎮</span>
@@ -630,7 +657,7 @@
           <strong>JJ 2× ACTIVE — DOUBLE POINTS!</strong>
         </div>
         <div id="dsiPlayerCardBox" class="dsi-word-card hidden">
-          <div class="dsi-word-label">GET YOUR TEAM TO SAY</div>
+          <div id="dsiWordLabel" class="dsi-word-label">GET YOUR TEAM TO SAY</div>
           <h2 id="dsiTargetWord" class="dsi-target-word"></h2>
           <div class="dsi-forbidden-label">DON'T SAY THESE WORDS</div>
           <ul id="dsiForbiddenList" class="dsi-forbidden-list"></ul>
@@ -659,6 +686,7 @@
         <h2 id="playerStatusHeading">Waiting for Host</h2>
         <p id="playerStatusBody" class="muted"></p>
       </section>
+    </section>
     </main>
   </div>
 

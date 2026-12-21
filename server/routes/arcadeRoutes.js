@@ -288,6 +288,29 @@ function registerArcadeRoutes(app, {
     }
   });
 
+  // Lightweight room metadata check so /join/:code proactively displays 18+ confirmation on Spicy 18+ rooms
+  app.get('/api/rooms/:code/meta', (req, res) => {
+    const ip = auth.getClientIp(req);
+    if (joinRateLimiter.isBlocked(ip)) {
+      return res.status(429).json({ error: 'Too many invalid room code lookups. Wait 1 minute and try again.' });
+    }
+    const code = String(req.params.code || '').trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) {
+      return res.status(400).json({ exists: false, error: 'Room code must be 4 letters.' });
+    }
+    const room = roomManager.getRoom(code);
+    if (!room || room.isDemo) {
+      joinRateLimiter.recordFailure(ip);
+      return res.status(404).json({ exists: false, error: `Room "${code}" not found.` });
+    }
+    return res.json({
+      exists: true,
+      roomCode: room.code,
+      gameId: room.gameId,
+      requires18Plus: room.modifier === 'spicy_18',
+    });
+  });
+
   app.get('/api/rooms/:code/qr', async (req, res) => {
     const ip = auth.getClientIp(req);
     if (joinRateLimiter.isBlocked(ip)) {

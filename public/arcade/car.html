@@ -1,42 +1,46 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="analog" data-lite="false">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GameArcade — Car Mode (Radio Audio &amp; Offline PWA)</title>
+  <title>Double J's Arcade — Car Mode (Radio Audio &amp; Offline PWA)</title>
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0a0e1a">
+  <meta name="theme-color" content="#0b0c10">
   <link rel="stylesheet" href="/shared/common.css">
+  <link rel="stylesheet" href="/shared/doublejs-theme.css">
   <link rel="stylesheet" href="/arcade/arcade.css">
   <link rel="stylesheet" href="/shared/visual-polish.css">
 </head>
-<body>
+<body class="dj-body">
   <div class="arcade-backdrop" aria-hidden="true">
     <div class="orb orb-cyan"></div>
     <div class="orb orb-pink"></div>
   </div>
 
-  <div class="arcade-shell">
+  <div class="arcade-shell car-shell">
     <header class="arcade-topbar glass-panel">
       <div class="brand-lockup">
-        <span class="brand-mark" aria-hidden="true">🚗</span>
+        <span class="dj-coin-badge" aria-hidden="true">JJ</span>
         <div>
-          <h1 class="brand-title">Car Mode</h1>
+          <h1 class="brand-title">Double J's Arcade · Car Mode</h1>
           <p class="brand-sub">CarPlay / Bluetooth Radio Pacing · Offline PWA</p>
         </div>
       </div>
       <nav class="topbar-actions">
+        <button id="carThemeToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A</button>
+        <button id="carLiteToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE</button>
         <span id="carPwaPill" class="status-pill status-connecting">Checking offline cache…</span>
         <span id="carWakePill" class="status-pill status-connecting">WakeLock: Off</span>
         <button id="carMuteBtn" type="button" class="btn-secondary">🔊 Voice On</button>
-        <a href="/arcade" class="btn-ghost">← Arcade Lobby</a>
+        <a href="/arcade" class="dj-hud-pill">← Floor</a>
       </nav>
     </header>
 
     <div id="carToast" class="toast-banner hidden" role="alert"></div>
 
+    <main class="car-main">
     <!-- Setup Card -->
-    <main id="carSetupScreen" class="glass-panel-strong panel-card join-card">
+    <section id="carSetupScreen" class="glass-panel-strong panel-card join-card">
       <div class="panel-header">
         <h2>Start a Road-Trip Session</h2>
         <p class="muted">Runs 100% locally from cached packs — zero cell signal or API calls needed.</p>
@@ -48,7 +52,7 @@
             <span>Audio-Native Game</span>
             <select id="carGameSelect">
               <option value="trivia_car">Road Trip Trivia (MC + Hints)</option>
-              <option value="would_you_rather">Would You Rather (Car Debate)</option>
+              <option value="would_you_rather">Split Decision (Car Debate)</option>
             </select>
           </label>
           <label class="field">
@@ -79,28 +83,29 @@
 
         <button type="submit" class="btn-primary btn-lg">Start Car Radio Game 🎙️</button>
       </form>
-    </main>
+    </section>
 
     <!-- Active Passenger MC Screen -->
-    <main id="carPlayScreen" class="hidden">
+    <section id="carPlayScreen" class="car-play-screen hidden">
       <div class="game-header-bar glass-panel">
         <span id="carCategoryBadge" class="category-pill">Category</span>
-        <span id="carRoundBadge" class="round-pill">Round 1 / 8</span>
+        <span id="carRoundBadge" class="round-pill">Round 1 / 5</span>
+        <span id="carTurnBadge" class="progress-pill hidden"></span>
         <button id="carReplayVoiceBtn" type="button" class="btn-secondary">🎙️ Replay Audio</button>
       </div>
 
-      <section class="glass-panel-strong panel-card">
-        <h2 id="carPromptHeading" class="option-text"></h2>
+      <div class="glass-panel-strong panel-card car-question-card">
+        <h2 id="carPromptHeading" class="option-text car-prompt-heading"></h2>
         <p id="carHintBox" class="hint-note hidden"></p>
-        <div id="carOptionsStack" class="player-choice-stack"></div>
-      </section>
+        <div id="carOptionsStack" class="player-choice-stack car-options-stack"></div>
+      </div>
 
-      <div id="carRevealBox" class="reveal-callout glass-panel hidden">
+      <div id="carRevealBox" class="reveal-callout glass-panel car-reveal-box hidden">
         <h2 id="carRevealTitle"></h2>
         <p id="carRevealSub" class="muted"></p>
       </div>
 
-      <div class="mc-bar glass-panel">
+      <div class="mc-bar glass-panel car-mc-bar">
         <div id="carScoresInline" class="room-meta-pills"></div>
         <div class="mc-buttons">
           <button id="carHintBtn" type="button" class="btn-secondary hidden">💡 Hint</button>
@@ -109,10 +114,10 @@
           <button id="carEndBtn" type="button" class="btn-ghost">End</button>
         </div>
       </div>
-    </main>
+    </section>
 
     <!-- Summary & Offline Sync Screen -->
-    <main id="carDoneScreen" class="glass-panel-strong panel-card gameover-card hidden">
+    <section id="carDoneScreen" class="glass-panel-strong panel-card gameover-card hidden">
       <div class="gameover-trophy" aria-hidden="true">🏁</div>
       <h2>Road Trip Complete!</h2>
       <div id="carFinalBoard" class="leaderboard-list"></div>
@@ -120,6 +125,7 @@
       <div class="gameover-actions">
         <button id="carPlayAgainBtn" type="button" class="btn-primary btn-lg">Play Another Round</button>
       </div>
+    </section>
     </main>
   </div>
 

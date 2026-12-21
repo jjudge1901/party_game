@@ -18,11 +18,57 @@
     reducer: null,
     gameState: null,
     activeSeatIndex: 0,
+    theme: 'analog',
+    lite: false,
+    syncAuthState: 'unknown', // 'unknown' | 'authenticated' | 'unauthenticated'
     packs: {
       trivia_car: null,
       would_you_rather: null,
     },
   };
+
+  function applyCarTheme(nextTheme, nextLite) {
+    appState.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
+    appState.lite = Boolean(nextLite);
+    if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-theme', appState.theme);
+      document.documentElement.setAttribute('data-lite', String(appState.lite));
+    }
+    const themeKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
+    const liteKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
+    if (typeof cfg.writeLocalPref === 'function') {
+      cfg.writeLocalPref(window, themeKey, appState.theme);
+      cfg.writeLocalPref(window, liteKey, String(appState.lite));
+    }
+    const tBtn = $('carThemeToggleBtn');
+    if (tBtn) {
+      tBtn.textContent = appState.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
+      if (tBtn.classList) tBtn.classList.toggle('active', appState.theme === 'pixel');
+      if (typeof tBtn.setAttribute === 'function') tBtn.setAttribute('aria-pressed', String(appState.theme === 'pixel'));
+    }
+    const lBtn = $('carLiteToggleBtn');
+    if (lBtn) {
+      lBtn.textContent = appState.lite ? 'LITE ON' : 'LITE';
+      if (lBtn.classList) lBtn.classList.toggle('active', appState.lite);
+      if (typeof lBtn.setAttribute === 'function') lBtn.setAttribute('aria-pressed', String(appState.lite));
+    }
+  }
+
+  function initCarTheme() {
+    const themeKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
+    const liteKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
+    const savedTheme = typeof cfg.readLocalPref === 'function' ? cfg.readLocalPref(window, themeKey, 'analog') : 'analog';
+    const savedLite = typeof cfg.readLocalPref === 'function' ? cfg.readLocalPref(window, liteKey, 'false') : 'false';
+    applyCarTheme(savedTheme, savedLite === 'true');
+  }
+
+  function resetWakeLockBadge() {
+    const pill = $('carWakePill');
+    if (pill) {
+      pill.textContent = 'WakeLock: Off';
+      pill.className = 'status-pill status-connecting';
+    }
+  }
 
   function showToast(msg, ok = false) {
     cfg.showToastBanner($('carToast'), msg, { isOk: ok, durationMs: 4200 });
@@ -121,11 +167,23 @@
         if (pub.hintText) $('carHintBox').textContent = `💡 Hint ${pub.hintLevel}: ${pub.hintText}`;
 
         const letters = ['A', 'B', 'C', 'D'];
-        const activeSeat = appState.gameState.seats[appState.activeSeatIndex % appState.gameState.seats.length];
+        const seats = appState.gameState.seats || [];
+        const activeSeat = seats[appState.activeSeatIndex % Math.max(1, seats.length)];
+        const turnBadge = $('carTurnBadge');
+        if (turnBadge && activeSeat) {
+          turnBadge.textContent = `Up: ${activeSeat.emoji} ${activeSeat.name}`;
+          turnBadge.classList.remove('hidden');
+        }
+        const isReveal = pub.phase === 'REVEAL';
         (pub.options || []).forEach((opt, idx) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `choice-tile ${idx % 2 === 0 ? 'choice-tile-a' : 'choice-tile-b'}`;
+          let stateCls = idx % 2 === 0 ? 'choice-tile-a' : 'choice-tile-b';
+          if (isReveal) {
+            if (idx === pub.correctIndex) stateCls += ' choice-tile-correct';
+            else if (idx === pub.lastPickedIndex && idx !== pub.correctIndex) stateCls += ' choice-tile-wrong';
+          }
+          btn.className = `choice-tile ${stateCls}`;
           btn.disabled = pub.phase !== 'QUESTION';
           btn.innerHTML = `<span class="choice-letter">${letters[idx] || (idx + 1)}</span><span class="choice-copy">${cfg.escapeHtml(opt)}</span>`;
           btn.addEventListener('click', () => {
@@ -141,10 +199,11 @@
           stack.appendChild(btn);
         });
 
-        const isReveal = pub.phase === 'REVEAL';
         $('carRevealBox').classList.toggle('hidden', !isReveal);
         if (isReveal) {
-          $('carRevealTitle').textContent = pub.lastCorrect ? '✅ Correct! (+100 pts)' : `Answer: ${pub.correctAnswer}`;
+          $('carRevealTitle').textContent = pub.lastCorrect
+            ? '✅ Correct! (+100 pts)'
+            : (pub.lastPickedIndex != null ? '❌ Not quite!' : '⏱ Answer Revealed');
           $('carRevealSub').textContent = `Correct Answer: ${pub.correctAnswer}`;
         }
 
@@ -172,8 +231,9 @@
       },
       renderGame({ pub, mc, stack }) {
         $('carCategoryBadge').textContent = (pub.prompt && pub.prompt.category) || 'Car Dilemma';
-        $('carPromptHeading').textContent = 'Would You Rather…';
+        $('carPromptHeading').textContent = 'Split Decision…';
         $('carHintBox').classList.add('hidden');
+        if ($('carTurnBadge')) $('carTurnBadge').classList.add('hidden');
 
         const seat = appState.gameState && appState.gameState.seats && appState.gameState.seats[0];
         if (!pub.prompt || !seat) return;
@@ -253,9 +313,26 @@
     }
   }
 
+  async function refreshCarAuthState() {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (!res || !res.ok || typeof res.json !== 'function') return;
+      const data = await res.json();
+      if (data && typeof data.authenticated === 'boolean') {
+        appState.syncAuthState = data.authenticated ? 'authenticated' : 'unauthenticated';
+      }
+    } catch (err) {
+      console.warn('[CarMode] Auth check before sync failed:', err && err.message ? err.message : err);
+    }
+  }
+
   async function runFlushSyncQueuePass() {
     const batch = readSyncQueue();
     if (batch.length === 0) return { synced: 0, remaining: 0, stoppedEarly: false };
+
+    if (appState.syncAuthState === 'unauthenticated') {
+      return { synced: 0, remaining: batch.length, stoppedEarly: true };
+    }
 
     const processedUuids = new Set();
     let droppedMissingUuidCount = 0;
@@ -364,19 +441,27 @@
 
     if (pub.phase === 'GAME_OVER') {
       audio.releaseWakeLock();
+      resetWakeLockBadge();
       showScreen('done');
-      $('carFinalBoard').innerHTML = (pub.leaderboard || []).map((row, idx) => (
-        `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${cfg.escapeHtml(row.emoji)} ${cfg.escapeHtml(row.name)}</span><strong>${row.score} pts</strong></div>`
-      )).join('');
+      $('carFinalBoard').innerHTML = typeof cfg.renderLeaderboardHtml === 'function'
+        ? cfg.renderLeaderboardHtml(pub.leaderboard, cfg.escapeHtml)
+        : (pub.leaderboard || []).map((row, idx) => (
+          `<div class="leader-row"><span><strong>#${idx + 1}</strong> ${cfg.escapeHtml(row.emoji)} ${cfg.escapeHtml(row.name)}</span> <strong>${row.score} pts</strong></div>`
+        )).join('');
       queueFinishedGame(pub);
       return;
     }
 
     showScreen('play');
     $('carRoundBadge').textContent = `Round ${pub.roundNumber} / ${pub.totalRounds}`;
-    $('carScoresInline').innerHTML = (pub.leaderboard || []).map((row) => (
-      `<span class="meta-pill">${cfg.escapeHtml(row.emoji)} ${cfg.escapeHtml(row.name)}: ${row.score}</span>`
-    )).join('');
+    const seats = (appState.gameState && appState.gameState.seats) || [];
+    const activeSeat = appState.gameId === 'trivia_car' && seats.length > 0
+      ? seats[appState.activeSeatIndex % seats.length]
+      : null;
+    $('carScoresInline').innerHTML = (pub.leaderboard || []).map((row) => {
+      const isUp = activeSeat && row.seatId === activeSeat.seatId;
+      return `<span class="meta-pill${isUp ? ' meta-pill-active' : ''}">${isUp ? '▶ ' : ''}${cfg.escapeHtml(row.emoji)} ${cfg.escapeHtml(row.name)}: ${row.score}</span>`;
+    }).join('');
 
     const stack = $('carOptionsStack');
     stack.innerHTML = '';
@@ -404,7 +489,7 @@
 
     try {
       const plugin = getCarGamePlugin(gameId);
-      const pack = await loadPack(gameId);
+      const [pack] = await Promise.all([loadPack(gameId), refreshCarAuthState()]);
       appState.gameId = gameId;
       appState.activeSeatIndex = 0;
       appState.reducer = plugin.getReducer();
@@ -457,6 +542,7 @@
     $('carEndBtn').addEventListener('click', () => {
       audio.cancel();
       audio.releaseWakeLock();
+      resetWakeLockBadge();
       if (!appState.reducer || !appState.gameState) return;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'END_GAME' });
       renderPlayScreen();
@@ -465,12 +551,25 @@
     $('carPlayAgainBtn').addEventListener('click', () => {
       audio.cancel();
       audio.releaseWakeLock();
+      resetWakeLockBadge();
       showScreen('setup');
     });
+
+    if ($('carThemeToggleBtn')) {
+      $('carThemeToggleBtn').addEventListener('click', () => {
+        applyCarTheme(appState.theme === 'pixel' ? 'analog' : 'pixel', appState.lite);
+      });
+    }
+    if ($('carLiteToggleBtn')) {
+      $('carLiteToggleBtn').addEventListener('click', () => {
+        applyCarTheme(appState.theme, !appState.lite);
+      });
+    }
 
     window.addEventListener('online', () => { flushSyncQueue(); });
   }
 
+  initCarTheme();
   populateSetupSelects();
   wireControls();
   registerServiceWorker();

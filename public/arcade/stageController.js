@@ -213,11 +213,6 @@
 
     function walkUpToCabinet(cabinetId) {
       if (currentState === STATES.CABINET_WALKUP) return;
-      if (cabinetId === 'buzzer_blitz') {
-        if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
-        onEnterCabinet(cabinetId);
-        return;
-      }
 
       if (audio && typeof audio.playCabinetDegauss === 'function') {
         audio.playCabinetDegauss();
@@ -347,6 +342,12 @@
             } else if (ev.key === '3') {
               ev.preventDefault();
               walkUpToCabinet('buzzer_blitz');
+            } else if (ev.key === '4') {
+              ev.preventDefault();
+              walkUpToCabinet('out_of_context');
+            } else if (ev.key === '5') {
+              ev.preventDefault();
+              walkUpToCabinet('dont_say_it');
             }
           } else if (ev.key === 'Escape' && currentState === STATES.TV_TAKEOVER) {
             if (typeof options.canReturnToFloor === 'function' && !options.canReturnToFloor()) {
