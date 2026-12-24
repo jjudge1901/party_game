@@ -6,8 +6,6 @@ status:  active
 version: "01"
 created: 2026-12-20
 updated: 2026-12-20
-tool:    antigravity
-r_id:    R3
 ---
 
 # party_game — General Code Audit (A4.1 Surface)

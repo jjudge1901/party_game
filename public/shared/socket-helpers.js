@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Socket Event Constants & Helpers
+   Double J's Arcade: Wedge Wars — Socket Event Constants & Helpers
    ============================================================ */
 
 const EVENTS = {

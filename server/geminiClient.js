@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Gemini API Client
+   Double J's Arcade: Wedge Wars — Gemini API Client
    ============================================================ */
 
 const path = require('path');

@@ -6,8 +6,6 @@ status:  active
 version: "01"
 created: 2026-12-20
 updated: 2026-12-20
-tool:    antigravity
-r_id:    R4
 ---
 
 # party_game — Full Codebase Audit (`all` lenses, post-T5 `3666080`)
@@ -39,7 +37,7 @@ r_id:    R4
 | **C1** | crash | Medium | Uncaught exceptions in server `setTimeout` callbacks (`syncRoomTimer`, `scheduleBotVotes`) and `channelListeners` lack `try/catch` (downgraded from High in Pass 3: latent gap, no reachable trigger today) | `server/engine/roomManager.js:253-263, 432-434`; `server/engine/demoSandbox.js:88-102`; `server/index.js:8-11` | Low | Fixed (`95648cd`) |
 | **C2** | crash | Medium | Missing `if (room.gameState)` guard in `roomManager.startGame()` allows a double-start race that overwrites an active game and burns extra `used_prompts` | `server/engine/roomManager.js:769-796` | Low | Fixed (`c2ab0c3`) |
 | **C3** | crash | Medium | `safeSocketOn` in `server/index.js` only catches synchronous throws, ignoring rejected Promises from async handlers (`submitAnswer`, `submitStealAnswer`, `startGame`) | `server/index.js:226-237, 295, 298, 323, 397` | Low | Fixed (`554e905`) |
-| **C4** | crash | Medium | Silent `catch {}` blocks swallow errors with zero server-side logging (`rules/70_coding.md` §2) | `server/routes/arcadeRoutes.js:150-152, 232-234, 312-314`; `server/engine/hybridJudge.js:256-258` | Low | Fixed (`236b1f4`) |
+| **C4** | crash | Medium | Silent `catch {}` blocks swallow errors with zero server-side logging | `server/routes/arcadeRoutes.js:150-152, 232-234, 312-314`; `server/engine/hybridJudge.js:256-258` | Low | Fixed (`236b1f4`) |
 | **P1** | perf | Medium | Unconditional timer reset and full-room `O(N)` channel broadcast on reducer no-ops (e.g. losing/locked-out buzzer taps) *(suspected)* | `server/engine/roomManager.js:825-828, 846-849, 911-914`; `public/shared/games/jeopardy.js:459-498` | Low | Fixed (`c0adf0a`) |
 | **P2** | perf | Medium | Uncached disk read + synchronous `JSON.parse` / `stripSpicyFromPack` / `JSON.stringify` on every `GET /api/packs/:file` *(suspected)* | `server/routes/arcadeRoutes.js:206-235` | Low | Fixed (`ea27a52`) |
 | **P3** | perf | Medium | `O(maxKeys)` full-map sweep runs on every `recordFailure` / `revoke` once map reaches `maxKeys` (`5000`) *(suspected)* | `server/httpSecurity.js:65-79`; `server/auth.js:178-190` | Low | Fixed (`86153e8`) |

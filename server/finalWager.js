@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Final Wager Controller
+   Double J's Arcade: Wedge Wars — Final Wager Controller
    ============================================================ */
 
 const path = require('path');

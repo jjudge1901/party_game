@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Blitz Round Type
+   Double J's Arcade: Wedge Wars — Blitz Round Type
    ============================================================ */
 
 const path = require('path');

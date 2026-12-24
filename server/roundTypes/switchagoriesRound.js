@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Switchagories Round Type
+   Double J's Arcade: Wedge Wars — Double J Pick Round Type
    ============================================================ */
 
 const path = require('path');

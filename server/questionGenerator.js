@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Question Generator
+   Double J's Arcade: Wedge Wars — Question Generator
    ============================================================ */
 
 const path = require('path');

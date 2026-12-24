@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Scoring & Stats
+   Double J's Arcade: Wedge Wars — Scoring & Stats
    ============================================================ */
 
 const path = require('path');

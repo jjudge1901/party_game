@@ -6,8 +6,6 @@ status:  active
 version: "03"
 created: 2026-12-18
 updated: 2026-12-19
-tool:    antigravity
-r_id:    R42
 ---
 
 # Double J's Arcade — Brand, Graphic & Audio Spec
@@ -146,7 +144,6 @@ All 28 reference boards are committed in `docs/assets/`:
 | **`Split Decision` 5.1 — Full-Screen TV Takeover (Vote-Split Reveal)** | `docs/assets/doublejs_sd_5_1_fullscreen_reveal.jpg` | *(Style B TBD)* |
 
 ## Sources
-- `docs/partygame_handoff.md` (`R16` Locked Decision)
 - `docs/partygame_tasks.md` (`A4`)
 - Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
 

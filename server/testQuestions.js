@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Test Question Bank
+   Double J's Arcade: Wedge Wars — Test Question Bank
    Zero API calls. Use for testing round types.
    ============================================================ */
 

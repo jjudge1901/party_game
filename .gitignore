@@ -4,7 +4,7 @@ scratch/*
 *.backup
 *.bak
 
-# Secrets & credentials (10_execution.md §5)
+# Secrets & credentials
 .env
 .env.*
 *.env
@@ -14,6 +14,9 @@ scratch/*
 
 # Runtime & OS
 data/.recent-questions.json
+data/*.db
+data/*.db-wal
+data/*.db-shm
 *.sqlite*
 __pycache__/
 *.pyc

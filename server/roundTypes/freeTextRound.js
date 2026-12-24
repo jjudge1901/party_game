@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Free Text Round Type
+   Double J's Arcade: Wedge Wars — Free Text Round Type
    ============================================================ */
 
 const path = require('path');

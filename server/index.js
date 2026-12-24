@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Server Entry Point
+   Double J's Arcade: Wedge Wars — Server Entry Point
    ============================================================ */
 
 require('dotenv/config');
@@ -422,7 +422,7 @@ async function start() {
 
     console.log('');
     console.log('╔════════════════════════════════════════════════╗');
-    console.log('║       Double J\'s Arcade Wedge Wars Server            ║');
+    console.log('║      Double J\'s Arcade: Wedge Wars Server      ║');
     console.log('╠════════════════════════════════════════════════╣');
     console.log(`║  TV Display:  http://${localIP}:${activePort}/wedge-wars/tv`);
     console.log(`║  Player URL:  http://${localIP}:${activePort}/wedge-wars/play/`);

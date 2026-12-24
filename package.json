@@ -1,7 +1,8 @@
 {
   "name": "wedge-wars",
   "version": "1.0.0",
-  "description": "Double J's Arcade Wedge Wars - A locally-hosted multiplayer trivia party game",
+  "description": "Double J's Arcade — Wedge Wars and real-time multiplayer party games",
+  "license": "MIT",
   "main": "server/index.js",
   "engines": {
     "node": ">=24.0.0"

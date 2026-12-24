@@ -6,8 +6,6 @@ status:  active
 version: "01"
 created: 2026-12-20
 updated: 2026-12-20
-tool:    antigravity
-r_id:    R2
 ---
 
 # party_game — Full Code Audit (`all` Lenses · Post-`T7`)
@@ -29,7 +27,7 @@ Recommended first fix: start with **`C13`** (validate integer `optionIndex` boun
   - Hardcoded secret scan (`AIza`, `sk-`, `BEGIN PRIVATE KEY`, `ghp_`, `xoxb-`) → `0` matches across `server/`, `public/arcade/`, `public/shared/`, `scripts/`.
 - **Read fully (32 files):** `package.json`, `Dockerfile`, `render.yaml`, `.env.example`, `.gitignore`, `.dockerignore`, `docker-entrypoint.sh`, `server/index.js`, `server/db.js`, `server/auth.js`, `server/httpSecurity.js`, `server/routes/arcadeRoutes.js`, `server/sockets/arcadeSocket.js`, `server/engine/roomManager.js`, `server/engine/demoSandbox.js`, `server/engine/lifelines.js`, `server/engine/wedgeWarsLifelineBridge.js`, `server/gameManager.js`, `server/finalWager.js`, `server/questionGenerator.js`, `server/geminiClient.js`, `server/scoring.js`, `server/roundTypes/{standardRound,freeTextRound,closeCallRound,grabBagRound,stealRound}.js`, `public/shared/arcade-config.js`, `public/shared/socket-helpers.js`, `public/shared/games/{outOfContext,wouldYouRather,triviaCar}.js`, `public/arcade/{index.html,demo.html,arcade.js,oocRenderer.js,wyrRenderer.js,demo.js,carAudioEngine.js,carOfflineRunner.js}`, `public/player/lifeline-bar.js`, `public/sw.js`.
 - **Skimmed (targeted ranges + grep):** `public/host/host.js`, `public/player/player.js`, `server/imposterManager.js` (frozen per `R20`; targeted security checks only), `data/fillInBlankPack.json`.
-- **Skipped:** `.env` (never read per `10_execution.md` §5), `server/imposterWords.js`, `server/roundTypes/{blitzRound,switchagoriesRound}.js`, `server/testQuestions.js`, `scripts/*.js` (covered in prior audit), `tests/*.test.js` (grepped for dead-code callers only).
+- **Skipped:** `.env` (secrets excluded), `server/imposterWords.js`, `server/roundTypes/{blitzRound,switchagoriesRound}.js`, `server/testQuestions.js`, `scripts/*.js` (covered in prior audit), `tests/*.test.js` (grepped for dead-code callers only).
 - **Resolved since prior audit:** Legacy `X8` (`escapeHTML`/`escapeHtml` quote escaping + `x-powered-by` / security headers) is now fixed on disk (`public/host/host.js:708-715`, `public/player/player.js:2715-2722`, `server/index.js:41, 47`).
 
 ---
@@ -45,7 +43,7 @@ Recommended first fix: start with **`C13`** (validate integer `optionIndex` boun
 | **C14** | crash | Medium | `safeSocketOn` only catches sync throws and timer callbacks fire-and-forget `async revealAnswer()` / `async reveal()` without `.catch()` *(mitigated by global `unhandledRejection` + internal `try/catch`)* | `server/index.js:226-237, 295, 323, 336, 397`; `server/gameManager.js:1626-1631, 1867-1871, 1929-1931`; `server/finalWager.js:306-308, 367, 583, 609` | Low | Fixed (`db83f40`) |
 | **C15** | crash | Medium | Unvalidated `settings.totalRounds` in `GameManager.startGame` allows huge/`Infinity` loop in `_shuffleRoundTypes` *(trusted LAN host only)* | `server/gameManager.js:399, 421, 1747-1753`; `server/index.js:381-399` | Low | Fixed (`a533e61`) |
 | **C16** | crash | Medium | Missing null guard on `roundData` in `GameManager.startRound` when `roundStream` is null | `server/gameManager.js:523-560` | Low | Fixed (`93595ab`) |
-| **C17** | crash | Medium | Silent exception swallowing (`catch {}` / `.catch(() => {})`) in REST routes, history persistence, and Final Wager LLM judge fallback (`rules/70_coding.md` §2) | `server/routes/arcadeRoutes.js:150-152, 232-234, 312-314`; `server/questionGenerator.js:147-149, 163`; `server/finalWager.js:457-466` | Low | Fixed (`1ba623d`) |
+| **C17** | crash | Medium | Silent exception swallowing (`catch {}` / `.catch(() => {})`) in REST routes, history persistence, and Final Wager LLM judge fallback | `server/routes/arcadeRoutes.js:150-152, 232-234, 312-314`; `server/questionGenerator.js:147-149, 163`; `server/finalWager.js:457-466` | Low | Fixed (`1ba623d`) |
 | **P11** | perf | Medium | *(suspected)* `OocRenderer.renderOocPhone` tears down and rebuilds `#oocPlayerCardList.innerHTML` on every room broadcast and every card tap | `server/engine/roomManager.js:424-436`; `public/arcade/arcade.js:303-315, 825-839`; `public/arcade/oocRenderer.js:147-154, 171-178` | Low | Fixed (`4056b99`) |
 | **P12** | perf | Medium | *(measured: `1.256 ms/req` vs `0.0109 ms` cached)* `GET /api/packs/:file` re-reads disk, parses JSON, strips `spicy_18`, and re-serializes on every request | `server/routes/arcadeRoutes.js:206-235`; `public/sw.js:62-81` | Low | Fixed (`bad834a`) |
 | **S12** | structure | Medium | Duplicated age-gated pack selection across Arcade plugins (`createWouldYouRatherPlugin` inlines `filterAgeGatedPool` & fallback/unseen reset from `createOutOfContextPlugin`) inside 770-line `createRoomManager` | `server/engine/roomManager.js:59-195, 210-979` | Medium | Fixed (`4ec2868`) |

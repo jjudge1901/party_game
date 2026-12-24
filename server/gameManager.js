@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Game Manager (State Machine)
+   Double J's Arcade: Wedge Wars — Game Manager (State Machine)
    ============================================================ */
 
 const path = require('path');

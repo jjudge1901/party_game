@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Player Phone JS
+   Double J's Arcade: Wedge Wars — Player Phone JS
    Vanilla JS, no frameworks. Socket.io for server communication.
    ============================================================ */
 

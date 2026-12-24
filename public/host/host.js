@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Host Display Logic
+   Double J's Arcade: Wedge Wars — Host Display Logic
    ============================================================ */
 
 (function () {

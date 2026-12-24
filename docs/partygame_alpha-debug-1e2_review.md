@@ -6,15 +6,13 @@ status:  active
 version: "01"
 created: 2026-12-21
 updated: 2026-12-21
-tool:    antigravity
-r_id:    R2
 ---
 
 # Double J's Arcade — Consolidated Alpha Debug Bug List (`1e2`)
 
 **Sources Merged & Deduplicated:**
-- **Session `1e2`** ([c7b22e51-56ae-4648-a412-1872468f91e2](conversation://c7b22e51-56ae-4648-a412-1872468f91e2)) — `35` findings across `/`, `/arcade`, `/demo`, `/join/:code`, Host Auth/Profiles, live multiplayer rooms (`Split Decision`, `Buzzer Blitz`, `Out of Context` + 18+ gate, `Don't Say It!`), `/wedge-wars/tv` + `/wedge-wars/play/` (full 3-round game + Live AI fallback), and `/arcade/car` at `1440×900`, `420×840`, and `390×844`.
-- **Session `84f`** ([eed23cfa-bc94-4bac-b16c-01e3f774b84f](conversation://eed23cfa-bc94-4bac-b16c-01e3f774b84f)) — `16` findings (`C1`–`C3`, `M1`–`M6`, `m1`–`m7`) across `/arcade/`, `/demo`, `/arcade/car` (`390×844`), and `/wedge-wars/tv` (`1440×900` & `853×938`) + `/wedge-wars/play/` (`390×844`).
+- **Session `1e2`** — `35` findings across `/`, `/arcade`, `/demo`, `/join/:code`, Host Auth/Profiles, live multiplayer rooms (`Split Decision`, `Buzzer Blitz`, `Out of Context` + 18+ gate, `Don't Say It!`), `/wedge-wars/tv` + `/wedge-wars/play/` (full 3-round game + Live AI fallback), and `/arcade/car` at `1440×900`, `420×840`, and `390×844`.
+- **Session `84f`** — `16` findings (`C1`–`C3`, `M1`–`M6`, `m1`–`m7`) across `/arcade/`, `/demo`, `/arcade/car` (`390×844`), and `/wedge-wars/tv` (`1440×900` & `853×938`) + `/wedge-wars/play/` (`390×844`).
 - **Deduplication Result:** `51` raw findings merged into **`38` unique documented bugs** (`16` confirmed independently by both sessions, `20` unique to `1e2`'s live multiplayer & full Wedge Wars passes, and `2` standalone unique to `84f` plus `7` enriched diagnostics folded into shared rows) — **`4` P0 Blockers, `11` P1 High, `13` P2 Medium, `10` P3 Low/Polish**. Zero uncaught JS console/page errors across all surfaces; one avoidable `HTTP 401` (`POST /api/arcade/sync-stats`) and two Socket.IO server rejections (`2-room cap` and `join rate limit`).
 
 ---

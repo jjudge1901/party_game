@@ -6,8 +6,6 @@ status:  active
 version: "03"
 created: 2026-11-29
 updated: 2026-11-29
-tool:    antigravity
-r_id:    R26
 ---
 
 # GameArcade Platform, Token Strategy, Web & Security Plan
@@ -112,7 +110,7 @@ Exposing a home LAN app to the public internet requires hardening every entry po
 
 ## Pass 1 — Challenge
 
-- **What already exists in this repo?** [socket-helpers.js](public/shared/socket-helpers.js) already provides a zero-build UMD contract shared by Node and browsers; [geminiClient.js](server/geminiClient.js) already supports Gemini + OpenAI Structured Outputs and basic Levenshtein matching; [questionGenerator.js](server/questionGenerator.js) already implements Round-1 streaming and `data/triviaBank.json` fallback. Reusing these avoids parallel plumbing.
+- **What already exists in this repo?** [socket-helpers.js](../public/shared/socket-helpers.js) already provides a zero-build UMD contract shared by Node and browsers; [geminiClient.js](../server/geminiClient.js) already supports Gemini + OpenAI Structured Outputs and basic Levenshtein matching; [questionGenerator.js](../server/questionGenerator.js) already implements Round-1 streaming and `data/triviaBank.json` fallback. Reusing these avoids parallel plumbing.
 - **Simpler alternatives checked:**
   - *Rewriting Wedge Wars into a brand-new SPA:* Rejected — wastes 6,107 lines of working round UIs and Final Wager logic.
   - *External Postgres + Auth0/Supabase:* Rejected — adds external accounts, SDK dependencies, and recurring cost unnecessary for 1–15 rooms when Node `v24.16.0` includes native `node:sqlite`.
@@ -188,7 +186,7 @@ flowchart TB
    - *Rejected alternative:* Per-player LLM calls (8× call count and inconsistent grading).
 
 6. **Isomorphic Game Reducers & Wedge Wars Room Adapter — `public/shared/games/*` & `server/games/*`**
-   - **Wedge Wars Upgrade:** Keeps [host.js](public/host/host.js) and [player.js](public/player/player.js), adding room-scoped socket binding, **Pod/Team Mode** (2–4 teammates sharing one controller), Lifeline buttons, 2-Axis Tier/Modifier prompts, and a lightweight Airport top-strip banner (`public/player/airport-strip.js`).
+   - **Wedge Wars Upgrade:** Keeps [host.js](../public/host/host.js) and [player.js](../public/player/player.js), adding room-scoped socket binding, **Pod/Team Mode** (2–4 teammates sharing one controller), Lifeline buttons, 2-Axis Tier/Modifier prompts, and a lightweight Airport top-strip banner (`public/player/airport-strip.js`).
    - **Jeopardy Buzz-In (`public/shared/games/jeopardy.js`):** 5×5 (or quick 4×4) board (`100`–`500`), Daily Doubles, 2-step Hints, Co-op Phone-a-Friend, and **eyes-up buzzer gating** (`buzzOpenAt` unlocks after clue read window + server-nonce RTT compensation + `400 ms` early-tap lockout).
    - **Would You Rather (`public/shared/games/wouldYouRather.js`):** Social dilemma rounds (`weird_wild` family ↔ curated `spicy_18` adult packs) in Room-Split Vote or Predict-the-Spotlight modes with 30s verbal debate timer.
    - *Rejected alternative:* Separate server plugins and browser Car Mode engines (doubles maintenance and guarantees state bugs).
@@ -209,7 +207,7 @@ flowchart TB
 - **Wave 3 Games:** Team Taboo and One-Night Werewolf.
 - **Imposter Changes:** `server/imposterManager.js` is untouched per user correction (`R20`).
 - **OAuth / Email Password Recovery / External Databases:** Deferred; `HOST_INVITE_CODE` + `Username/PIN` covers family/friends cloud cleanly.
-- **`@google/genai` SDK Migration:** Tracked separately in [partygame_tasks.md](docs/partygame_tasks.md) (originally archived in [backlog.md](docs/archive/backlog.md)); `Stage-3` uses native `fetch` with `thinkingBudget: 0` where needed.
+- **`@google/genai` SDK Migration:** Tracked separately in [partygame_tasks.md](partygame_tasks.md); `Stage-3` uses native `fetch` with `thinkingBudget: 0` where needed.
 
 ---
 
@@ -221,7 +219,7 @@ flowchart TB
 ### Slice 1 (First Slice) — Multi-Room Core, SQLite Auth, Website Deploy Blueprints & *Would You Rather*
 Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `ABCD` Guest join, `spicy_18` two-way age gate, `"LOOK UP!"` idle screen blackout, and `living_room` + `airport` + `pass_around` topologies end-to-end with **Would You Rather** — plus ready-to-deploy cloud website files (`Dockerfile`, `render.yaml`, `fly.toml`) — while restoring `144/144` green baseline tests.
 
-- #### [MODIFY] [package.json](package.json), [.gitignore](.gitignore) & [.env.example](.env.example)
+- #### [MODIFY] [package.json](../package.json), [.gitignore](../.gitignore) & [.env.example](../.env.example)
   Pin `"engines": { "node": ">=24.0.0" }`, ignore `*.sqlite*`, and document cloud/local env vars:
   ```ini
   GEMINI_API_KEY=your_gemini_api_key_here
@@ -288,7 +286,7 @@ Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `
     min_machines_running = 0
   ```
 
-- #### [MODIFY] [audit_c5_audio_null_ctx.test.js](tests/audit_c5_audio_null_ctx.test.js) & [playtest_3p_ux_fixes.test.js](tests/playtest_3p_ux_fixes.test.js)
+- #### [MODIFY] [audit_c5_audio_null_ctx.test.js](../tests/audit_c5_audio_null_ctx.test.js) & [playtest_3p_ux_fixes.test.js](../tests/playtest_3p_ux_fixes.test.js)
   Normalize `\r?\n` line-ending checks so all `144` existing tests pass on both Windows and macOS.
 
 - #### [NEW] `public/shared/arcade-config.js` & `public/shared/games/wouldYouRather.js`
@@ -317,7 +315,7 @@ Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `
   );
   ```
 
-- #### [MODIFY] [index.js](server/index.js)
+- #### [MODIFY] [index.js](../server/index.js)
   Mount `GET /api/health`, `/api/auth/*`, `/api/profiles`, `/api/rooms`, `/arcade`, `/join/:code`, `io.of('/arcade')`, and cloud reverse-proxy loopback guards (`PUBLIC_ORIGIN` / `TRUST_PROXY`).
 
 - #### [NEW] `public/arcade/index.html`, `public/arcade/arcade.css`, `public/arcade/arcade.js`, `data/wouldYouRatherPack.json`, `scripts/verify_packs.js`, `tests/arcade_slice1_rooms_auth_agegate.test.js`
@@ -327,9 +325,9 @@ Proves `RoomManager` (`io.of('/arcade')`), Host login + Family Profiles, 1-tap `
 ### Slice 2 — 3-Stage Hybrid Judge, Pack Seeder, Lifelines & Wedge Wars Group/Pod Upgrade
 - #### [NEW] `server/engine/hybridJudge.js`, `scripts/judge_benchmark.js`, `scripts/generate_packs.js`
   Normalization + Double-Metaphone/Levenshtein (`0` tokens) + 1-call batched LLM judge (`thinkingBudget: 0`), 100-item kid-spelling benchmark fixture, and offline pack expansion CLI (`family_k5`, `family_5_12`, `adult_standard`, `adult_hard`, `weird_wild`, `spicy_18`).
-- #### [MODIFY] [gameManager.js](server/gameManager.js), [finalWager.js](server/finalWager.js), [questionGenerator.js](server/questionGenerator.js), [geminiClient.js](server/geminiClient.js)
+- #### [MODIFY] [gameManager.js](../server/gameManager.js), [finalWager.js](../server/finalWager.js), [questionGenerator.js](../server/questionGenerator.js), [geminiClient.js](../server/geminiClient.js)
   Inject `hybridJudge`, SQLite per-host prompt history, **Group/Pod seats** (2–4 named teammates per controller with rotating turn prompts), `Range #1` Rubber-Band Hints & Co-op Phone-a-Friend, and room-scoped `/arcade` launch support.
-- #### [MODIFY] [host.js](public/host/host.js), [player.js](public/player/player.js) & [NEW] `public/player/airport-strip.js`, `tests/arcade_slice2_judge_pods_lifelines.test.js`
+- #### [MODIFY] [host.js](../public/host/host.js), [player.js](../public/player/player.js) & [NEW] `public/player/airport-strip.js`, `tests/arcade_slice2_judge_pods_lifelines.test.js`
 
 ---
 
@@ -380,8 +378,8 @@ Reviewed independently by subagent `088be047-d39a-459e-aaa4-f0c2bf77b564`. **Ver
 
 ## Revision history
 
-| Version | Date | Tool | R## | Change |
-|---|---|---|---|---|
-| 01 | 2026-11-29 | antigravity | R24 | Created `/kickoff_eng_review` + `/plan` architecture & Wave 1 slice plan after independent `Steel & Straw Men` stress test |
-| 02 | 2026-11-29 | antigravity | R25 | Added zero-website cloud deployment guide (Render vs Fly.io vs Cloudflare Tunnel), operator checklist, SQL schema, and `Dockerfile`/`render.yaml`/`fly.toml` specs |
-| 03 | 2026-11-29 | antigravity | R26 | Made Pre-Generated Stored Packs (`0` real-time LLM calls by default) primary, added full Services Inventory, and added the 8-Layer Security Protocol specification |
+| Version | Date | Change |
+|---|---|---|
+| 01 | 2026-11-29 | Created `/kickoff_eng_review` + `/plan` architecture & Wave 1 slice plan after independent `Steel & Straw Men` stress test |
+| 02 | 2026-11-29 | Added zero-website cloud deployment guide (Render vs Fly.io vs Cloudflare Tunnel), operator checklist, SQL schema, and `Dockerfile`/`render.yaml`/`fly.toml` specs |
+| 03 | 2026-11-29 | Made Pre-Generated Stored Packs (`0` real-time LLM calls by default) primary, added full Services Inventory, and added the 8-Layer Security Protocol specification |

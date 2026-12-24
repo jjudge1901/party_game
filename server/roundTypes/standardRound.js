@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Standard Round Type
+   Double J's Arcade: Wedge Wars — Standard Round Type
    ============================================================ */
 
 const path = require('path');

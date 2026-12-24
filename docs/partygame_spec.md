@@ -5,8 +5,6 @@ status:  active
 version: "03"
 created: 2026-12-07
 updated: 2026-12-21
-tool:    antigravity
-r_id:    R9
 ---
 
 # party_game — Project Specification
@@ -17,7 +15,7 @@ r_id:    R9
   - **Hosts / MCs:** Organizers who launch games via loopback/`HOST_TOKEN` TV on home LAN today (`server/index.js`), with `[Planned · Slice 1]` `Username + Password/PIN` login gated by `HOST_INVITE_CODE`, persistent family profiles, and 2-Axis knowledge tier × modifier controls for cloud/arcade rooms.
   - **Players & Pods:** `2–12` players joining via LAN QR code today (`2–8` in Wedge Wars, `3–12` in Imposter), with `[Planned · Slices 1–2]` 1-tap `4`-letter `ABCD` room codes and `2–4` person shared-controller Pods requiring zero guest registration.
 - **Game Roster:**
-  - **Shipped LAN Baseline:** **Wedge Wars** (6-category Trivial Pursuit-inspired trivia across 7 round types + playable Final Wager finale) and standalone **Imposter** (social word-deduction mode kept permanently untouched per `R20`).
+  - **Shipped LAN Baseline:** **Wedge Wars** (6-category Trivial Pursuit-inspired trivia across 7 round types + playable Final Wager finale). *(Legacy standalone Imposter mode was removed in `A6`.)*
   - **Approved 3-Wave `GameArcade` Expansion (`[Planned — Not Yet Built]`, `docs/partygame_game-arcade_plan.md` `v03`):**
     - **Wave 1 (Active Build Queue — Slices 1–4):** Multi-room `GameArcade` Core + Wedge Wars Group/Pod & Lifeline upgrade + **Jeopardy Buzz-In Board** + **Would You Rather**.
     - **Wave 2:** **221B Baker Street** deterministic detective mystery (with `Range #3` classroom jigsaw split clues) + **Fill-in-the-Blank** (*Apples-to-Apples* in Family ↔ *Cards Against Humanity* in `spicy_18`).
@@ -59,7 +57,7 @@ r_id:    R9
 
 ## 3. Interfaces & Hard Constraints
 - **Runtime & Dependency Ceiling:** Target runtime is Node.js `>=24.0.0` (`node:sqlite`, `node:crypto`, `node:test`, built-in `fetch`; pinning `"engines": { "node": ">=24.0.0" }` in `package.json` is queued in `Slice 1`) with zero frontend build step and zero new `npm` runtime dependencies beyond `express`, `socket.io`, `qrcode`, `dotenv`, and `@google/generative-ai`.
-- **Shipped LAN Security Baseline (Current Code):** Local origin allowlist (`localhost`, `127.0.0.1`, LAN IP), loopback/`HOST_TOKEN` host check, `128-bit` private `reconnectToken` seat rebinding (`X1`), `AVATAR_EMOJIS` allowlisting + DOM escaping (`G9`), `<topic>` / `<player_answer>` prompt-injection delimiters (`G11`), and Youth Gemini safety thresholds (`G18`). Open LAN audit items (`X2`–`X8`, `S1`–`S16`, `P6`–`P10` from `docs/archive/partygame_all-audit_review.md`) remain tracked in `docs/partygame_tasks.md` (`## Parked Ideas`).
+- **Open Audit Backlog:** Prior open findings (`S1`–`S16`, `X2`–`X8`, `P6`–`P10`) remain tracked in `docs/partygame_tasks.md` (`## Parked Ideas`).
 - **Planned Scale, Cloud Deployment, & 8-Layer Security Stack (`[Planned · Slice 1 — Not Yet Built]`, `docs/partygame_game-arcade_plan.md` `v03`):**
   - *Target Scale & Blueprints:* Family & Friends Cloud (`~1–15` concurrent rooms, `~10–200` users/yr) inside a single Dockerized Node 24 process (`Dockerfile`, `render.yaml`, `fly.toml`) with a persistent `/data` SQLite volume, plus local Wi-Fi and offline Car PWA modes.
   - *Planned 8-Layer Cloud Hardening:* (1) TLS/WSS (`force_https`), HSTS, and `TRUST_PROXY=1`; (2) constant-time `HOST_INVITE_CODE` registration gate + salted `crypto.scryptSync` password/PIN hashes; (3) `HMAC-SHA256` `HttpOnly; SameSite=Lax; Secure` Host cookies + strict `Origin === PUBLIC_ORIGIN` POST/Socket.IO checks; (4) cloud loopback kill-switch disabling `isLoopbackAddress()` auto-host elevation when `PUBLIC_ORIGIN` or `TRUST_PROXY=1` is set; (5) per-IP rate limits (`/api/auth/*` `5` failures/`15 min`; `arcade:joinRoom` `8` invalid codes/`min`), `128-bit` `reconnectToken`, and `maxHttpBufferSize: 64KB`; (6) server-only `.env`, prompt delimiters, youth safety filters, and per-Host daily LLM token caps; (7) `Content-Security-Policy` (`default-src 'self'`), `X-Content-Type-Options: nosniff`, `frame-ancestors 'none'`, and quote-safe HTML escaping (resolving `X8`); (8) two-way server `spicy_18` age gate across Host setup and `ABCD` guest joins.
@@ -78,11 +76,10 @@ r_id:    R9
 - **Wedge Wars Round Modules:** `server/roundTypes/standardRound.js`, `server/roundTypes/freeTextRound.js`, `server/roundTypes/blitzRound.js`, `server/roundTypes/closeCallRound.js`, `server/roundTypes/grabBagRound.js`, `server/roundTypes/switchagoriesRound.js`, `server/roundTypes/stealRound.js`
 - **Shared Contracts, Clients, & Data:** `public/shared/socket-helpers.js`, `public/shared/common.css`, `public/host/index.html`, `public/host/host.js`, `public/host/host.css`, `public/player/index.html`, `public/player/player.js`, `public/player/player.css`, `data/triviaBank.json`
 - **Verification Scripts & Test Suite:** `scripts/smoke_playtest.js`, `tests/*.test.js` (`65` test files / `144` contract & regression checks)
-- **Active Continuity & Architecture Plan:** `docs/partygame_game-arcade_plan.md` (`v03`), `docs/partygame_brand_spec.md` (`v03`), `docs/partygame_handoff.md`, `docs/partygame_tasks.md`
+- **Active Continuity & Architecture Plan:** `docs/partygame_game-arcade_plan.md` (`v03`), `docs/partygame_brand_spec.md` (`v03`), `docs/partygame_tasks.md`
 - **Shipped Double J's Arcade UI & Assets (`A4.1`–`A4.3`):** `public/shared/doublejs-theme.css`, `public/shared/arcade-audio.js`, `public/arcade/stageController.js`, `public/arcade/wyrRenderer.js`, `public/arcade/demo.{html,css,js}`, `public/assets/arcade/entrance_style_{a,b}.webp`, `tests/arcade_a4_{1,2,3}_*.test.js`
-- **Consolidated & Archived Legacy Docs (`docs/archive/`):** `docs/archive/backlog.md`, `docs/archive/partygame_artifacts_index.md`, `docs/archive/partygame_scripts_index.md`, `docs/archive/partygame_wedge-wars-upgrade_plan.md` (`1` remaining parked emotes item carried to `docs/partygame_tasks.md`), `docs/archive/partygame_doublejs-arcade-ui_plan.md` (shipped `A4.1`–`A4.3` folded into `v03`), `docs/archive/partygame_general-audit_review.md` (`24/24` Fixed), `docs/archive/partygame_imposter-general-audit_review.md` (`10/10` Fixed), `docs/archive/partygame_all-audit_review.md` (`28` `Open` findings `S1`–`S16`, `X2`–`X8`, `P6`–`P10` carried verbatim into `docs/partygame_tasks.md`)
 
 ## Changelog
-- **2026-12-07 (`v01`):** Synthesized canonical Contract v8.4.3 master Project Specification from shipped Wedge Wars + Imposter source code, archived v8.1 audits/plans/indexes, and approved `docs/partygame_game-arcade_plan.md` `v03`.
-- **2026-12-07 (`v02`):** Addressed Claude Code Pilot #1 upgrade review (`scratch/partygame_upgrade_review.md`): separated shipped LAN baseline from `[Planned · Slice N]` Wave 1 `GameArcade` architecture & security (`M1`), corrected test-suite (`65` files / `144` checks, `L1`) and UI line counts (`6,105` lines, `L2`), documented `server/gameManager.js` `2,368 / 2,400`-line extraction guardrail (`L3`), and cross-referenced all `28` `Open` audit items + emotes carried into `docs/partygame_tasks.md` (`H1`).
-- **2026-12-21 (`v03`):** Folded shipped **Double J's Arcade** brand & spatial UI (`A4.1`–`A4.3`: dual-theme Style A/B/`LITE MODE` tokens, Entrance Stage & CSS camera rig, procedural Web Audio synth, `/demo` TV takeover + handheld phone controller, odd `[3, 5, 7]` rounds, `Double J Pick` copy, and circular-only Wedge Wars pie wedges) into §2c and archived `docs/archive/partygame_doublejs-arcade-ui_plan.md` (`status: superseded`).
+- **2026-12-07 (`v01`):** Synthesized canonical master Project Specification from shipped Wedge Wars source code and approved `docs/partygame_game-arcade_plan.md` `v03`.
+- **2026-12-07 (`v02`):** Separated shipped LAN baseline from `[Planned · Slice N]` Wave 1 `GameArcade` architecture & security (`M1`), updated test-suite (`65` files / `144` checks, `L1`) and UI line counts (`6,105` lines, `L2`), documented `server/gameManager.js` `2,368 / 2,400`-line extraction guardrail (`L3`), and cross-referenced `28` `Open` audit items + emotes carried into `docs/partygame_tasks.md` (`H1`).
+- **2026-12-21 (`v03`):** Folded shipped **Double J's Arcade** brand & spatial UI (`A4.1`–`A4.3`: dual-theme Style A/B/`LITE MODE` tokens, Entrance Stage & CSS camera rig, procedural Web Audio synth, `/demo` TV takeover + handheld phone controller, odd `[3, 5, 7]` rounds, `Double J Pick` copy, and circular-only Wedge Wars pie wedges) into §2c.

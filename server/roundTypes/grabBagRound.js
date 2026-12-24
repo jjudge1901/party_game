@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Grab Bag Round Type
+   Double J's Arcade: Wedge Wars — Grab Bag Round Type
    ============================================================ */
 
 const path = require('path');

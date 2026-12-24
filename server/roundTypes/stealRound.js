@@ -1,5 +1,5 @@
 /* ============================================================
-   Double J's Arcade Wedge Wars — Steal Round Type
+   Double J's Arcade: Wedge Wars — Steal Round Type
    ============================================================ */
 
 const path = require('path');
