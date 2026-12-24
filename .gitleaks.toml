@@ -7,7 +7,7 @@ useDefault = true
 condition = "AND"
 description = "Allow synthetic 32-character unit-test session secret fixtures in tests/"
 paths = [
-  '''^tests/(arcade_audit_low_perf|arcade_audit_low_security|arcade_slice1_rooms_auth_agegate|audit_a4_2_fixes)\.test\.js$''',
+  '''(?:^|/)tests/(arcade_audit_low_perf|arcade_audit_low_security|arcade_slice1_rooms_auth_agegate|audit_a4_2_fixes)\.test\.js$''',
 ]
 regexes = [
   '''^(c7_x3_test_secret_at_least_32_characters_long|p7_secret_at_least_32_characters_long|x9_test_secret_at_least_32_characters_long|x9_route_test_secret_32_characters_long|test-secret-key-at-least-32-chars-long)$''',
