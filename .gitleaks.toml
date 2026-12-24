@@ -4,6 +4,7 @@ title = "party_game gitleaks configuration"
 useDefault = true
 
 [[allowlists]]
+condition = "AND"
 description = "Allow synthetic 32-character unit-test session secret fixtures in tests/"
 paths = [
   '''^tests/(arcade_audit_low_perf|arcade_audit_low_security|arcade_slice1_rooms_auth_agegate|audit_a4_2_fixes)\.test\.js$''',
