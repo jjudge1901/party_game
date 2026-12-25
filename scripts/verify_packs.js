@@ -15,7 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { KNOWLEDGE_TIERS, CONTENT_MODIFIERS, isYouthTier } = require('../public/shared/arcade-config');
-const { countPackItems } = require('./pack_catalog');
+const { countPackItems, normalizeDedupeText, TRIVIA_BANK_ROUNDS, TRIVIA_BANK_TIERS } = require('./pack_catalog');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const VALID_TIERS = new Set(Object.keys(KNOWLEDGE_TIERS));
@@ -512,6 +512,88 @@ function getValidatorSpec(gameId) {
     : null;
 }
 
+function validateTriviaBankItem(roundType, item, label = 'triviaBank') {
+  const errors = [];
+  if (!Object.prototype.hasOwnProperty.call(TRIVIA_BANK_ROUNDS, roundType)) {
+    return [`${label}: unsupported triviaBank roundType "${roundType}".`];
+  }
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    return [`${label}: question must be an object.`];
+  }
+  if (typeof item.question !== 'string' || item.question.trim().length < 8) {
+    errors.push(`${label}: question must be at least 8 characters.`);
+  }
+  const spec = TRIVIA_BANK_ROUNDS[roundType];
+  if (spec.requiresCategory && !TRIVIA_CATEGORIES.has(item.category)) {
+    errors.push(`${label}: invalid category "${item.category}".`);
+  }
+
+  if (roundType === 'freeText') {
+    if (typeof item.answer !== 'string' || !item.answer.trim()) {
+      errors.push(`${label}: answer must be a non-empty string.`);
+    }
+    if (!Array.isArray(item.acceptableAnswers) || item.acceptableAnswers.length === 0 || item.acceptableAnswers.some((a) => typeof a !== 'string' || !a.trim())) {
+      errors.push(`${label}: acceptableAnswers must be a non-empty array of strings.`);
+    }
+    if (typeof item.hint !== 'string' || item.hint.trim().length < 4) {
+      errors.push(`${label}: hint must be at least 4 characters.`);
+    }
+  } else {
+    if (!Array.isArray(item.options) || item.options.length !== 4) {
+      errors.push(`${label}: options must be an array of 4 strings.`);
+    } else {
+      const optSet = new Set();
+      for (const opt of item.options) {
+        if (typeof opt !== 'string' || !opt.trim()) {
+          errors.push(`${label}: each option must be a non-empty string.`);
+        } else {
+          optSet.add(opt.trim().toLowerCase());
+        }
+      }
+      if (optSet.size !== 4) errors.push(`${label}: options must be 4 distinct values.`);
+    }
+    if (!Number.isInteger(item.correctIndex) || item.correctIndex < 0 || item.correctIndex > 3) {
+      errors.push(`${label}: correctIndex must be an integer 0..3.`);
+    }
+  }
+  return errors;
+}
+
+function validateTriviaBankObject(bank, fileName = 'triviaBank.json') {
+  const errors = [];
+  if (!bank || typeof bank !== 'object' || Array.isArray(bank)) {
+    return [`${fileName}: triviaBank must be a JSON object.`];
+  }
+  for (const roundType of Object.keys(TRIVIA_BANK_ROUNDS)) {
+    const group = bank[roundType];
+    if (!group || typeof group !== 'object') {
+      errors.push(`${fileName}: missing roundType section "${roundType}".`);
+      continue;
+    }
+    const seenQuestions = new Set();
+    for (const tier of TRIVIA_BANK_TIERS) {
+      const list = group[tier];
+      if (!Array.isArray(list)) {
+        errors.push(`${fileName}: ${roundType}.${tier} must be an array.`);
+        continue;
+      }
+      for (const [idx, item] of list.entries()) {
+        const label = `${fileName}#${roundType}.${tier}[${idx}]`;
+        errors.push(...validateTriviaBankItem(roundType, item, label));
+        const qKey = normalizeDedupeText(item && item.question);
+        if (qKey) {
+          if (seenQuestions.has(qKey)) {
+            errors.push(`${label}: duplicate question text in ${roundType}.`);
+          } else {
+            seenQuestions.add(qKey);
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function validatePackObject(pack, fileName = 'memoryPack.json') {
   const spec = pack && typeof pack === 'object' ? getValidatorSpec(pack.gameId) : null;
   if (!spec) {
@@ -583,6 +665,8 @@ module.exports = {
   validateTabooPack,
   validateWerewolfPack,
   validateMystery221bPack,
+  validateTriviaBankItem,
+  validateTriviaBankObject,
   solveMysteryCase,
   runVerification,
 };
