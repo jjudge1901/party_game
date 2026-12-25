@@ -325,6 +325,1014 @@
       "optionA": "Date someone who is a 10/10 but narrates everything they do in the third person",
       "optionB": "Date someone who is a 10/10 but claps loudly every time an airplane lands or a movie ends",
       "debateTip": "Which habit breaks your patience first?"
+    },
+    {
+      "id": "wyr_k5_009",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Bedtime",
+      "optionA": "Sleep in a giant hammock hung between two palm trees",
+      "optionB": "Sleep in a cozy loft bed built inside a castle tower",
+      "debateTip": "Which bedroom wins on a rainy night?"
+    },
+    {
+      "id": "wyr_k5_010",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Animals",
+      "optionA": "Have a pet giraffe that sticks its head through your bedroom window",
+      "optionB": "Have a pet elephant that gives you showers in the backyard",
+      "debateTip": "How would you sneak snacks to your giant pet?"
+    },
+    {
+      "id": "wyr_k5_011",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Rides",
+      "optionA": "Ride a giant friendly dolphin across the ocean",
+      "optionB": "Ride a giant friendly eagle over the mountains",
+      "debateTip": "Which view would make you cheer louder?"
+    },
+    {
+      "id": "wyr_k5_012",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Desserts",
+      "optionA": "Have an endless fountain of melted chocolate in your kitchen",
+      "optionB": "Have a freezer that magically refills with any ice cream flavor you think of",
+      "debateTip": "Name the very first flavor or dip you would try!"
+    },
+    {
+      "id": "wyr_k5_013",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "School",
+      "optionA": "Have a robot teacher who tells silly jokes after every math problem",
+      "optionB": "Have class outside in a giant treehouse every single day",
+      "debateTip": "Which classroom gets more homework finished?"
+    },
+    {
+      "id": "wyr_k5_014",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Inventions",
+      "optionA": "Own a pair of boots that let you walk on walls and ceilings",
+      "optionB": "Own a cape that turns you completely invisible for five minutes",
+      "debateTip": "What is the first harmless prank you would pull?"
+    },
+    {
+      "id": "wyr_k5_015",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Toys",
+      "optionA": "Have all your stuffed animals come to life when no grown-ups are looking",
+      "optionB": "Be able to shrink down to the size of an action figure for one hour a day",
+      "debateTip": "Which toy in your house would be the funniest to talk to?"
+    },
+    {
+      "id": "wyr_k5_016",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Weather",
+      "optionA": "Have it rain warm popcorn once a month",
+      "optionB": "Have it snow cotton candy once a month",
+      "debateTip": "Which cleanup job makes parents groan harder?"
+    },
+    {
+      "id": "wyr_k5_017",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Sports",
+      "optionA": "Play soccer on the moon with low gravity",
+      "optionB": "Play laser tag inside a giant empty shopping mall",
+      "debateTip": "Pick your team captain from this room!"
+    },
+    {
+      "id": "wyr_k5_018",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Holidays",
+      "optionA": "Celebrate your birthday twice a year with half as many presents each time",
+      "optionB": "Celebrate your birthday once a year with one gigantic surprise adventure",
+      "debateTip": "Would you rather have more cake or one epic day?"
+    },
+    {
+      "id": "wyr_k5_019",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Voices",
+      "optionA": "Only be able to whisper when you are excited",
+      "optionB": "Only be able to talk like a pirate on weekends",
+      "debateTip": "Say your next sentence in your chosen voice!"
+    },
+    {
+      "id": "wyr_k5_020",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Backyard",
+      "optionA": "Have a zip line from your bedroom window to the backyard",
+      "optionB": "Have a secret trapdoor in your closet leading to a game room",
+      "debateTip": "Who gets the secret password to your hideout?"
+    },
+    {
+      "id": "wyr_k5_021",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Space",
+      "optionA": "Spend a weekend bouncing around a space station",
+      "optionB": "Spend a weekend camping inside a real medieval castle",
+      "debateTip": "Which one would you pack extra snacks for?"
+    },
+    {
+      "id": "wyr_k5_022",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Magic",
+      "optionA": "Draw anything on paper and have it pop out as a real toy for one day",
+      "optionB": "Jump straight inside your favorite storybook for one afternoon",
+      "debateTip": "What is the very first thing you would draw or visit?"
+    },
+    {
+      "id": "wyr_k5_023",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Chores",
+      "optionA": "Never have to clean your bedroom ever again",
+      "optionB": "Never have to brush tangled hair or tie shoelaces ever again",
+      "debateTip": "Which chore steals more of your playtime?"
+    },
+    {
+      "id": "wyr_k5_024",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Speed",
+      "optionA": "Run as fast as a cheetah",
+      "optionB": "Swim as fast as a sailfish and breathe underwater",
+      "debateTip": "Which power makes summer vacation way better?"
+    },
+    {
+      "id": "wyr_k5_025",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Food Fun",
+      "optionA": "Have every vegetable taste like your favorite cookie",
+      "optionB": "Have a lunchbox that always packs a surprise treat from around the world",
+      "debateTip": "What cookie flavor would broccoli become?"
+    },
+    {
+      "id": "wyr_k5_026",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Movies",
+      "optionA": "Be the hero's goofy best friend in a cartoon movie",
+      "optionB": "Be the clever inventor who builds all the gadgets in a superhero movie",
+      "debateTip": "Which character gets the funniest lines?"
+    },
+    {
+      "id": "wyr_k5_027",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Vehicles",
+      "optionA": "Ride to school in a hovercraft that glides over puddles",
+      "optionB": "Ride to school on a giant friendly woolly mammoth",
+      "debateTip": "Where do you park a woolly mammoth during recess?"
+    },
+    {
+      "id": "wyr_k5_028",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Silly Rules",
+      "optionA": "Have your shoes light up and play trumpet fanfare every time you jump",
+      "optionB": "Have a backpack that floats two feet behind you like a balloon",
+      "debateTip": "Which one would teachers ban first?"
+    },
+    {
+      "id": "wyr_k5_029",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Nature",
+      "optionA": "Be able to grow any giant tree or flower just by snapping your fingers",
+      "optionB": "Be able to build a towering sandcastle that never washes away",
+      "debateTip": "What would you plant or build first?"
+    },
+    {
+      "id": "wyr_k5_030",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "category": "Games",
+      "optionA": "Have a real-life Mario Kart track in your neighborhood",
+      "optionB": "Have a giant indoor trampoline park connected to your garage",
+      "debateTip": "Who in this family is spinning out on turn one?"
+    },
+    {
+      "id": "wyr_k5_031",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "category": "Pets",
+      "optionA": "Have a tiny pocket-sized monkey who helps you find lost socks",
+      "optionB": "Have a friendly robot dog that fetches snacks from the fridge",
+      "debateTip": "Which helper causes less kitchen chaos?"
+    },
+    {
+      "id": "wyr_k5_032",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "category": "Family",
+      "optionA": "Switch jobs with a parent for one whole Saturday",
+      "optionB": "Be in charge of planning every family dinner for a whole week",
+      "debateTip": "Tell everyone what is on Monday's menu!"
+    },
+    {
+      "id": "wyr_512_009",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "School & Work",
+      "optionA": "Have a four-day week with two extra hours added to each day",
+      "optionB": "Keep a five-day week where every afternoon ends right after lunch",
+      "debateTip": "Longer weekends or shorter days — which keeps your energy higher?"
+    },
+    {
+      "id": "wyr_512_010",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Superpowers",
+      "optionA": "Teleport anywhere you have already been, but your clothes stay behind for 5 seconds",
+      "optionB": "Read minds, but only when the person is thinking about food",
+      "debateTip": "Wait — Option B might make you the best host in history!"
+    },
+    {
+      "id": "wyr_512_011",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Survival",
+      "optionA": "Spend one week in a cozy cabin with no internet, phone, or TV",
+      "optionB": "Spend one week in the middle of Tokyo with a phone at 10% battery and no charger",
+      "debateTip": "Who cracks first without Wi-Fi?"
+    },
+    {
+      "id": "wyr_512_012",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Food",
+      "optionA": "Give up all sweet desserts for an entire year",
+      "optionB": "Give up all salty crunchy snacks like chips, fries, and pretzels for an entire year",
+      "debateTip": "Sweet tooth vs. salty crunch — defend your craving!"
+    },
+    {
+      "id": "wyr_512_013",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Glitches",
+      "optionA": "Have every photo you take turn out slightly blurry, even on a brand-new phone",
+      "optionB": "Have every video you record automatically add dramatic soap-opera zoom-ins",
+      "debateTip": "Honest question: wouldn't Option B make vacation videos better?"
+    },
+    {
+      "id": "wyr_512_014",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Competitions",
+      "optionA": "Compete on a giant inflatable obstacle-course game show on national TV",
+      "optionB": "Compete in a high-stakes baking show where you only get 45 minutes and mystery ingredients",
+      "debateTip": "Which show produces the funnier highlight reel of you?"
+    },
+    {
+      "id": "wyr_512_015",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Sleep",
+      "optionA": "Only need 3 hours of sleep a night and always wake up completely refreshed",
+      "optionB": "Be able to design and control every single dream like a movie director",
+      "debateTip": "Extra waking hours or Hollywood-level dreams every night?"
+    },
+    {
+      "id": "wyr_512_016",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Animals",
+      "optionA": "Have every stray cat and dog in town treat you like their royal leader",
+      "optionB": "Be able to summon a swarm of polite squirrels to retrieve anything you drop",
+      "debateTip": "Which animal squad is more useful at the grocery store?"
+    },
+    {
+      "id": "wyr_512_017",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "History",
+      "optionA": "Watch the building of the Great Wall of China in person",
+      "optionB": "Sit in the front row at the first moon landing mission control in 1969",
+      "debateTip": "Ancient wonder or space-age tension?"
+    },
+    {
+      "id": "wyr_512_018",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Entertainment",
+      "optionA": "Only listen to music released before the year 2000 for the rest of your life",
+      "optionB": "Only listen to music released after the year 2000 for the rest of your life",
+      "debateTip": "Name the one artist you would miss most from the other side."
+    },
+    {
+      "id": "wyr_512_019",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Tech",
+      "optionA": "Have a phone that never runs out of battery but only has 2012-era apps",
+      "optionB": "Have a futuristic hologram phone that needs to be charged every two hours",
+      "debateTip": "Battery reliability or sci-fi bragging rights?"
+    },
+    {
+      "id": "wyr_512_020",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Adventure",
+      "optionA": "Go on a cross-country road trip in a retro camper van with zero reservations",
+      "optionB": "Take a high-speed train loop across ten European cities in ten days",
+      "debateTip": "Who in this room should NOT be in charge of navigation?"
+    },
+    {
+      "id": "wyr_512_021",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Talents",
+      "optionA": "Be an undefeated world-class chef who can cook any dish by taste",
+      "optionB": "Be a legendary athlete who makes one unforgettable Olympic podium",
+      "debateTip": "Lifetime delicious dinners or one immortal gold-medal moment?"
+    },
+    {
+      "id": "wyr_512_022",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Everyday",
+      "optionA": "Always find a crisp $5 bill in your pocket every Monday morning",
+      "optionB": "Always get the exact front-row parking spot wherever you go",
+      "debateTip": "Free coffee every week or zero parking-lot stress forever?"
+    },
+    {
+      "id": "wyr_512_023",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Mysteries",
+      "optionA": "Explore the deepest uncharted trench at the bottom of the Pacific Ocean",
+      "optionB": "Walk through a newly discovered hidden chamber beneath the Sphinx",
+      "debateTip": "Deep-sea creatures or ancient secret scrolls?"
+    },
+    {
+      "id": "wyr_512_024",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Weather",
+      "optionA": "Live somewhere where it is 72 degrees and sunny every single day forever",
+      "optionB": "Experience all four dramatic seasons, including blizzards and heat waves",
+      "debateTip": "Would eternal 72-degree weather ever get boring?"
+    },
+    {
+      "id": "wyr_512_025",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Quirks",
+      "optionA": "Have your laugh sound like a cheerful dolphin whenever you hear a genuinely great joke",
+      "optionB": "Have to end every serious speech with jazz hands",
+      "debateTip": "Demonstrate your choice right now!"
+    },
+    {
+      "id": "wyr_512_026",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Games",
+      "optionA": "Win every single board game you ever play, but nobody wants to play with you twice",
+      "optionB": "Always finish in second place by one single point, but every game is legendary",
+      "debateTip": "Is victory worth playing solo forever?"
+    },
+    {
+      "id": "wyr_512_027",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Memory",
+      "optionA": "Have a photographic memory for everything you read",
+      "optionB": "Never forget a single face, name, or birthday for the rest of your life",
+      "debateTip": "Book smarts or social superpower?"
+    },
+    {
+      "id": "wyr_512_028",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Clothing",
+      "optionA": "Wear slightly damp socks for one hour every morning",
+      "optionB": "Wear a bright neon tuxedo to every casual outing on Saturdays",
+      "debateTip": "Physical discomfort or maximum public attention?"
+    },
+    {
+      "id": "wyr_512_029",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Time",
+      "optionA": "Be able to fast-forward through boring waits, but you still age during them",
+      "optionB": "Be able to replay any 5-minute memory once a week in vivid detail",
+      "debateTip": "Skip the dull parts or relive the highlights?"
+    },
+    {
+      "id": "wyr_512_030",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Food",
+      "optionA": "Eat every meal for a month using only a tiny espresso spoon",
+      "optionB": "Eat every meal for a month using oversized barbecue tongs",
+      "debateTip": "Good luck eating soup with tongs — or steak with an espresso spoon!"
+    },
+    {
+      "id": "wyr_512_031",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Pets",
+      "optionA": "Let your pet speak fluent English for 10 minutes every Sunday",
+      "optionB": "Receive a weekly report card written by your pet grading your care",
+      "debateTip": "What secret about you would your pet spill first?"
+    },
+    {
+      "id": "wyr_512_032",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Skills",
+      "optionA": "Always land every trick shot you attempt on the first try",
+      "optionB": "Always guess the exact right multiple-choice answer when you have no clue",
+      "debateTip": "Viral highlight reels or effortless exam scores?"
+    },
+    {
+      "id": "wyr_512_033",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Travel",
+      "optionA": "Fly first class everywhere, but every flight has a 3-hour layover",
+      "optionB": "Take nonstop flights everywhere, but always sit in the middle seat",
+      "debateTip": "Comfort vs. speed — where do frequent flyers land?"
+    },
+    {
+      "id": "wyr_512_034",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Home",
+      "optionA": "Live in a house with a secret slide connecting every floor",
+      "optionB": "Live in a house with a rooftop observatory and movie theater",
+      "debateTip": "Would you still use the slide at age 60?"
+    },
+    {
+      "id": "wyr_ad_009",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Money",
+      "optionA": "Have your mortgage or rent paid for life, up to a modest home",
+      "optionB": "Have all groceries, restaurants, and travel paid for life",
+      "debateTip": "Do the math — which perk adds up faster for your lifestyle?"
+    },
+    {
+      "id": "wyr_ad_010",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Work",
+      "optionA": "Every email you send automatically ends with 'xoxo' and you can never change it",
+      "optionB": "Every calendar invite you create is titled 'URGENT: We Need To Talk'",
+      "debateTip": "Which one gets you summoned to HR by Thursday?"
+    },
+    {
+      "id": "wyr_ad_011",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Social",
+      "optionA": "Host every holiday dinner for the next five years, with someone else doing all the dishes",
+      "optionB": "Always be a guest who brings one dish, but you have to stay and scrub every pan",
+      "debateTip": "Cooking pressure or dish-pit duty?"
+    },
+    {
+      "id": "wyr_ad_012",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Travel",
+      "optionA": "Take one unforgettable 3-week international trip every two years",
+      "optionB": "Take six 4-day weekend getaways every single year",
+      "debateTip": "Deep immersion or frequent resets?"
+    },
+    {
+      "id": "wyr_ad_013",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Tech",
+      "optionA": "Have zero ads anywhere on the internet or TV ever again",
+      "optionB": "Have instant zero-lag gigabit Wi-Fi everywhere on Earth, even mid-flight and on mountains",
+      "debateTip": "Silence the ads or stay connected anywhere?"
+    },
+    {
+      "id": "wyr_ad_014",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "High Stakes",
+      "optionA": "Win $50,000, but your most competitive friend wins $100,000",
+      "optionB": "Win $25,000, and nobody else gets a dime",
+      "debateTip": "Pure ego check — be honest with the room!"
+    },
+    {
+      "id": "wyr_ad_015",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Health",
+      "optionA": "Eat whatever you want with perfect nutrition and zero weight gain",
+      "optionB": "Never experience a headache, backache, or common cold ever again",
+      "debateTip": "Guilt-free cheesecake or bulletproof immunity?"
+    },
+    {
+      "id": "wyr_ad_016",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Daily Life",
+      "optionA": "Have an invisible assistant who folds and puts away all laundry perfectly",
+      "optionB": "Have an invisible assistant who plans, shops for, and preps every weeknight dinner",
+      "debateTip": "Which daily chore drains more of your soul?"
+    },
+    {
+      "id": "wyr_ad_017",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Communication",
+      "optionA": "Only be able to communicate via voice calls (no texting or email) for a month",
+      "optionB": "Only be able to communicate via text/email (no speaking on calls) for a month",
+      "debateTip": "Half the room just sighed in relief at Option B!"
+    },
+    {
+      "id": "wyr_ad_018",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Fame",
+      "optionA": "Be fabulously wealthy and completely anonymous",
+      "optionB": "Be modestly comfortable but universally admired like a beloved folk hero",
+      "debateTip": "Quiet fortune or public admiration?"
+    },
+    {
+      "id": "wyr_ad_019",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Neighbors",
+      "optionA": "Live next to a neighbor who throws loud backyard parties every Saturday until midnight",
+      "optionB": "Live next to a neighbor who measures your grass height with a ruler every Tuesday",
+      "debateTip": "Noise annoyance or suburban surveillance?"
+    },
+    {
+      "id": "wyr_ad_020",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Career",
+      "optionA": "Work fully remote forever, but you can never take a full week offline",
+      "optionB": "Commute 30 minutes to an office 4 days a week, but get 8 weeks of total unplugged vacation",
+      "debateTip": "Daily flexibility or true unplugged freedom?"
+    },
+    {
+      "id": "wyr_ad_021",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Food & Drink",
+      "optionA": "Give up coffee and tea forever",
+      "optionB": "Give up cheese forever",
+      "debateTip": "Morning survival vs. pizza and nachos — pick your sacrifice!"
+    },
+    {
+      "id": "wyr_ad_022",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Social",
+      "optionA": "Always arrive 25 minutes early to every single event",
+      "optionB": "Always arrive 12 minutes late, right as everyone turns to stare at the door",
+      "debateTip": "Awkward early setup helper or dramatic late entrance?"
+    },
+    {
+      "id": "wyr_ad_023",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Money",
+      "optionA": "Get a 20% discount on everything you buy for the rest of your life",
+      "optionB": "Get a magical 100% refund on one random purchase each month",
+      "debateTip": "Guaranteed compounding savings or monthly thrill?"
+    },
+    {
+      "id": "wyr_ad_024",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Home",
+      "optionA": "Live in a spotless historic townhouse with zero yard and street parking",
+      "optionB": "Live in a spacious suburban house with a huge yard and a 45-minute drive to the city",
+      "debateTip": "Walkable neighborhood energy or elbow room and a garage?"
+    },
+    {
+      "id": "wyr_ad_025",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Entertainment",
+      "optionA": "Know the ending twist of every movie before you watch it",
+      "optionB": "Always forget the last 10 minutes of every movie the morning after watching it",
+      "debateTip": "Spoiled journey or eternal cliffhangers?"
+    },
+    {
+      "id": "wyr_ad_026",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Negotiation",
+      "optionA": "Always know the exact lowest price any seller will accept",
+      "optionB": "Always know within 60 seconds whether a job or client will make you miserable",
+      "debateTip": "Save thousands of dollars or save years of your sanity?"
+    },
+    {
+      "id": "wyr_ad_027",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Time",
+      "optionA": "Have every weekend last 3 days, but Mondays are twice as chaotic",
+      "optionB": "Keep 2-day weekends, but every workday runs smoothly with zero surprises",
+      "debateTip": "Does a calm Monday beat an extra day off?"
+    },
+    {
+      "id": "wyr_ad_028",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Dining",
+      "optionA": "Every restaurant you visit has a 10-minute wait, but the food is always 10/10",
+      "optionB": "Walk straight into any restaurant with zero wait, and the food is always a solid 7/10",
+      "debateTip": "Wait for greatness or eat immediately?"
+    },
+    {
+      "id": "wyr_ad_029",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Skills",
+      "optionA": "Be able to fix any car, appliance, or plumbing problem in 10 minutes",
+      "optionB": "Be able to invest with a guaranteed 12% annual return, no exceptions",
+      "debateTip": "Ultimate handyman pride or effortless compounding?"
+    },
+    {
+      "id": "wyr_ad_030",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Social",
+      "optionA": "Have a small tight-knit circle of 3 ride-or-die friends for life",
+      "optionB": "Have a huge fun network of 50 friendly acquaintances in every city",
+      "debateTip": "Deep roots or a friendly couch in every time zone?"
+    },
+    {
+      "id": "wyr_ad_031",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Habits",
+      "optionA": "Never lose your keys, wallet, or phone ever again",
+      "optionB": "Never hit a single typo or autocorrect disaster in any text or email ever again",
+      "debateTip": "Which one saves you from more daily panic?"
+    },
+    {
+      "id": "wyr_ad_032",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Weather",
+      "optionA": "Endure one brutal month of freezing winter in exchange for eleven perfect months",
+      "optionB": "Endure one brutal month of 105-degree humidity in exchange for eleven perfect months",
+      "debateTip": "You can always add layers — or would you rather hide in AC?"
+    },
+    {
+      "id": "wyr_ad_033",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Hobbies",
+      "optionA": "Master one single passion at a world-class level",
+      "optionB": "Be effortlessly good (top 15%) at twenty different hobbies",
+      "debateTip": "Specialist mastery or Renaissance versatility?"
+    },
+    {
+      "id": "wyr_ad_034",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Meetings",
+      "optionA": "Attend every work meeting in person on a folding metal chair",
+      "optionB": "Attend every work meeting on video call, but your camera must stay on and centered",
+      "debateTip": "Backache or constant camera-on posture?"
+    },
+    {
+      "id": "wyr_hard_005",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Truth",
+      "optionA": "Know the exact date you will die, with no ability to change it",
+      "optionB": "Know the exact cause, with no idea when it will happen",
+      "debateTip": "Does knowing the countdown help you live fuller or fuel anxiety?"
+    },
+    {
+      "id": "wyr_hard_006",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Ethics",
+      "optionA": "Press a button that erases all personal debt worldwide, but wipes out every savings account too",
+      "optionB": "Leave the world's financial system completely untouched",
+      "debateTip": "Total reset or preserve hard-earned stability?"
+    },
+    {
+      "id": "wyr_hard_007",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "Identity",
+      "optionA": "Upload your mind to a digital paradise after death and live forever",
+      "optionB": "Live one single finite human life with a natural ending",
+      "debateTip": "Would eternity eventually feel like heaven or a trap?"
+    },
+    {
+      "id": "wyr_hard_008",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "category": "History",
+      "optionA": "Have one hour to interview any historical figure, guaranteed total honesty",
+      "optionB": "Have one hour to observe your own family tree 300 years in the future",
+      "debateTip": "Learn from the past or glimpse your descendants?"
+    },
+    {
+      "id": "wyr_hard_009",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Trust",
+      "optionA": "See a floating honesty percentage above every politician and CEO on screen",
+      "optionB": "See a floating loyalty percentage above everyone in your personal life",
+      "debateTip": "Fix public transparency or test your inner circle?"
+    },
+    {
+      "id": "wyr_hard_010",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Parallel Lives",
+      "optionA": "Watch a 2-hour documentary showing how your life turned out after your biggest road not taken",
+      "optionB": "Never look, and stay 100% focused on the timeline you are in",
+      "debateTip": "Closure or guaranteed regret?"
+    },
+    {
+      "id": "wyr_hard_011",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Society",
+      "optionA": "Live in a hyper-safe society where privacy does not exist",
+      "optionB": "Live in a fiercely private society where you are entirely responsible for your own security",
+      "debateTip": "Safety vs. liberty — where do you draw the line?"
+    },
+    {
+      "id": "wyr_hard_012",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Memory",
+      "optionA": "Erase your three most painful memories completely",
+      "optionB": "Keep every scar because they shaped who you became",
+      "debateTip": "If you erase the lesson, do you repeat the mistake?"
+    },
+    {
+      "id": "wyr_hard_013",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "category": "AI Future",
+      "optionA": "Let a flawless AI optimize your career, diet, and schedule for peak happiness",
+      "optionB": "Keep full messy free will, including all your bad decisions",
+      "debateTip": "Is engineered happiness still truly yours?"
+    },
+    {
+      "id": "wyr_hard_014",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "category": "Science",
+      "optionA": "Solve clean unlimited fusion energy tomorrow, but receive zero credit",
+      "optionB": "Become the most celebrated artist of your century, changing no material problems",
+      "debateTip": "Silent impact or famous inspiration?"
+    },
+    {
+      "id": "wyr_hard_015",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "category": "Justice",
+      "optionA": "Live in a world where karma hits everyone within 24 hours, including you",
+      "optionB": "Keep the unpredictable world we have now",
+      "debateTip": "Be honest — how does your own Tuesday look under instant karma?"
+    },
+    {
+      "id": "wyr_hard_016",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "category": "Perspective",
+      "optionA": "Experience one full day seeing yourself strictly through the eyes of people who love you",
+      "optionB": "Experience one full day seeing yourself strictly through the eyes of your harshest critics",
+      "debateTip": "Self-compassion or unfiltered blind-spot audit?"
+    },
+    {
+      "id": "wyr_hard_017",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["classic"],
+      "category": "Exploration",
+      "optionA": "Join the first one-way human settlement on Mars",
+      "optionB": "Stay on Earth and watch humanity become a multi-planet species from home",
+      "debateTip": "Pioneer glory or ocean breezes and real coffee?"
+    },
+    {
+      "id": "wyr_hard_018",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "category": "Knowledge",
+      "optionA": "Receive the exact answer to one grand question about the universe",
+      "optionB": "Receive a lifetime guaranteed intuition that always steers you away from major disasters",
+      "debateTip": "Cosmic truth or practical guardian instinct?"
+    },
+    {
+      "id": "wyr_spicy_009",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Dating",
+      "optionA": "Discover your new crush has a giant framed portrait of their ex in the hallway",
+      "optionB": "Discover your new crush still has their mom fold their laundry every Sunday at age 32",
+      "debateTip": "Which apartment tour ends in under four minutes?"
+    },
+    {
+      "id": "wyr_spicy_010",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Text Disasters",
+      "optionA": "Accidentally send a spicy late-night text to your boss",
+      "optionB": "Accidentally send a spicy late-night text to your family group chat",
+      "debateTip": "Lose your career dignity or ruin Thanksgiving for a decade?"
+    },
+    {
+      "id": "wyr_spicy_011",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Red Flags",
+      "optionA": "Date someone who refuses to share their phone passcode even to change a song in the car",
+      "optionB": "Date someone who insists on sharing live GPS locations on date number two",
+      "debateTip": "Ultra-secretive or instant tracker — which sends you running faster?"
+    },
+    {
+      "id": "wyr_spicy_012",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "After Dark",
+      "optionA": "Have your browser history from the last 30 days projected at a friend's wedding",
+      "optionB": "Have your top 10 most-played guilty-pleasure songs and private playlists blasted at your office",
+      "debateTip": "How bad is that browser history, really?"
+    },
+    {
+      "id": "wyr_spicy_013",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Party Truths",
+      "optionA": "Be the sober designated driver for a chaotic bachelorette bus",
+      "optionB": "Be the only single person seated at the couples-only table at an open-bar wedding",
+      "debateTip": "Chaos chauffeur or awkward third-wheel VIP?"
+    },
+    {
+      "id": "wyr_spicy_014",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Dating",
+      "optionA": "Go on a blind date planned entirely by your best friend",
+      "optionB": "Go on a blind date planned entirely by your most chaotic coworker",
+      "debateTip": "Who actually knows your type better?"
+    },
+    {
+      "id": "wyr_spicy_015",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Confessions",
+      "optionA": "Admit your pettiest breakup move out loud right now",
+      "optionB": "Let the person on your left post one harmless status update from your main social account",
+      "debateTip": "How much do you trust the person sitting to your left?"
+    },
+    {
+      "id": "wyr_spicy_016",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Wild Nights",
+      "optionA": "Get kicked out of a fancy rooftop lounge for laughing too loud",
+      "optionB": "Accidentally crash a stranger's wedding reception and end up in their official photo album",
+      "debateTip": "Which story gets more laughs five years later?"
+    },
+    {
+      "id": "wyr_spicy_017",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Red Flags",
+      "optionA": "Date a 10/10 who is rude to restaurant servers",
+      "optionB": "Date a 6/10 who treats everyone like royalty and makes you laugh every single day",
+      "debateTip": "Wait — is anyone in this room brave enough to defend Option A?"
+    },
+    {
+      "id": "wyr_spicy_018",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Secrets",
+      "optionA": "Read every private message anyone ever wrote about you this year",
+      "optionB": "Delete one single cringe moment from everyone's memory permanently",
+      "debateTip": "Curiosity vs. peace of mind — which one wins?"
+    },
+    {
+      "id": "wyr_spicy_019",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Dating",
+      "optionA": "End a terrible first date after 15 minutes with brutal honesty",
+      "optionB": "Politely suffer through a 3-hour five-course dinner with zero chemistry",
+      "debateTip": "Respect everyone's time or stick it out for free dessert?"
+    },
+    {
+      "id": "wyr_spicy_020",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Hot Seat",
+      "optionA": "Have your dating app bio rewritten by everyone in this room for one month",
+      "optionB": "Have your wardrobe picked by everyone in this room for your next three nights out",
+      "debateTip": "Which one actually upgrades your odds?"
+    },
+    {
+      "id": "wyr_spicy_021",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Ex Files",
+      "optionA": "Get stuck in a 2-hour airport delay seated right next to your most recent ex",
+      "optionB": "Get seated right next to your ex's super-chatty parents on a 4-hour flight",
+      "debateTip": "Headphones on! Which seat is more survivable?"
+    },
+    {
+      "id": "wyr_spicy_022",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "After Dark",
+      "optionA": "Never feel a hangover again, even after an all-night celebration",
+      "optionB": "Always wake up looking effortlessly movie-star ready on four hours of sleep",
+      "debateTip": "Feel great inside or look unstoppable outside?"
+    },
+    {
+      "id": "wyr_spicy_023",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Romance",
+      "optionA": "Receive grand cinematic romantic gestures once a year, and zero small ones",
+      "optionB": "Receive thoughtful everyday gestures all year, and zero big surprises",
+      "debateTip": "Fireworks on anniversaries or coffee brought to bed on Tuesdays?"
+    },
+    {
+      "id": "wyr_spicy_024",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Party Truths",
+      "optionA": "Always speak your unfiltered inner monologue after two drinks",
+      "optionB": "Instantly fall asleep at 10:30 PM no matter how epic the party gets",
+      "debateTip": "Truth serum risk or permanent pumpkin curfew?"
+    },
+    {
+      "id": "wyr_spicy_025",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Dating",
+      "optionA": "Date someone who posts every single argument and meal on TikTok",
+      "optionB": "Date someone who refuses to be in a single photo with you ever",
+      "debateTip": "Over-exposed influencer life or total witness-protection romance?"
+    },
+    {
+      "id": "wyr_spicy_026",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Wild Nights",
+      "optionA": "Accidentally bid $1,500 on a hideous painting at a tipsy charity gala",
+      "optionB": "Accidentally volunteer to sing a duet on stage with the wedding band",
+      "debateTip": "Expensive wall art or viral wedding footage?"
+    },
+    {
+      "id": "wyr_spicy_027",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Red Flags",
+      "optionA": "Date someone whose apartment has zero furniture except a giant TV and a gaming chair",
+      "optionB": "Date someone whose apartment has 47 decorative throw pillows you must move before sitting",
+      "debateTip": "Spartan minimalism or pillow obstacle course?"
+    },
+    {
+      "id": "wyr_spicy_028",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Confessions",
+      "optionA": "Have your friends read the notes app on your phone out loud",
+      "optionB": "Have your friends read the last 15 things you searched at 2 AM",
+      "debateTip": "Be real — which one exposes your soul faster?"
+    },
+    {
+      "id": "wyr_spicy_029",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "Hot Seat",
+      "optionA": "Be caught sneaking out of a party early by the host right at the front door",
+      "optionB": "Be caught talking trash about a movie right as the director walks past",
+      "debateTip": "Which apology is harder to improvise on the spot?"
+    },
+    {
+      "id": "wyr_spicy_030",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "category": "After Dark",
+      "optionA": "Only ever go on daytime coffee-and-walk dates for a year",
+      "optionB": "Only ever go on late-night rooftop cocktail-and-tacos dates for a year",
+      "debateTip": "Fresh morning clarity or midnight neon energy?"
     }
   ]
 }
