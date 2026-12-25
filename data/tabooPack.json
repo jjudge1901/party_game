@@ -253,6 +253,846 @@
       "modifiers": ["spicy_18"],
       "targetWord": "Wingman",
       "forbiddenWords": ["Friend", "Bar", "Flirt", "Help", "Date"]
+    },
+    {
+      "id": "dsi_037",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Snowman",
+      "forbiddenWords": ["Carrot", "Winter", "Cold", "Scarf", "Frosty"]
+    },
+    {
+      "id": "dsi_038",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Birthday Cake",
+      "forbiddenWords": ["Candles", "Frosting", "Wish", "Party", "Blow"]
+    },
+    {
+      "id": "dsi_039",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Jump Rope",
+      "forbiddenWords": ["Skip", "Playground", "Spin", "Feet", "Double"]
+    },
+    {
+      "id": "dsi_040",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Unicorn",
+      "forbiddenWords": ["Horn", "Horse", "Magic", "Mythical", "Glitter"]
+    },
+    {
+      "id": "dsi_041",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Toothbrush",
+      "forbiddenWords": ["Paste", "Clean", "Mouth", "Dentist", "Bristles"]
+    },
+    {
+      "id": "dsi_042",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Treehouse",
+      "forbiddenWords": ["Backyard", "Ladder", "Wood", "Branch", "Fort"]
+    },
+    {
+      "id": "dsi_043",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Hide and Seek",
+      "forbiddenWords": ["Count", "Find", "Closet", "Game", "Ready"]
+    },
+    {
+      "id": "dsi_044",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Octopus",
+      "forbiddenWords": ["Eight", "Tentacles", "Ink", "Ocean", "Squid"]
+    },
+    {
+      "id": "dsi_045",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Ice Cream",
+      "forbiddenWords": ["Cone", "Scoop", "Cold", "Vanilla", "Melted"]
+    },
+    {
+      "id": "dsi_046",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "School Bus",
+      "forbiddenWords": ["Yellow", "Driver", "Stop", "Ride", "Kids"]
+    },
+    {
+      "id": "dsi_047",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Bowling",
+      "forbiddenWords": ["Pins", "Strike", "Alley", "Gutter", "Ball"]
+    },
+    {
+      "id": "dsi_048",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Chameleon",
+      "forbiddenWords": ["Color", "Lizard", "Blend", "Camouflage", "Tongue"]
+    },
+    {
+      "id": "dsi_049",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Popcorn",
+      "forbiddenWords": ["Movie", "Butter", "Kernel", "Microwave", "Theater"]
+    },
+    {
+      "id": "dsi_050",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Firefighter",
+      "forbiddenWords": ["Hose", "Truck", "Ladder", "Water", "Red"]
+    },
+    {
+      "id": "dsi_051",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Sledding",
+      "forbiddenWords": ["Snow", "Hill", "Winter", "Slide", "Fast"]
+    },
+    {
+      "id": "dsi_052",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Mermaid",
+      "forbiddenWords": ["Tail", "Fish", "Ariel", "Sea", "Swim"]
+    },
+    {
+      "id": "dsi_053",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Umbrella",
+      "forbiddenWords": ["Rain", "Wet", "Open", "Handle", "Storm"]
+    },
+    {
+      "id": "dsi_054",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Giraffe",
+      "forbiddenWords": ["Neck", "Tall", "Spots", "Africa", "Leaves"]
+    },
+    {
+      "id": "dsi_055",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Pinata",
+      "forbiddenWords": ["Candy", "Stick", "Blindfold", "Hit", "Break"]
+    },
+    {
+      "id": "dsi_056",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Bubblegum",
+      "forbiddenWords": ["Chew", "Pink", "Blow", "Pop", "Sticky"]
+    },
+    {
+      "id": "dsi_057",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Backpack",
+      "forbiddenWords": ["School", "Straps", "Zipper", "Books", "Carry"]
+    },
+    {
+      "id": "dsi_058",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Pancakes",
+      "forbiddenWords": ["Syrup", "Breakfast", "Flip", "Butter", "Stack"]
+    },
+    {
+      "id": "dsi_059",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Hula Hoop",
+      "forbiddenWords": ["Waist", "Spin", "Circle", "Plastic", "Hips"]
+    },
+    {
+      "id": "dsi_060",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Kangaroo",
+      "forbiddenWords": ["Pouch", "Hop", "Australia", "Joey", "Jump"]
+    },
+    {
+      "id": "dsi_061",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Sandcastle",
+      "forbiddenWords": ["Beach", "Bucket", "Shovel", "Ocean", "Waves"]
+    },
+    {
+      "id": "dsi_062",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "Teddy Bear",
+      "forbiddenWords": ["Stuffed", "Plush", "Sleep", "Soft", "Hug"]
+    },
+    {
+      "id": "dsi_063",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Tug of War",
+      "forbiddenWords": ["Rope", "Pull", "Team", "Mud", "Strong"]
+    },
+    {
+      "id": "dsi_064",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Sloth",
+      "forbiddenWords": ["Slow", "Tree", "Hang", "Lazy", "Jungle"]
+    },
+    {
+      "id": "dsi_065",
+      "tiers": ["family_k5", "family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Flashlight",
+      "forbiddenWords": ["Dark", "Battery", "Beam", "Camping", "Switch"]
+    },
+    {
+      "id": "dsi_066",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic"],
+      "targetWord": "S'mores",
+      "forbiddenWords": ["Marshmallow", "Chocolate", "Graham", "Fire", "Stick"]
+    },
+    {
+      "id": "dsi_067",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Telescope",
+      "forbiddenWords": ["Stars", "Planets", "Lens", "Space", "Night"]
+    },
+    {
+      "id": "dsi_068",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Vending Machine",
+      "forbiddenWords": ["Snacks", "Coins", "Soda", "Button", "Stuck"]
+    },
+    {
+      "id": "dsi_069",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Dodgeball",
+      "forbiddenWords": ["Throw", "Gym", "Hit", "Catch", "Out"]
+    },
+    {
+      "id": "dsi_070",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Bigfoot",
+      "forbiddenWords": ["Sasquatch", "Forest", "Monster", "Tracks", "Blurry"]
+    },
+    {
+      "id": "dsi_071",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Passport",
+      "forbiddenWords": ["Travel", "Airport", "Stamp", "Country", "Photo"]
+    },
+    {
+      "id": "dsi_072",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Lighthouse",
+      "forbiddenWords": ["Ocean", "Ships", "Rocks", "Beam", "Tower"]
+    },
+    {
+      "id": "dsi_073",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Zip Line",
+      "forbiddenWords": ["Harness", "Cable", "Trees", "Slide", "Fast"]
+    },
+    {
+      "id": "dsi_074",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Boomerang",
+      "forbiddenWords": ["Throw", "Return", "Australia", "Curved", "Wood"]
+    },
+    {
+      "id": "dsi_075",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Headphones",
+      "forbiddenWords": ["Music", "Ears", "Listen", "Sound", "Wireless"]
+    },
+    {
+      "id": "dsi_076",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Ferris Wheel",
+      "forbiddenWords": ["Carnival", "Circle", "Height", "Fair", "Seat"]
+    },
+    {
+      "id": "dsi_077",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Parkour",
+      "forbiddenWords": ["Jump", "Wall", "Flip", "Run", "Roof"]
+    },
+    {
+      "id": "dsi_078",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Bermuda Triangle",
+      "forbiddenWords": ["Ships", "Planes", "Disappear", "Ocean", "Mystery"]
+    },
+    {
+      "id": "dsi_079",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Solar Eclipse",
+      "forbiddenWords": ["Moon", "Sun", "Dark", "Glasses", "Shadow"]
+    },
+    {
+      "id": "dsi_080",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Origami",
+      "forbiddenWords": ["Paper", "Fold", "Crane", "Japan", "Crease"]
+    },
+    {
+      "id": "dsi_081",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Bumper Cars",
+      "forbiddenWords": ["Crash", "Drive", "Amusement", "Steering", "Electric"]
+    },
+    {
+      "id": "dsi_082",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Ventriloquist",
+      "forbiddenWords": ["Dummy", "Puppet", "Lips", "Voice", "Move"]
+    },
+    {
+      "id": "dsi_083",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Microwave",
+      "forbiddenWords": ["Heat", "Food", "Beep", "Kitchen", "Fast"]
+    },
+    {
+      "id": "dsi_084",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Glacier",
+      "forbiddenWords": ["Ice", "Cold", "Mountain", "Melt", "Titanic"]
+    },
+    {
+      "id": "dsi_085",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Scavenger Hunt",
+      "forbiddenWords": ["List", "Find", "Clues", "Search", "Team"]
+    },
+    {
+      "id": "dsi_086",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Quicksand",
+      "forbiddenWords": ["Sink", "Mud", "Stuck", "Jungle", "Struggle"]
+    },
+    {
+      "id": "dsi_087",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Hammock",
+      "forbiddenWords": ["Trees", "Nap", "Swing", "Rope", "Relax"]
+    },
+    {
+      "id": "dsi_088",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Microscope",
+      "forbiddenWords": ["Tiny", "Science", "Lens", "Cells", "Lab"]
+    },
+    {
+      "id": "dsi_089",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Juggling",
+      "forbiddenWords": ["Balls", "Circus", "Catch", "Air", "Clown"]
+    },
+    {
+      "id": "dsi_090",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Mirage",
+      "forbiddenWords": ["Desert", "Water", "Illusion", "Hot", "Fake"]
+    },
+    {
+      "id": "dsi_091",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Waterfall",
+      "forbiddenWords": ["Niagara", "River", "Drop", "Splash", "Cliff"]
+    },
+    {
+      "id": "dsi_092",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Treadmill",
+      "forbiddenWords": ["Run", "Gym", "Walk", "Belt", "Exercise"]
+    },
+    {
+      "id": "dsi_093",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Surfboard",
+      "forbiddenWords": ["Waves", "Ocean", "Beach", "Balance", "Wax"]
+    },
+    {
+      "id": "dsi_094",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Scarecrow",
+      "forbiddenWords": ["Straw", "Field", "Birds", "Farm", "Corn"]
+    },
+    {
+      "id": "dsi_095",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Souvenir",
+      "forbiddenWords": ["Vacation", "Gift", "Shop", "Magnet", "Trip"]
+    },
+    {
+      "id": "dsi_096",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic"],
+      "targetWord": "Paparazzi",
+      "forbiddenWords": ["Camera", "Celebrity", "Photos", "Famous", "Flash"]
+    },
+    {
+      "id": "dsi_097",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Jet Lag",
+      "forbiddenWords": ["Flight", "Time", "Sleep", "Tired", "Zone"]
+    },
+    {
+      "id": "dsi_098",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Parallel Park",
+      "forbiddenWords": ["Car", "Curb", "Street", "Reverse", "Space"]
+    },
+    {
+      "id": "dsi_099",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Binge Watch",
+      "forbiddenWords": ["Netflix", "Episodes", "TV", "Couch", "Series"]
+    },
+    {
+      "id": "dsi_100",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Placebo",
+      "forbiddenWords": ["Sugar", "Pill", "Fake", "Medicine", "Mind"]
+    },
+    {
+      "id": "dsi_101",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Credit Score",
+      "forbiddenWords": ["Bank", "Number", "Loan", "Debt", "Report"]
+    },
+    {
+      "id": "dsi_102",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Cliffhanger",
+      "forbiddenWords": ["Ending", "Season", "Suspense", "Wait", "Finale"]
+    },
+    {
+      "id": "dsi_103",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Crowd Surf",
+      "forbiddenWords": ["Concert", "Hands", "Stage", "Jump", "Band"]
+    },
+    {
+      "id": "dsi_104",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Clickbait",
+      "forbiddenWords": ["Headline", "Link", "Internet", "Trick", "Title"]
+    },
+    {
+      "id": "dsi_105",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Alibi",
+      "forbiddenWords": ["Crime", "Excuse", "Prove", "Suspect", "Police"]
+    },
+    {
+      "id": "dsi_106",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Freelancer",
+      "forbiddenWords": ["Self", "Boss", "Contract", "Work", "Client"]
+    },
+    {
+      "id": "dsi_107",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Flash Mob",
+      "forbiddenWords": ["Dance", "Public", "Surprise", "Mall", "Group"]
+    },
+    {
+      "id": "dsi_108",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Catfish",
+      "forbiddenWords": ["Fake", "Profile", "Online", "Dating", "Identity"]
+    },
+    {
+      "id": "dsi_109",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Potluck",
+      "forbiddenWords": ["Dish", "Bring", "Dinner", "Party", "Share"]
+    },
+    {
+      "id": "dsi_110",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Layover",
+      "forbiddenWords": ["Airport", "Flight", "Wait", "Connect", "Plane"]
+    },
+    {
+      "id": "dsi_111",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Speed Dating",
+      "forbiddenWords": ["Bell", "Minutes", "Table", "Singles", "Rotate"]
+    },
+    {
+      "id": "dsi_112",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "FOMO",
+      "forbiddenWords": ["Fear", "Missing", "Out", "Party", "Social"]
+    },
+    {
+      "id": "dsi_113",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Escrow",
+      "forbiddenWords": ["House", "Money", "Closing", "Hold", "Buy"]
+    },
+    {
+      "id": "dsi_114",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Subtitles",
+      "forbiddenWords": ["Read", "Movie", "Bottom", "Foreign", "Words"]
+    },
+    {
+      "id": "dsi_115",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Silent Auction",
+      "forbiddenWords": ["Bid", "Charity", "Write", "Paper", "Highest"]
+    },
+    {
+      "id": "dsi_116",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Doomscrolling",
+      "forbiddenWords": ["Phone", "News", "Bed", "Bad", "Feed"]
+    },
+    {
+      "id": "dsi_117",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Warranty",
+      "forbiddenWords": ["Broken", "Replace", "Receipt", "Years", "Cover"]
+    },
+    {
+      "id": "dsi_118",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Carpool",
+      "forbiddenWords": ["Drive", "Lane", "Share", "Commute", "Work"]
+    },
+    {
+      "id": "dsi_119",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Stage Dive",
+      "forbiddenWords": ["Concert", "Jump", "Audience", "Singer", "Catch"]
+    },
+    {
+      "id": "dsi_120",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Humblebrag",
+      "forbiddenWords": ["Boast", "Modest", "Show", "Compliment", "Pretend"]
+    },
+    {
+      "id": "dsi_121",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Oxymoron",
+      "forbiddenWords": ["Opposite", "Jumbo", "Shrimp", "Words", "Contradict"]
+    },
+    {
+      "id": "dsi_122",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Gerrymandering",
+      "forbiddenWords": ["District", "Vote", "Map", "Lines", "Politics"]
+    },
+    {
+      "id": "dsi_123",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Butterfly Effect",
+      "forbiddenWords": ["Chaos", "Small", "Change", "Wings", "Hurricane"]
+    },
+    {
+      "id": "dsi_124",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Occam's Razor",
+      "forbiddenWords": ["Simple", "Explanation", "Theory", "Likely", "Shave"]
+    },
+    {
+      "id": "dsi_125",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Trojan Horse",
+      "forbiddenWords": ["Wood", "Greek", "Soldiers", "Trick", "Virus"]
+    },
+    {
+      "id": "dsi_126",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Sunk Cost",
+      "forbiddenWords": ["Fallacy", "Money", "Spent", "Quit", "Already"]
+    },
+    {
+      "id": "dsi_127",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Uncanny Valley",
+      "forbiddenWords": ["Robot", "Creepy", "Human", "Face", "Almost"]
+    },
+    {
+      "id": "dsi_128",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Soliloquy",
+      "forbiddenWords": ["Shakespeare", "Alone", "Speech", "Stage", "Hamlet"]
+    },
+    {
+      "id": "dsi_129",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Checkmate",
+      "forbiddenWords": ["Chess", "King", "Trap", "Win", "Game"]
+    },
+    {
+      "id": "dsi_130",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Monopoly",
+      "forbiddenWords": ["Company", "Competition", "Single", "Control", "Board"]
+    },
+    {
+      "id": "dsi_131",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Synesthesia",
+      "forbiddenWords": ["Senses", "Colors", "Hear", "Taste", "Brain"]
+    },
+    {
+      "id": "dsi_132",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Euphemism",
+      "forbiddenWords": ["Polite", "Word", "Harsh", "Indirect", "Phrase"]
+    },
+    {
+      "id": "dsi_133",
+      "tiers": ["adult_hard"],
+      "modifiers": ["action_twist"],
+      "targetWord": "Coup d'Etat",
+      "forbiddenWords": ["Overthrow", "Government", "Military", "Power", "Sudden"]
+    },
+    {
+      "id": "dsi_134",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Cognitive Dissonance",
+      "forbiddenWords": ["Belief", "Conflict", "Brain", "Contradict", "Uncomfortable"]
+    },
+    {
+      "id": "dsi_135",
+      "tiers": ["adult_hard"],
+      "modifiers": ["weird_wild"],
+      "targetWord": "Mandela Effect",
+      "forbiddenWords": ["Memory", "False", "Group", "Remember", "Wrong"]
+    },
+    {
+      "id": "dsi_136",
+      "tiers": ["adult_hard"],
+      "modifiers": ["classic"],
+      "targetWord": "Inflation",
+      "forbiddenWords": ["Prices", "Money", "Economy", "Rise", "Expensive"]
+    },
+    {
+      "id": "dsi_137",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Open Bar",
+      "forbiddenWords": ["Free", "Wedding", "Drinks", "Alcohol", "Bartender"]
+    },
+    {
+      "id": "dsi_138",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Situationship",
+      "forbiddenWords": ["Dating", "Label", "Casual", "Complicated", "Exclusive"]
+    },
+    {
+      "id": "dsi_139",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Beer Goggles",
+      "forbiddenWords": ["Drunk", "Attractive", "Bar", "See", "Alcohol"]
+    },
+    {
+      "id": "dsi_140",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Love Bombing",
+      "forbiddenWords": ["Gifts", "Attention", "Fast", "Manipulate", "Romance"]
+    },
+    {
+      "id": "dsi_141",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Irish Goodbye",
+      "forbiddenWords": ["Leave", "Party", "Quiet", "Sneak", "Bye"]
+    },
+    {
+      "id": "dsi_142",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Booty Call",
+      "forbiddenWords": ["Late", "Text", "Night", "Come", "Over"]
+    },
+    {
+      "id": "dsi_143",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Hair of the Dog",
+      "forbiddenWords": ["Hangover", "Morning", "Drink", "Cure", "Mimosa"]
+    },
+    {
+      "id": "dsi_144",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Rebound",
+      "forbiddenWords": ["Breakup", "Ex", "Next", "Bounce", "Date"]
+    },
+    {
+      "id": "dsi_145",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Friend Zone",
+      "forbiddenWords": ["Crush", "Just", "Romance", "Reject", "Stuck"]
+    },
+    {
+      "id": "dsi_146",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Third Wheel",
+      "forbiddenWords": ["Couple", "Awkward", "Extra", "Date", "Single"]
+    },
+    {
+      "id": "dsi_147",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Pre-Game",
+      "forbiddenWords": ["Before", "Drink", "Party", "Bar", "House"]
+    },
+    {
+      "id": "dsi_148",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Hall Pass",
+      "forbiddenWords": ["Celebrity", "Cheat", "Permission", "Spouse", "Free"]
+    },
+    {
+      "id": "dsi_149",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Drunk Text",
+      "forbiddenWords": ["Ex", "Phone", "Message", "Night", "Regret"]
+    },
+    {
+      "id": "dsi_150",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Bottomless Brunch",
+      "forbiddenWords": ["Mimosa", "Sunday", "Unlimited", "Eggs", "Champagne"]
+    },
+    {
+      "id": "dsi_151",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Breadcrumbing",
+      "forbiddenWords": ["Lead", "Text", "Flirt", "Interest", "String"]
+    },
+    {
+      "id": "dsi_152",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Liquid Courage",
+      "forbiddenWords": ["Brave", "Alcohol", "Drink", "Shy", "Shots"]
+    },
+    {
+      "id": "dsi_153",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Red Flag",
+      "forbiddenWords": ["Warning", "Dating", "Bad", "Sign", "Run"]
+    },
+    {
+      "id": "dsi_154",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Sugar Daddy",
+      "forbiddenWords": ["Rich", "Older", "Money", "Gifts", "Spoil"]
+    },
+    {
+      "id": "dsi_155",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "Bachelorette Party",
+      "forbiddenWords": ["Bride", "Wedding", "Vegas", "Girls", "Sash"]
+    },
+    {
+      "id": "dsi_156",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "targetWord": "One Night Stand",
+      "forbiddenWords": ["Stranger", "Morning", "Fling", "Hookup", "Leave"]
     }
   ]
 }
