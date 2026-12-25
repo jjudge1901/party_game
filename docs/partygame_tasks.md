@@ -5,7 +5,7 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-21
+updated: 2026-12-25
 spec:    docs/partygame_spec.md
 ---
 
@@ -37,6 +37,15 @@ spec:    docs/partygame_spec.md
   - [x] **A7.1 (Batch 1 — Blockers & Critical Nav/Lobby):** Fixed `B01` (live `Split Decision` blank Host TV soft-lock), `B02` (2-room cap lockout + Host Close/Rejoin/Switch-Game UI), `B03` (`Buzzer Blitz` Entrance Floor dead click + Floor toast visibility), `B04` (`/demo` bot join rate-limit & stale error state), `B06` (signed-in Host Setup 300px grid collapse), `B07` (`Buzzer Blitz` Lobby `"SPLIT DECISION"` header), `B08` (per-game Operator Settings Sidebar), and `B11` (Wedge Wars `← FLOOR` nav + `853px` overlap + `/` arcade link).
   - [x] **A7.2 (Batch 2 — Visual, `/demo`, Car Mode, Wedge Wars, & Active-Play UX):** Fixed `B05` (clean-plate `entrance_style_b.webp`, hitboxes, Wave 2/3 quick jumps), `B09` (real `Split Decision` Final Round `JJ 2×` bonus multiplier), `B10` (`/demo` Reveal vertical overflow & non-overlapping `INSPECTOR`), `B12` (Wedge Wars `html[data-theme]`/`data-lite` toggles + `aria-pressed`), `B13` (`Don't Say It!` offscreen turn buttons + stale `JJ 2×` banner), `B14` (Car Mode unauthenticated `401` sync POST), `B15` (Car Mode rebrand, mobile Trivia overflow, wrong-answer tile feedback, active seat), and `B16`–`B28` (P2 UX/sync bugs).
   - [x] **A7.3 (Batch 3 — Polish & Accessibility):** Fixed `B29`–`B38` (nav height/touch targets, centered desktop setup cards, mobile Host card order, High Scores spacing/ties, `Don't Say It!` team standings, default avatar rotation, single `<main>` landmark).
+- [~] **A8 [ADDED · 2026-12-25]** — Feature/Content | **Zero-Token Offline Play & Hybrid A + B Q&A Bank Expansion** (target `~120–150+` quality items per `/arcade` pack, `10–12` Buzzer Blitz boards, `~500+` Wedge Wars bank questions; `verify_packs.js`, `generate_packs.js --mode status`, and `npm test` on every slice):
+  - [x] **A8.1 (Slice 1 — Wedge Wars Offline Bank Only Mode)** (`f1bd06f`) — Default Host Lobby to `📚 Offline`, add `WEDGE_WARS_OFFLINE_ONLY` env guard + `/api/server-info` lock, and bypass all live LLM calls (round generation, Free-Text judging, Final Wager) in `server/questionGenerator.js`, `server/gameManager.js` (`2,395 / 2,400` lines), and `server/finalWager.js`. *(Verified `342/342` `npm test`, `verify_packs.js` `0` errors.)*
+  - [ ] **A8.2 (Slice 2 — Harden Content-Pack Generator CLI):** Upgrade `scripts/generate_packs.js` & `scripts/pack_catalog.js` with anti-duplicate avoid-list injection in `buildLlmPrompt()`, stronger normalized dedup, per-item validation (don't discard full batch on 1 bad item), configurable model/thinking budget (stop forcing `thinkingBudget: 0` on factual trivia/Jeopardy), Jeopardy `"id": "c1"` `schemaHint` fix, `(tier × modifier)` batch mode, and `data/triviaBank.json` (`mc`, `blitz`, `freeText`, `switchagories`) support + tests.
+  - [ ] **A8.3 (Slice 3 — Option A Direct Curation: `Out of Context`):** Expand `data/fillInBlankPack.json` from `26` prompts / `92` responses to `~80+` prompts / `~220+` responses with sharp, non-cliché humor and strict youth `spicy_18` isolation.
+  - [ ] **A8.4 (Slice 4 — Option A Direct Curation: `Split Decision`):** Expand `data/wouldYouRatherPack.json` from `36` to `~140+` debate-worthy prompts across all 4 tiers × 4 modifiers.
+  - [ ] **A8.5 (Slice 5 — Option A Direct Curation: `Buzzer Blitz`):** Expand `data/jeopardyPack.json` from `3` boards (`60` clues) to `10–12` cohesive themed boards (`200–240` clues) with globally unique clue IDs and balanced tier coverage.
+  - [ ] **A8.6 (Slice 6 — Option B Bulk CLI + Audit: `Don't Say It!`):** Bulk-generate `data/tabooPack.json` via upgraded `scripts/generate_packs.js --mode llm` from `36` to `~150+` cards across all 4 tiers × modifiers and spot-check forbidden-word quality.
+  - [ ] **A8.7 (Slice 7 — Option B Bulk CLI + Audit: `Car Mode Trivia`):** Bulk-generate `data/triviaPack.json` from `24` to `~150+` questions balanced across all 4 tiers × 6 categories and spot-check answers, hints, and `acceptableAnswers`.
+  - [ ] **A8.8 (Slice 8 — Option B Bulk CLI + Audit: `Wedge Wars`):** Expand `data/triviaBank.json` from `239` to `~500+` questions (CLI bulk-fill for `mc`, `blitz`, `freeText`, `switchagories`; manually audited additions for `closeCall`, `grabBag`, and `finalWager`).
 
 ## Parked Ideas
 - [2026-12-19] | P2 | Research/UI | Technical teardown & study of `https://felixrieseberg.com/` (and his write-up *"Made by mechanical means"*: AI-scripted headless Blender Python rendering + WebGL/camera-swoop navigation, live CRT/Teletext screens, cursor parallax, ambient audio, and `?reading=1` LO-FI fallback) — understand how it is built and evaluate a future post-Wave-1 3D entrance upgrade for **Double J's Arcade** Style A.
