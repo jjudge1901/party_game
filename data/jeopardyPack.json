@@ -160,6 +160,483 @@
           ]
         }
       ]
+    },
+    {
+      "id": "jep_family_002",
+      "title": "Junior Explorers Club",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "Dinosaur World",
+          "clues": [
+            { "id": "jf2_d1", "value": 100, "clue": "Known as the 'tyrant lizard king', this giant meat-eating dinosaur had tiny arms and huge teeth.", "answer": "Tyrannosaurus rex", "acceptableAnswers": ["T-Rex", "T. rex", "Tyrannosaurus rex", "Tyrannosaurus"], "hint1": "Often shortened to two letters with a dash.", "hint2": "T-___." },
+            { "id": "jf2_d2", "value": 200, "clue": "This plant-eating dinosaur had a bony frill around its neck and three sharp horns on its face.", "answer": "Triceratops", "acceptableAnswers": ["Triceratops"], "hint1": "The prefix 'tri-' means three.", "hint2": "Starts with T-R-I." },
+            { "id": "jf2_d3", "value": 300, "clue": "This armored dinosaur had two rows of large bony plates along its back and four spikes on its tail.", "answer": "Stegosaurus", "acceptableAnswers": ["Stegosaurus"], "hint1": "Its name means 'roofed lizard'.", "hint2": "Starts with S-T-E-G." },
+            { "id": "jf2_d4", "value": 400, "clue": "Scientists who dig up and study dinosaur fossils are called by this 14-letter job title.", "answer": "Paleontologist", "acceptableAnswers": ["Paleontologist", "Paleontologists"], "hint1": "Ross Geller had this job on 'Friends', and Alan Grant had it in 'Jurassic Park'.", "hint2": "Starts with P-A-L-E-O." }
+          ]
+        },
+        {
+          "name": "Ocean Friends",
+          "clues": [
+            { "id": "jf2_o1", "value": 100, "clue": "This clever sea creature has eight flexible arms covered in suction cups and squirts ink to escape.", "answer": "Octopus", "acceptableAnswers": ["Octopus"], "hint1": "The prefix 'octo-' means eight.", "hint2": "Starts with O-C-T." },
+            { "id": "jf2_o2", "value": 200, "clue": "This largest animal ever to live on Earth is a marine mammal that can grow over 90 feet long.", "answer": "Blue Whale", "acceptableAnswers": ["Blue Whale", "Whale"], "hint1": "Its name includes the color of the ocean sky.", "hint2": "___ Whale." },
+            { "id": "jf2_o3", "value": 300, "isDailyDouble": true, "clue": "Unlike most animals, the male of this tiny upright fish carries the fertilized eggs in a belly pouch.", "answer": "Seahorse", "acceptableAnswers": ["Seahorse", "Sea Horse"], "hint1": "Its head looks like a tiny farm animal you can ride.", "hint2": "Sea + horse." },
+            { "id": "jf2_o4", "value": 400, "clue": "These bright orange-and-white striped fish live safely among the stinging tentacles of sea anemones.", "answer": "Clownfish", "acceptableAnswers": ["Clownfish", "Clown Fish"], "hint1": "Nemo and Marlin are this kind of fish.", "hint2": "Named after a funny circus performer." }
+          ]
+        },
+        {
+          "name": "Fairy Tales",
+          "clues": [
+            { "id": "jf2_t1", "value": 100, "clue": "This fairy-tale princess left behind a single glass slipper when she rushed home at midnight.", "answer": "Cinderella", "acceptableAnswers": ["Cinderella"], "hint1": "Her pumpkin turned into a royal carriage.", "hint2": "Starts with C-I-N." },
+            { "id": "jf2_t2", "value": 200, "clue": "In 'The Three Little Pigs', the Big Bad Wolf could not blow down the house built out of this sturdy material.", "answer": "Bricks", "acceptableAnswers": ["Bricks", "Brick"], "hint1": "The first two houses were made of straw and sticks.", "hint2": "Red clay blocks stacked with mortar." },
+            { "id": "jf2_t3", "value": 300, "clue": "This puppet carved by Geppetto had a wooden nose that grew longer every time he told a lie.", "answer": "Pinocchio", "acceptableAnswers": ["Pinocchio"], "hint1": "Jiminy Cricket acted as his conscience.", "hint2": "Starts with P-I-N." },
+            { "id": "jf2_t4", "value": 400, "clue": "In 'Jack and the Beanstalk', Jack traded the family cow for a handful of these magical items.", "answer": "Magic Beans", "acceptableAnswers": ["Magic Beans", "Beans"], "hint1": "They grew overnight all the way up into the clouds.", "hint2": "Magic ___." }
+          ]
+        },
+        {
+          "name": "Weather Watch",
+          "clues": [
+            { "id": "jf2_w1", "value": 100, "clue": "When sunlight shines through falling raindrops, it bends into a colorful arc in the sky called this.", "answer": "Rainbow", "acceptableAnswers": ["Rainbow", "A rainbow"], "hint1": "ROYGBIV lists its seven classic colors.", "hint2": "Rain + bow." },
+            { "id": "jf2_w2", "value": 200, "clue": "Every single one of these frozen winter crystals falling from clouds has six symmetrical sides.", "answer": "Snowflake", "acceptableAnswers": ["Snowflake", "Snowflakes"], "hint1": "People love cutting paper versions of these in winter.", "hint2": "Snow + flake." },
+            { "id": "jf2_w3", "value": 300, "clue": "This booming sound follows a flash of lightning because the bolt heats the air super fast.", "answer": "Thunder", "acceptableAnswers": ["Thunder"], "hint1": "You can count seconds between lightning and this sound.", "hint2": "Starts with T-H-U." },
+            { "id": "jf2_w4", "value": 400, "clue": "Meteorologists use this glass-or-digital instrument to measure how hot or cold the air is.", "answer": "Thermometer", "acceptableAnswers": ["Thermometer"], "hint1": "'Thermo-' means heat.", "hint2": "Also used when you have a fever." }
+          ]
+        },
+        {
+          "name": "Sweet Treats",
+          "clues": [
+            { "id": "jf2_s1", "value": 100, "clue": "This spun-sugar carnival treat looks like a fluffy pink or blue cloud on a paper cone.", "answer": "Cotton Candy", "acceptableAnswers": ["Cotton Candy", "Fairy Floss"], "hint1": "It melts the instant it touches your tongue.", "hint2": "___ Candy." },
+            { "id": "jf2_s2", "value": 200, "clue": "This classic chocolate sandwich cookie has sweet white creme in the middle and is famous for twisting and dunking.", "answer": "Oreo", "acceptableAnswers": ["Oreo", "Oreos"], "hint1": "Twist, lick, dunk!", "hint2": "Four letters, starts and ends with O." },
+            { "id": "jf2_s3", "value": 300, "clue": "Honeybees collect flower nectar and turn it into this golden syrup that never spoils.", "answer": "Honey", "acceptableAnswers": ["Honey"], "hint1": "Winnie the Pooh's favorite snack.", "hint2": "Rhymes with sunny." },
+            { "id": "jf2_s4", "value": 400, "clue": "Chocolate comes from the roasted beans of this tropical tree.", "answer": "Cacao", "acceptableAnswers": ["Cacao", "Cocoa", "Cacao Tree", "Cocoa Tree"], "hint1": "Hot ___ is named after it.", "hint2": "Starts with C-A-C or C-O-C." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_family_003",
+      "title": "Saturday Morning Funhouse",
+      "tiers": ["family_k5", "family_5_12"],
+      "modifiers": ["weird_wild", "classic"],
+      "categories": [
+        {
+          "name": "Superheroes",
+          "clues": [
+            { "id": "jf3_h1", "value": 100, "clue": "Bitten by a radioactive arachnid, Peter Parker swings across New York City as this hero.", "answer": "Spider-Man", "acceptableAnswers": ["Spider-Man", "Spiderman", "Spider Man"], "hint1": "His motto is 'With great power comes great responsibility.'", "hint2": "Shoots webs from his wrists." },
+            { "id": "jf3_h2", "value": 200, "clue": "This caped hero protects Gotham City using gadgets from his utility belt and drives the Batmobile.", "answer": "Batman", "acceptableAnswers": ["Batman", "Bruce Wayne"], "hint1": "His secret identity is Bruce Wayne.", "hint2": "Named after a nocturnal flying mammal." },
+            { "id": "jf3_h3", "value": 300, "clue": "This superhero from the planet Krypton loses his powers around glowing green Kryptonite.", "answer": "Superman", "acceptableAnswers": ["Superman", "Clark Kent"], "hint1": "He wears a big red 'S' on his chest.", "hint2": "Faster than a speeding bullet." },
+            { "id": "jf3_h4", "value": 400, "clue": "Princess Diana of Themyscira fights for justice with her golden Lasso of Truth as this DC hero.", "answer": "Wonder Woman", "acceptableAnswers": ["Wonder Woman"], "hint1": "She deflects attacks with her silver bracelets.", "hint2": "___ Woman." }
+          ]
+        },
+        {
+          "name": "Around the Farm",
+          "clues": [
+            { "id": "jf3_f1", "value": 100, "clue": "A baby sheep is called by this four-letter name, just like Mary's famous pet in the nursery rhyme.", "answer": "Lamb", "acceptableAnswers": ["Lamb", "A lamb"], "hint1": "Its fleece was white as snow.", "hint2": "Starts with L and has a silent B." },
+            { "id": "jf3_f2", "value": 200, "clue": "This powerful farm vehicle with huge grooved back tires pulls plows and trailers across fields.", "answer": "Tractor", "acceptableAnswers": ["Tractor"], "hint1": "Famous green ones are made by John Deere.", "hint2": "Starts with T-R-A-C." },
+            { "id": "jf3_f3", "value": 300, "clue": "Farmers stuff old clothes with straw and stand this figure in a field to keep birds away from crops.", "answer": "Scarecrow", "acceptableAnswers": ["Scarecrow", "Scare crow"], "hint1": "One joined Dorothy on the Yellow Brick Road.", "hint2": "Scare + crow." },
+            { "id": "jf3_f4", "value": 400, "clue": "These tall cylindrical towers next to barns store grain and feed for farm animals.", "answer": "Silos", "acceptableAnswers": ["Silo", "Silos"], "hint1": "Four letters, starts with S.", "hint2": "Rhymes with 'high-low'." }
+          ]
+        },
+        {
+          "name": "Cool Inventions",
+          "clues": [
+            { "id": "jf3_i1", "value": 100, "clue": "In 1903, Orville and Wilbur Wright made the first powered flight of this machine at Kitty Hawk.", "answer": "Airplane", "acceptableAnswers": ["Airplane", "Plane", "Aeroplane"], "hint1": "It has wings and a propeller.", "hint2": "Air + plane." },
+            { "id": "jf3_i2", "value": 200, "clue": "Alexander Graham Bell shouted 'Mr. Watson, come here!' through the very first working one of these devices.", "answer": "Telephone", "acceptableAnswers": ["Telephone", "Phone"], "hint1": "Today almost everyone carries a smart version in their pocket.", "hint2": "Tele + phone." },
+            { "id": "jf3_i3", "value": 300, "isDailyDouble": true, "clue": "Swiss engineer George de Mestral invented this hook-and-loop shoe fastener after burrs stuck to his dog's fur.", "answer": "Velcro", "acceptableAnswers": ["Velcro"], "hint1": "It makes a loud ripping sound when you open it.", "hint2": "Starts with V-E-L." },
+            { "id": "jf3_i4", "value": 400, "clue": "In 1905, 11-year-old Frank Epperson accidentally invented this frozen treat by leaving soda and a stirring stick outside overnight.", "answer": "Popsicle", "acceptableAnswers": ["Popsicle", "Ice Pop"], "hint1": "It is flavored ice frozen onto a wooden stick.", "hint2": "Starts with P-O-P." }
+          ]
+        },
+        {
+          "name": "Musical Sounds",
+          "clues": [
+            { "id": "jf3_m1", "value": 100, "clue": "A standard full-size version of this black-and-white keyboard instrument has 88 keys.", "answer": "Piano", "acceptableAnswers": ["Piano", "Grand Piano"], "hint1": "You sit on a bench and play it with both hands.", "hint2": "Five letters, starts with P." },
+            { "id": "jf3_m2", "value": 200, "clue": "This percussion instrument made of colorful wooden or metal bars is played with two small mallets.", "answer": "Xylophone", "acceptableAnswers": ["Xylophone"], "hint1": "It is the most famous word for the letter X in alphabet books.", "hint2": "Starts with X-Y-L." },
+            { "id": "jf3_m3", "value": 300, "clue": "This small four-stringed guitar-like instrument is strongly associated with the islands of Hawaii.", "answer": "Ukulele", "acceptableAnswers": ["Ukulele", "Ukelele"], "hint1": "Its name means 'jumping flea' in Hawaiian.", "hint2": "Starts with U-K-U." },
+            { "id": "jf3_m4", "value": 400, "clue": "Unlike a trumpet with valves, you change notes on this brass instrument by sliding a long U-shaped tube in and out.", "answer": "Trombone", "acceptableAnswers": ["Trombone", "Slide Trombone"], "hint1": "Famous for the silly 'wah-wah-waaah' sad sound effect.", "hint2": "Starts with T-R-O-M." }
+          ]
+        },
+        {
+          "name": "Colors & Shapes",
+          "clues": [
+            { "id": "jf3_c1", "value": 100, "clue": "Mixing blue paint and yellow paint together creates this leafy color.", "answer": "Green", "acceptableAnswers": ["Green"], "hint1": "The color of grass and frogs.", "hint2": "Five letters, starts with G." },
+            { "id": "jf3_c2", "value": 200, "clue": "A standard red stop sign on the street has eight equal sides, making it this geometric shape.", "answer": "Octagon", "acceptableAnswers": ["Octagon"], "hint1": "Shares its 'oct-' prefix with octopus.", "hint2": "Octa + gon." },
+            { "id": "jf3_c3", "value": 300, "clue": "Honeybees build their wax honeycombs out of perfectly repeating six-sided shapes called these.", "answer": "Hexagons", "acceptableAnswers": ["Hexagon", "Hexagons"], "hint1": "The prefix 'hexa-' means six.", "hint2": "Starts with H-E-X." },
+            { "id": "jf3_c4", "value": 400, "clue": "A 3D ball shape, like a basketball or planet Earth, is called by this six-letter geometry term.", "answer": "Sphere", "acceptableAnswers": ["Sphere", "A sphere"], "hint1": "Half of one is called a hemisphere.", "hint2": "Starts with S-P-H." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_mid_001",
+      "title": "Arcade & Pop Culture Jam",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "Video Games",
+          "clues": [
+            { "id": "jm1_v1", "value": 100, "clue": "In this best-selling sandbox game, players punch trees, mine diamonds, and dodge exploding green Creepers.", "answer": "Minecraft", "acceptableAnswers": ["Minecraft"], "hint1": "Everything in the world is made of blocky cubes.", "hint2": "Mine + craft." },
+            { "id": "jm1_v2", "value": 200, "clue": "This yellow arcade icon chomps power pellets through a neon maze while escaping Blinky, Pinky, Inky, and Clyde.", "answer": "Pac-Man", "acceptableAnswers": ["Pac-Man", "Pacman", "Pac Man"], "hint1": "Released by Namco in 1980.", "hint2": "Shaped like a pizza with one slice missing." },
+            { "id": "jm1_v3", "value": 300, "clue": "In 'The Legend of Zelda', you do not play as Princess Zelda — you play as this green-tunic hero.", "answer": "Link", "acceptableAnswers": ["Link"], "hint1": "He wields the Master Sword in Hyrule.", "hint2": "Four letters, also means a chain ring or web URL." },
+            { "id": "jm1_v4", "value": 400, "clue": "Russian software engineer Alexey Pajitnov created this falling-tetromino puzzle game in 1984.", "answer": "Tetris", "acceptableAnswers": ["Tetris"], "hint1": "Clearing four lines at once with the long I-piece shares the game's name.", "hint2": "Starts with T-E-T." }
+          ]
+        },
+        {
+          "name": "Mythology",
+          "clues": [
+            { "id": "jm1_m1", "value": 100, "clue": "In Greek mythology, this king of the gods ruled from Mount Olympus and hurled thunderbolts.", "answer": "Zeus", "acceptableAnswers": ["Zeus"], "hint1": "His Roman counterpart is Jupiter.", "hint2": "Four letters, starts with Z." },
+            { "id": "jm1_m2", "value": 200, "clue": "This Norse god of thunder swings a magical hammer named Mjolnir.", "answer": "Thor", "acceptableAnswers": ["Thor"], "hint1": "Thursday is named after him.", "hint2": "Also a founding Marvel Avenger." },
+            { "id": "jm1_m3", "value": 300, "isDailyDouble": true, "clue": "In Greek myth, looking directly at this snake-haired Gorgon turned anyone immediately into stone.", "answer": "Medusa", "acceptableAnswers": ["Medusa"], "hint1": "Perseus used a polished shield as a mirror to defeat her.", "hint2": "Starts with M-E-D." },
+            { "id": "jm1_m4", "value": 400, "clue": "This winged white horse of Greek mythology sprang forth when Medusa was defeated and helped Bellerophon battle the Chimera.", "answer": "Pegasus", "acceptableAnswers": ["Pegasus"], "hint1": "Hercules rides a playful version of him in the Disney movie.", "hint2": "Starts with P-E-G." }
+          ]
+        },
+        {
+          "name": "US States",
+          "clues": [
+            { "id": "jm1_u1", "value": 100, "clue": "Nicknamed the 'Sunshine State', this peninsula is home to the Everglades and Kennedy Space Center.", "answer": "Florida", "acceptableAnswers": ["Florida"], "hint1": "Its capital is Tallahassee.", "hint2": "Starts with F-L-O." },
+            { "id": "jm1_u2", "value": 200, "clue": "This largest US state by land area was purchased from Russia in 1867 for $7.2 million.", "answer": "Alaska", "acceptableAnswers": ["Alaska"], "hint1": "Home to Denali, North America's tallest mountain.", "hint2": "Nicknamed 'The Last Frontier'." },
+            { "id": "jm1_u3", "value": 300, "clue": "Nicknamed the 'Lone Star State', its capital is Austin rather than its largest city Houston.", "answer": "Texas", "acceptableAnswers": ["Texas"], "hint1": "The second-largest US state by area and population.", "hint2": "Five letters, starts with T." },
+            { "id": "jm1_u4", "value": 400, "clue": "This smallest US state by area sits in New England with Providence as its capital.", "answer": "Rhode Island", "acceptableAnswers": ["Rhode Island"], "hint1": "Despite its name, most of it is on the mainland.", "hint2": "Nicknamed 'The Ocean State'." }
+          ]
+        },
+        {
+          "name": "Book Series",
+          "clues": [
+            { "id": "jm1_b1", "value": 100, "clue": "In the Harry Potter series, students board the Hogwarts Express at this hidden platform in King's Cross Station.", "answer": "Platform 9 3/4", "acceptableAnswers": ["9 3/4", "Platform 9 3/4", "Nine and Three Quarters", "Platform Nine and Three Quarters"], "hint1": "It sits between platforms 9 and 10.", "hint2": "Nine and three-___." },
+            { "id": "jm1_b2", "value": 200, "clue": "In Rick Riordan's series, Percy Jackson discovers that his father is this Greek god of the sea.", "answer": "Poseidon", "acceptableAnswers": ["Poseidon"], "hint1": "He carries a three-pronged trident.", "hint2": "Starts with P-O-S." },
+            { "id": "jm1_b3", "value": 300, "clue": "In 'The Chronicles of Narnia', Lucy discovers the snowy magical land by stepping through the back of this piece of furniture.", "answer": "Wardrobe", "acceptableAnswers": ["Wardrobe", "The Wardrobe", "A Wardrobe"], "hint1": "Named right in the title alongside the Lion and the Witch.", "hint2": "A tall wooden closet for coats." },
+            { "id": "jm1_b4", "value": 400, "clue": "Suzanne Collins wrote 'The Hunger Games', in which Katniss Everdeen volunteers from this coal-mining district.", "answer": "District 12", "acceptableAnswers": ["District 12", "12", "Twelve"], "hint1": "It is the poorest and highest-numbered of the twelve districts of Panem.", "hint2": "A dozen." }
+          ]
+        },
+        {
+          "name": "Kitchen Science",
+          "clues": [
+            { "id": "jm1_k1", "value": 100, "clue": "At standard sea-level pressure, pure water boils at 100 degrees Celsius or this temperature in Fahrenheit.", "answer": "212 degrees Fahrenheit", "acceptableAnswers": ["212", "212 F", "212 degrees", "212 degrees Fahrenheit"], "hint1": "Water freezes at 32 degrees Fahrenheit.", "hint2": "Just over 200 — two-one-two." },
+            { "id": "jm1_k2", "value": 200, "clue": "Mixing vinegar with this white kitchen powder creates a fizzy eruption of carbon dioxide gas.", "answer": "Baking Soda", "acceptableAnswers": ["Baking Soda", "Sodium Bicarbonate"], "hint1": "Often kept in an orange box in the fridge to absorb odors.", "hint2": "Baking ___." },
+            { "id": "jm1_k3", "value": 300, "clue": "This single-celled fungus eats sugar in bread dough and releases gas bubbles that make loaves rise.", "answer": "Yeast", "acceptableAnswers": ["Yeast"], "hint1": "Pizza dough and cinnamon rolls need it to get fluffy.", "hint2": "Five letters, starts with Y." },
+            { "id": "jm1_k4", "value": 400, "clue": "Ordinary table salt is a crystal made of sodium bonded with this halogen element.", "answer": "Chlorine", "acceptableAnswers": ["Chlorine", "Cl", "Chloride"], "hint1": "Chemical formula NaCl.", "hint2": "Also used to keep swimming pools clean." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_mid_002",
+      "title": "Planet Earth Expedition",
+      "tiers": ["family_5_12", "adult_standard"],
+      "modifiers": ["classic", "weird_wild"],
+      "categories": [
+        {
+          "name": "Famous Rivers",
+          "clues": [
+            { "id": "jm2_r1", "value": 100, "clue": "Flowing northward through Egypt into the Mediterranean Sea, this river sustained ancient pharaohs.", "answer": "Nile River", "acceptableAnswers": ["Nile", "The Nile", "Nile River"], "hint1": "Its delta fans out near Cairo.", "hint2": "Four letters, starts with N." },
+            { "id": "jm2_r2", "value": 200, "clue": "Carrying more water by volume than any other river on Earth, it winds through South America's largest rainforest.", "answer": "Amazon River", "acceptableAnswers": ["Amazon", "The Amazon", "Amazon River"], "hint1": "Shares its name with a giant online shopping company.", "hint2": "Flows mostly through Brazil." },
+            { "id": "jm2_r3", "value": 300, "clue": "This major British river flows right past the Houses of Parliament and Tower Bridge in London.", "answer": "River Thames", "acceptableAnswers": ["Thames", "The Thames", "River Thames"], "hint1": "Pronounced 'TEMZ', despite its spelling.", "hint2": "Starts with T-H-A." },
+            { "id": "jm2_r4", "value": 400, "clue": "Over millions of years, this river carved out Arizona's mile-deep Grand Canyon.", "answer": "Colorado River", "acceptableAnswers": ["Colorado", "Colorado River", "The Colorado"], "hint1": "Named after a Rocky Mountain state.", "hint2": "Starts with C-O-L." }
+          ]
+        },
+        {
+          "name": "Human Body",
+          "clues": [
+            { "id": "jm2_h1", "value": 100, "clue": "This largest organ of the human body wraps around your entire outside and protects you from germs.", "answer": "Skin", "acceptableAnswers": ["Skin", "The Skin"], "hint1": "It is not inside your body at all.", "hint2": "Four letters, starts with S." },
+            { "id": "jm2_h2", "value": 200, "clue": "Located in your upper thigh, this is the longest and strongest bone in the human skeleton.", "answer": "Femur", "acceptableAnswers": ["Femur", "Thigh bone", "Thighbone"], "hint1": "Connects your hip to your knee.", "hint2": "Five letters, starts with F." },
+            { "id": "jm2_h3", "value": 300, "clue": "A healthy human heart has this many hollow chambers — two upper atria and two lower ventricles.", "answer": "Four", "acceptableAnswers": ["4", "Four"], "hint1": "Two on the left side and two on the right side.", "hint2": "2 + 2." },
+            { "id": "jm2_h4", "value": 400, "isDailyDouble": true, "clue": "Located inside the middle ear, the stapes (or stirrup) holds the record as the smallest one of these in the body.", "answer": "Bone", "acceptableAnswers": ["Bone", "Human Bone"], "hint1": "An adult skeleton has 206 of them.", "hint2": "Rhymes with cone." }
+          ]
+        },
+        {
+          "name": "Olympic Moments",
+          "clues": [
+            { "id": "jm2_o1", "value": 100, "clue": "The five interlocking Olympic rings represent the inhabited continents and include blue, yellow, black, green, and this color.", "answer": "Red", "acceptableAnswers": ["Red"], "hint1": "The color of a stop sign or strawberry.", "hint2": "Three letters, starts with R." },
+            { "id": "jm2_o2", "value": 200, "clue": "The very first modern Olympic Games were held in 1896 in this historic Greek capital.", "answer": "Athens", "acceptableAnswers": ["Athens"], "hint1": "Home to the Acropolis and Parthenon.", "hint2": "Named after the goddess Athena." },
+            { "id": "jm2_o3", "value": 300, "clue": "This American gymnast has won 11 Olympic medals — including 7 golds — and has five skills named after her.", "answer": "Simone Biles", "acceptableAnswers": ["Simone Biles", "Biles"], "hint1": "Widely called the greatest gymnast in history.", "hint2": "Last name Biles." },
+            { "id": "jm2_o4", "value": 400, "clue": "Named after an ancient Greek battlefield, this grueling Olympic footrace covers 26.2 miles.", "answer": "Marathon", "acceptableAnswers": ["Marathon", "The Marathon"], "hint1": "Also used for binge-watching a whole TV series in one weekend.", "hint2": "Starts with M-A-R." }
+          ]
+        },
+        {
+          "name": "Animal Records",
+          "clues": [
+            { "id": "jm2_a1", "value": 100, "clue": "This towering African mammal can reach 18 feet tall and has the same number of neck bones as a human: seven.", "answer": "Giraffe", "acceptableAnswers": ["Giraffe"], "hint1": "It uses a long purple tongue to pluck leaves from treetops.", "hint2": "Starts with G-I-R." },
+            { "id": "jm2_a2", "value": 200, "clue": "This tiny bird is the only one able to fly smoothly backwards and hover in midair.", "answer": "Hummingbird", "acceptableAnswers": ["Hummingbird", "Humming Bird"], "hint1": "Named for the buzzing sound its rapid wings make.", "hint2": "Humming + bird." },
+            { "id": "jm2_a3", "value": 300, "clue": "Reaching dive speeds over 200 miles per hour, this bird of prey is the fastest animal on Earth.", "answer": "Peregrine Falcon", "acceptableAnswers": ["Peregrine Falcon", "Falcon"], "hint1": "It nests on both rocky cliffs and big-city skyscrapers.", "hint2": "Peregrine ___." },
+            { "id": "jm2_a4", "value": 400, "clue": "This egg-laying Australian mammal has a duck-like bill, webbed feet, and a flat beaver-like tail.", "answer": "Platypus", "acceptableAnswers": ["Platypus", "Duck-billed Platypus"], "hint1": "Perry from 'Phineas and Ferb' is one.", "hint2": "Starts with P-L-A-T." }
+          ]
+        },
+        {
+          "name": "Space Missions",
+          "clues": [
+            { "id": "jm2_s1", "value": 100, "clue": "Launched in 1990, this famous NASA space telescope orbited Earth capturing iconic deep-space photos for over three decades.", "answer": "Hubble Space Telescope", "acceptableAnswers": ["Hubble", "Hubble Telescope", "Hubble Space Telescope"], "hint1": "Named after astronomer Edwin ___.", "hint2": "Rhymes with bubble." },
+            { "id": "jm2_s2", "value": 200, "clue": "In 1957, the Soviet Union kicked off the Space Age by launching this beach-ball-sized first artificial satellite.", "answer": "Sputnik", "acceptableAnswers": ["Sputnik", "Sputnik 1"], "hint1": "Its Russian name means 'fellow traveler'.", "hint2": "Starts with S-P-U-T." },
+            { "id": "jm2_s3", "value": 300, "clue": "In 2021, NASA landed the Perseverance rover on this dusty red planet alongside the tiny Ingenuity helicopter.", "answer": "Mars", "acceptableAnswers": ["Mars"], "hint1": "Fourth planet from the Sun.", "hint2": "Named after the Roman god of war." },
+            { "id": "jm2_s4", "value": 400, "clue": "Launched in 1977 carrying a Golden Record of Earth's sounds, this NASA spacecraft became the first human-made object to enter interstellar space.", "answer": "Voyager 1", "acceptableAnswers": ["Voyager 1", "Voyager"], "hint1": "Its twin probe is numbered 2.", "hint2": "Starts with V-O-Y." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_adult_002",
+      "title": "Pop Culture & Music Night",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "weird_wild"],
+      "categories": [
+        {
+          "name": "90s & 2000s Hits",
+          "clues": [
+            { "id": "ja2_m1", "value": 100, "clue": "This Seattle grunge band launched alternative rock into the mainstream with 1991's 'Smells Like Teen Spirit'.", "answer": "Nirvana", "acceptableAnswers": ["Nirvana"], "hint1": "Fronted by Kurt Cobain with Dave Grohl on drums.", "hint2": "Album cover featured a swimming baby." },
+            { "id": "ja2_m2", "value": 200, "clue": "Released in 2003, Outkast's energetic dance hit 'Hey Ya!' tells listeners to 'shake it like a' this instant photo.", "answer": "Polaroid picture", "acceptableAnswers": ["Polaroid", "Polaroid picture"], "hint1": "A classic square instant-developing camera brand.", "hint2": "Starts with P-O-L." },
+            { "id": "ja2_m3", "value": 300, "clue": "This Las Vegas rock band's 2003 anthem 'Mr. Brightside' spent more than 400 cumulative weeks on the UK Singles Chart.", "answer": "The Killers", "acceptableAnswers": ["The Killers", "Killers"], "hint1": "Fronted by Brandon Flowers.", "hint2": "The ___." },
+            { "id": "ja2_m4", "value": 400, "clue": "Daft Punk's 2001 album 'Discovery' featured 'One More Time' and this French duo's iconic sci-fi disguises.", "answer": "Robot Helmets", "acceptableAnswers": ["Robot Helmets", "Helmets", "Robots"], "hint1": "One wore gold, the other wore silver.", "hint2": "Chrome ___ helmets." }
+          ]
+        },
+        {
+          "name": "Iconic TV",
+          "clues": [
+            { "id": "ja2_t1", "value": 100, "clue": "On 'The Office' (US), Michael Scott and Dwight Schrute work at this Scranton, Pennsylvania paper company.", "answer": "Dunder Mifflin", "acceptableAnswers": ["Dunder Mifflin"], "hint1": "Two-word company name.", "hint2": "Dunder ___." },
+            { "id": "ja2_t2", "value": 200, "clue": "High-school chemistry teacher Walter White uses this German physicist's last name as his alter ego on 'Breaking Bad'.", "answer": "Heisenberg", "acceptableAnswers": ["Heisenberg"], "hint1": "Famous for the uncertainty principle.", "hint2": "'Say my name.'" },
+            { "id": "ja2_t3", "value": 300, "clue": "Set in the fictional Indiana town of Hawkins, this Netflix sci-fi hit pits kids against the Upside Down.", "answer": "Stranger Things", "acceptableAnswers": ["Stranger Things"], "hint1": "Features Eleven and the Demogorgon.", "hint2": "___ Things." },
+            { "id": "ja2_t4", "value": 400, "isDailyDouble": true, "clue": "Before becoming a sitcom legend, Jerry, George, Elaine, and Kramer gathered daily at this Manhattan coffee shop — exterior shot at Tom's Restaurant.", "answer": "Monk's Cafe", "acceptableAnswers": ["Monk's", "Monk's Cafe", "Monks"], "hint1": "Named on 'Seinfeld', not Tom's.", "hint2": "Shares its name with a medieval monastery resident." }
+          ]
+        },
+        {
+          "name": "Blockbuster Quotes",
+          "clues": [
+            { "id": "ja2_q1", "value": 100, "clue": "'You're gonna need a bigger boat' is Chief Brody's famous line upon seeing the shark in this 1975 thriller.", "answer": "Jaws", "acceptableAnswers": ["Jaws"], "hint1": "Directed by Steven Spielberg with a famous two-note theme.", "hint2": "Four letters, starts with J." },
+            { "id": "ja2_q2", "value": 200, "clue": "'Roads? Where we're going, we don't need roads' closes this 1985 time-travel classic starring Michael J. Fox.", "answer": "Back to the Future", "acceptableAnswers": ["Back to the Future"], "hint1": "Doc Brown says it in a flying DeLorean.", "hint2": "Back to the ___." },
+            { "id": "ja2_q3", "value": 300, "clue": "'Keep the change, ya filthy animal' is played from a fictional gangster film to scare burglars in this 1990 holiday hit.", "answer": "Home Alone", "acceptableAnswers": ["Home Alone"], "hint1": "Macaulay Culkin plays Kevin McCallister.", "hint2": "Home ___." },
+            { "id": "ja2_q4", "value": 400, "clue": "'There's no crying in baseball!' is barked by manager Jimmy Dugan (Tom Hanks) in this 1992 sports classic.", "answer": "A League of Their Own", "acceptableAnswers": ["A League of Their Own", "League of Their Own"], "hint1": "Follows the Rockford Peaches of the All-American Girls Professional Baseball League.", "hint2": "A ___ of Their Own." }
+          ]
+        },
+        {
+          "name": "Board Games",
+          "clues": [
+            { "id": "ja2_g1", "value": 100, "clue": "In standard US Monopoly, this dark-blue space next to Park Place is the most expensive property on the board.", "answer": "Boardwalk", "acceptableAnswers": ["Boardwalk"], "hint1": "Costs $400 to buy and $2,000 rent with a hotel.", "hint2": "Named after Atlantic City's wooden beachfront walkway." },
+            { "id": "ja2_g2", "value": 200, "clue": "In this German strategy classic by Klaus Teuber, players trade brick, lumber, wool, grain, and ore to build settlements.", "answer": "Catan", "acceptableAnswers": ["Catan", "Settlers of Catan", "The Settlers of Catan"], "hint1": "Nobody ever wants to trade you sheep when you need wheat.", "hint2": "Five letters, starts with C." },
+            { "id": "ja2_g3", "value": 300, "clue": "In classic Scrabble, both the letter Q and this final letter of the English alphabet are worth 10 points each.", "answer": "Z", "acceptableAnswers": ["Z", "Letter Z"], "hint1": "The very last letter of A to Z.", "hint2": "Only one tile of it is in the bag." },
+            { "id": "ja2_g4", "value": 400, "clue": "This classic whodunit board game features six suspects including Professor Plum, Colonel Mustard, and Miss Scarlet.", "answer": "Clue", "acceptableAnswers": ["Clue", "Cluedo"], "hint1": "Known as Cluedo in the UK.", "hint2": "Four letters — also what detectives look for." }
+          ]
+        },
+        {
+          "name": "Famous Foods",
+          "clues": [
+            { "id": "ja2_f1", "value": 100, "clue": "This crescent-shaped flaky French pastry gets its layers from folding butter into yeast dough repeatedly.", "answer": "Croissant", "acceptableAnswers": ["Croissant", "Croissants"], "hint1": "A staple of Parisian cafes alongside espresso.", "hint2": "Starts with C-R-O-I." },
+            { "id": "ja2_f2", "value": 200, "clue": "Originating in Naples, Italy, this classic pizza uses tomato sauce, white mozzarella, and green basil to mirror the Italian flag.", "answer": "Margherita", "acceptableAnswers": ["Margherita", "Margherita Pizza", "Pizza Margherita"], "hint1": "Named after Queen Margherita of Savoy in 1889.", "hint2": "Sounds just like a famous tequila cocktail." },
+            { "id": "ja2_f3", "value": 300, "clue": "This spicy fermented cabbage dish is a staple side served at almost every Korean meal.", "answer": "Kimchi", "acceptableAnswers": ["Kimchi", "Kimchee"], "hint1": "Typically seasoned with gochugaru chili flakes, garlic, and ginger.", "hint2": "Starts with K-I-M." },
+            { "id": "ja2_f4", "value": 400, "clue": "The world's most expensive spice by weight consists of the hand-harvested red stigmas of a crocus flower.", "answer": "Saffron", "acceptableAnswers": ["Saffron"], "hint1": "Gives Spanish paella its signature golden yellow color.", "hint2": "Starts with S-A-F." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_adult_003",
+      "title": "Global Explorer Showdown",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "World Cuisines",
+          "clues": [
+            { "id": "ja3_c1", "value": 100, "clue": "This crispy Canadian comfort dish piles French fries high with cheese curds and warm brown gravy.", "answer": "Poutine", "acceptableAnswers": ["Poutine"], "hint1": "Originated in Quebec in the 1950s.", "hint2": "Starts with P-O-U." },
+            { "id": "ja3_c2", "value": 200, "clue": "This Vietnamese noodle soup pairs aromatic simmered beef or chicken broth with rice noodles and fresh herbs.", "answer": "Pho", "acceptableAnswers": ["Pho", "Phở"], "hint1": "Three letters, pronounced 'fuh'.", "hint2": "Starts with P-H." },
+            { "id": "ja3_c3", "value": 300, "clue": "This classic Peruvian coastal dish 'cooks' fresh raw fish purely in tangy lime or lemon juice with onions and chili.", "answer": "Ceviche", "acceptableAnswers": ["Ceviche", "Cebiche"], "hint1": "Acid denatures the fish proteins without any heat.", "hint2": "Starts with C-E-V." },
+            { "id": "ja3_c4", "value": 400, "clue": "This spongy sourdough flatbread made from teff flour serves as both plate and utensil in Ethiopian dining.", "answer": "Injera", "acceptableAnswers": ["Injera"], "hint1": "You tear off pieces to scoop up spiced stews.", "hint2": "Starts with I-N-J." }
+          ]
+        },
+        {
+          "name": "Island Nations",
+          "clues": [
+            { "id": "ja3_i1", "value": 100, "clue": "Separated from southeast Africa by a channel, this fourth-largest island in the world is the only wild home of lemurs.", "answer": "Madagascar", "acceptableAnswers": ["Madagascar"], "hint1": "Also the title of a hit DreamWorks animated movie.", "hint2": "Starts with M-A-D." },
+            { "id": "ja3_i2", "value": 200, "clue": "Known as Aotearoa in Maori, this South Pacific nation served as the sweeping backdrop for 'The Lord of the Rings'.", "answer": "New Zealand", "acceptableAnswers": ["New Zealand"], "hint1": "Its capital is Wellington.", "hint2": "Made of the North Island and South Island." },
+            { "id": "ja3_i3", "value": 300, "clue": "This Southeast Asian archipelago nation spans more than 17,000 islands, including Java, Sumatra, and Bali.", "answer": "Indonesia", "acceptableAnswers": ["Indonesia"], "hint1": "Its capital is Jakarta.", "hint2": "The fourth most populous country in the world." },
+            { "id": "ja3_i4", "value": 400, "isDailyDouble": true, "clue": "Averaging less than 5 feet above sea level, this Indian Ocean nation of 26 coral atolls is the lowest-lying country on Earth.", "answer": "Maldives", "acceptableAnswers": ["Maldives", "The Maldives"], "hint1": "Famous for overwater resort bungalows.", "hint2": "Starts with M-A-L." }
+          ]
+        },
+        {
+          "name": "Famous Bridges",
+          "clues": [
+            { "id": "ja3_b1", "value": 100, "clue": "Painted in 'International Orange', this Art Deco suspension bridge spans the entrance to San Francisco Bay.", "answer": "Golden Gate Bridge", "acceptableAnswers": ["Golden Gate", "Golden Gate Bridge"], "hint1": "Opened in 1937 and connects San Francisco to Marin County.", "hint2": "Golden ___ Bridge." },
+            { "id": "ja3_b2", "value": 200, "clue": "Opened in 1883, this granite-towered hybrid cable-stayed/suspension bridge connects Manhattan with Brooklyn.", "answer": "Brooklyn Bridge", "acceptableAnswers": ["Brooklyn Bridge", "The Brooklyn Bridge"], "hint1": "Crosses the East River in New York City.", "hint2": "Named after New York's most populous borough." },
+            { "id": "ja3_b3", "value": 300, "clue": "Its twin neo-Gothic towers and blue-painted bascule lifting road deck make this London bridge famous worldwide.", "answer": "Tower Bridge", "acceptableAnswers": ["Tower Bridge"], "hint1": "Often confused by tourists with London Bridge nearby.", "hint2": "Sits right next to the Tower of London." },
+            { "id": "ja3_b4", "value": 400, "clue": "Spanning Venice's Grand Canal in stone since 1591, this arched bridge is lined with shops along its stepped walkway.", "answer": "Rialto Bridge", "acceptableAnswers": ["Rialto", "Rialto Bridge"], "hint1": "The oldest of the four bridges across Venice's Grand Canal.", "hint2": "Starts with R-I-A." }
+          ]
+        },
+        {
+          "name": "World Currencies",
+          "clues": [
+            { "id": "ja3_u1", "value": 100, "clue": "This official currency of Japan is represented by the symbol ¥.", "answer": "Yen", "acceptableAnswers": ["Yen", "Japanese Yen"], "hint1": "Three letters, starts with Y.", "hint2": "Rhymes with ten." },
+            { "id": "ja3_u2", "value": 200, "clue": "Used by 20 European Union member states, this shared currency entered physical circulation in 2002.", "answer": "Euro", "acceptableAnswers": ["Euro", "The Euro"], "hint1": "Four letters, starts with E.", "hint2": "Named after the continent." },
+            { "id": "ja3_u3", "value": 300, "clue": "Still used by Switzerland and Liechtenstein, this currency is abbreviated CHF.", "answer": "Swiss Franc", "acceptableAnswers": ["Swiss Franc", "Franc"], "hint1": "France used a version of this name before adopting the Euro.", "hint2": "Swiss ___." },
+            { "id": "ja3_u4", "value": 400, "clue": "This currency of India, Pakistan, Sri Lanka, and Nepal takes its name from a Sanskrit word for wrought silver.", "answer": "Rupee", "acceptableAnswers": ["Rupee", "Indian Rupee"], "hint1": "Also the name of the glowing gem currency in 'The Legend of Zelda'.", "hint2": "Starts with R-U-P." }
+          ]
+        },
+        {
+          "name": "Natural Wonders",
+          "clues": [
+            { "id": "ja3_n1", "value": 100, "clue": "Rising 29,032 feet on the Nepal-Tibet border, this Himalayan peak is Earth's highest mountain above sea level.", "answer": "Mount Everest", "acceptableAnswers": ["Mount Everest", "Everest"], "hint1": "First summited by Edmund Hillary and Tenzing Norgay in 1953.", "hint2": "Mount ___." },
+            { "id": "ja3_n2", "value": 200, "clue": "Called 'Mosi-oa-Tunya' ('The Smoke That Thunders'), this massive waterfall sits on the Zambezi River between Zambia and Zimbabwe.", "answer": "Victoria Falls", "acceptableAnswers": ["Victoria Falls"], "hint1": "Named by explorer David Livingstone after a British queen.", "hint2": "___ Falls." },
+            { "id": "ja3_n3", "value": 300, "clue": "Charged solar particles colliding with Earth's upper atmosphere create these shimmering green and violet curtains in polar skies.", "answer": "Aurora Borealis", "acceptableAnswers": ["Northern Lights", "Aurora Borealis", "Aurora"], "hint1": "Also called the Northern Lights.", "hint2": "Aurora ___." },
+            { "id": "ja3_n4", "value": 400, "clue": "Located in Venezuela, this 3,212-foot plunge is the tallest uninterrupted waterfall in the world.", "answer": "Angel Falls", "acceptableAnswers": ["Angel Falls"], "hint1": "Inspired Paradise Falls in Pixar's 'Up'.", "hint2": "Named after American aviator Jimmie ___." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_adult_004",
+      "title": "History & Invention Blitz",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "Accidental Inventions",
+          "clues": [
+            { "id": "ja4_a1", "value": 100, "clue": "In 1928, Alexander Fleming noticed mold killing bacteria in a forgotten petri dish, discovering this first true antibiotic.", "answer": "Penicillin", "acceptableAnswers": ["Penicillin"], "hint1": "Saved millions of lives starting in World War II.", "hint2": "Starts with P-E-N." },
+            { "id": "ja4_a2", "value": 200, "clue": "Engineer Percy Spencer invented this kitchen appliance in 1945 after a radar magnetron melted a candy bar in his pocket.", "answer": "Microwave Oven", "acceptableAnswers": ["Microwave", "Microwave Oven"], "hint1": "Heats leftovers in seconds.", "hint2": "Micro + wave." },
+            { "id": "ja4_a3", "value": 300, "clue": "3M chemist Spencer Silver created a weak, repositionable adhesive in 1968 that later gave birth to these bright yellow office squares.", "answer": "Post-it Notes", "acceptableAnswers": ["Post-it", "Post-it Notes", "Sticky Notes"], "hint1": "Art Fry first used them to mark pages in his church hymnal.", "hint2": "Post-___ Notes." },
+            { "id": "ja4_a4", "value": 400, "clue": "In 1895, German physicist Wilhelm Rontgen accidentally discovered these invisible rays and photographed the bones in his wife's hand.", "answer": "X-rays", "acceptableAnswers": ["X-rays", "X-ray", "X rays"], "hint1": "He named them after the mathematical symbol for an unknown.", "hint2": "___-rays." }
+          ]
+        },
+        {
+          "name": "20th Century Firsts",
+          "clues": [
+            { "id": "ja4_t1", "value": 100, "clue": "In 1932, this pioneering American aviator became the first woman to fly solo nonstop across the Atlantic Ocean.", "answer": "Amelia Earhart", "acceptableAnswers": ["Amelia Earhart", "Earhart"], "hint1": "She mysteriously disappeared over the Pacific in 1937.", "hint2": "First name Amelia." },
+            { "id": "ja4_t2", "value": 200, "clue": "In 1947, this Brooklyn Dodgers infielder broke Major League Baseball's modern color barrier wearing #42.", "answer": "Jackie Robinson", "acceptableAnswers": ["Jackie Robinson", "Robinson"], "hint1": "Number 42 is retired across all of MLB in his honor.", "hint2": "First name Jackie." },
+            { "id": "ja4_t3", "value": 300, "clue": "In 1961, Soviet cosmonaut Yuri Gagarin became the first human in space aboard this single-seat spacecraft.", "answer": "Vostok 1", "acceptableAnswers": ["Vostok 1", "Vostok"], "hint1": "Its Russian name means 'East'.", "hint2": "Starts with V-O-S." },
+            { "id": "ja4_t4", "value": 400, "isDailyDouble": true, "clue": "In 1903, this Polish-born physicist became the first woman to win a Nobel Prize — and later the first person to win two in different sciences.", "answer": "Marie Curie", "acceptableAnswers": ["Marie Curie", "Curie"], "hint1": "She discovered polonium and radium.", "hint2": "First name Marie." }
+          ]
+        },
+        {
+          "name": "Explorers",
+          "clues": [
+            { "id": "ja4_e1", "value": 100, "clue": "This Venetian merchant traveled the Silk Road to China in the 13th century and inspired a famous swimming-pool game.", "answer": "Marco Polo", "acceptableAnswers": ["Marco Polo"], "hint1": "One player yells the first name and everyone else answers the last.", "hint2": "Marco ___." },
+            { "id": "ja4_e2", "value": 200, "clue": "In 1911, Norwegian explorer Roald Amundsen beat Robert Falcon Scott to become the first to reach this icy southern landmark.", "answer": "South Pole", "acceptableAnswers": ["South Pole", "The South Pole"], "hint1": "Located at 90 degrees South latitude in Antarctica.", "hint2": "Opposite the North Pole." },
+            { "id": "ja4_e3", "value": 300, "clue": "Portuguese explorer Ferdinand Magellan's 1519-1522 expedition achieved this first-ever global sailing feat.", "answer": "Circumnavigating the Earth", "acceptableAnswers": ["Circumnavigation", "Sailing around the world", "Circumnavigating the Earth", "Circumnavigating the globe"], "hint1": "Starting in Spain and sailing all the way around the planet back to Spain.", "hint2": "Circum-___." },
+            { "id": "ja4_e4", "value": 400, "clue": "This Lemhi Shoshone woman served as guide and interpreter for the Lewis and Clark expedition across the American West.", "answer": "Sacagawea", "acceptableAnswers": ["Sacagawea", "Sacajawea"], "hint1": "She is depicted on the golden US one-dollar coin.", "hint2": "Starts with S-A-C." }
+          ]
+        },
+        {
+          "name": "Famous Speeches",
+          "clues": [
+            { "id": "ja4_s1", "value": 100, "clue": "Martin Luther King Jr. delivered his 'I Have a Dream' speech on the steps of this Washington, D.C. monument in 1963.", "answer": "Lincoln Memorial", "acceptableAnswers": ["Lincoln Memorial", "The Lincoln Memorial"], "hint1": "Features a towering seated marble statue of the 16th US president.", "hint2": "___ Memorial." },
+            { "id": "ja4_s2", "value": 200, "clue": "Abraham Lincoln opened this 272-word 1863 battlefield dedication with the words 'Four score and seven years ago.'", "answer": "Gettysburg Address", "acceptableAnswers": ["Gettysburg Address", "The Gettysburg Address"], "hint1": "Delivered in Pennsylvania four months after a pivotal Civil War battle.", "hint2": "The ___ Address." },
+            { "id": "ja4_s3", "value": 300, "clue": "In his 1961 inaugural address, this US president challenged citizens: 'Ask not what your country can do for you...'", "answer": "John F. Kennedy", "acceptableAnswers": ["John F. Kennedy", "JFK", "Kennedy"], "hint1": "The 35th president, often known by three initials.", "hint2": "J.F.K." },
+            { "id": "ja4_s4", "value": 400, "clue": "In June 1940, this British Prime Minister vowed to Parliament: 'We shall fight on the beaches... we shall never surrender.'", "answer": "Winston Churchill", "acceptableAnswers": ["Winston Churchill", "Churchill"], "hint1": "Led the United Kingdom through World War II.", "hint2": "Last name Churchill." }
+          ]
+        },
+        {
+          "name": "Art Masterpieces",
+          "clues": [
+            { "id": "ja4_p1", "value": 100, "clue": "Leonardo da Vinci's enigmatic smiling portrait hangs behind bulletproof glass at the Louvre in Paris.", "answer": "Mona Lisa", "acceptableAnswers": ["Mona Lisa", "The Mona Lisa"], "hint1": "Perhaps the single most visited painting on Earth.", "hint2": "Mona ___." },
+            { "id": "ja4_p2", "value": 200, "clue": "Vincent van Gogh painted this swirling blue-and-yellow night sky in 1889 from his window in Saint-Remy-de-Provence.", "answer": "The Starry Night", "acceptableAnswers": ["Starry Night", "The Starry Night"], "hint1": "Hangs in New York's Museum of Modern Art (MoMA).", "hint2": "The ___ Night." },
+            { "id": "ja4_p3", "value": 300, "clue": "Salvador Dali draped melting pocket watches across a barren landscape in this 1931 surrealist painting.", "answer": "The Persistence of Memory", "acceptableAnswers": ["Persistence of Memory", "The Persistence of Memory"], "hint1": "Often nicknamed 'The Melting Clocks'.", "hint2": "The Persistence of ___." },
+            { "id": "ja4_p4", "value": 400, "clue": "Norwegian expressionist Edvard Munch created this haunting 1893 artwork of a figure clutching its face on a bridge.", "answer": "The Scream", "acceptableAnswers": ["The Scream", "Scream"], "hint1": "Inspired the famous horror movie mask and an emoji.", "hint2": "The ___." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_hard_002",
+      "title": "Polymath Championship",
+      "tiers": ["adult_hard", "adult_standard"],
+      "modifiers": ["classic", "action_twist"],
+      "categories": [
+        {
+          "name": "Nobel Laureates",
+          "clues": [
+            { "id": "jh2_n1", "value": 100, "clue": "Albert Einstein won the 1921 Nobel Prize in Physics not for relativity, but for explaining this light-ejecting-electrons effect.", "answer": "Photoelectric Effect", "acceptableAnswers": ["Photoelectric Effect", "The Photoelectric Effect"], "hint1": "It is the physical principle behind solar panels.", "hint2": "Photo + electric effect." },
+            { "id": "jh2_n2", "value": 200, "clue": "In 2014, this Pakistani education activist became the youngest Nobel Prize laureate ever at age 17.", "answer": "Malala Yousafzai", "acceptableAnswers": ["Malala", "Malala Yousafzai"], "hint1": "She wrote the memoir 'I Am ___'.", "hint2": "First name Malala." },
+            { "id": "jh2_n3", "value": 300, "clue": "In 2016, this American singer-songwriter of 'Blowin' in the Wind' won the Nobel Prize in Literature.", "answer": "Bob Dylan", "acceptableAnswers": ["Bob Dylan", "Dylan"], "hint1": "Born Robert Zimmerman in Duluth, Minnesota.", "hint2": "Last name Dylan." },
+            { "id": "jh2_n4", "value": 400, "clue": "This American chemist is the only person in history to win two unshared Nobel Prizes — one in Chemistry and one for Peace.", "answer": "Linus Pauling", "acceptableAnswers": ["Linus Pauling", "Pauling"], "hint1": "Pioneered the nature of the chemical bond and championed vitamin C.", "hint2": "First name Linus." }
+          ]
+        },
+        {
+          "name": "Classical Music",
+          "clues": [
+            { "id": "jh2_c1", "value": 100, "clue": "Despite being completely deaf by 1824, this German composer conducted the premiere of his Ninth Symphony ('Ode to Joy').", "answer": "Ludwig van Beethoven", "acceptableAnswers": ["Beethoven", "Ludwig van Beethoven"], "hint1": "Also wrote the famous four-note Fifth Symphony.", "hint2": "Last name Beethoven." },
+            { "id": "jh2_c2", "value": 200, "clue": "Italian Baroque violinist Antonio Vivaldi composed this set of four violin concertos named after parts of the year.", "answer": "The Four Seasons", "acceptableAnswers": ["The Four Seasons", "Four Seasons"], "hint1": "Includes Spring, Summer, Autumn, and Winter.", "hint2": "The Four ___." },
+            { "id": "jh2_c3", "value": 300, "clue": "Russian composer Pyotr Ilyich Tchaikovsky included real firing cannons in this explosive 1880 orchestral overture.", "answer": "1812 Overture", "acceptableAnswers": ["1812 Overture", "The 1812 Overture"], "hint1": "Commemorates Russia's defense against Napoleon's invasion.", "hint2": "Named after a four-digit year." },
+            { "id": "jh2_c4", "value": 400, "isDailyDouble": true, "clue": "In 1913, Igor Stravinsky's dissonant ballet premiere in Paris provoked one of the most notorious audience riots in music history.", "answer": "The Rite of Spring", "acceptableAnswers": ["The Rite of Spring", "Rite of Spring"], "hint1": "Featured in Disney's original 'Fantasia' during the dinosaur sequence.", "hint2": "The ___ of Spring." }
+          ]
+        },
+        {
+          "name": "Etymology",
+          "clues": [
+            { "id": "jh2_e1", "value": 100, "clue": "The word 'robot' entered English from Karel Capek's 1920 Czech play 'R.U.R.' and comes from a Slavic word meaning this.", "answer": "Forced labor", "acceptableAnswers": ["Work", "Labor", "Forced labor", "Drudgery", "Servitude"], "hint1": "Derived from the Czech word 'robota'.", "hint2": "Think of toil or drudgery." },
+            { "id": "jh2_e2", "value": 200, "clue": "This English word for a 14-day period is a shortened form of Old English 'feowertyne niht'.", "answer": "Fortnight", "acceptableAnswers": ["Fortnight"], "hint1": "Fourteen nights.", "hint2": "Sounds just like a massive battle-royale video game." },
+            { "id": "jh2_e3", "value": 300, "clue": "The English word 'salary' traces back to the Latin word 'salarium', originally linked to money for buying this mineral.", "answer": "Salt", "acceptableAnswers": ["Salt"], "hint1": "Hence the idiom 'worth one's ___'.", "hint2": "Four letters, starts with S." },
+            { "id": "jh2_e4", "value": 400, "clue": "Derived from the Greek words for 'river' and 'horse', this massive African mammal spends most of its day submerged in water.", "answer": "Hippopotamus", "acceptableAnswers": ["Hippopotamus", "Hippo"], "hint1": "Hippos (horse) + potamos (river).", "hint2": "Often shortened to five letters." }
+          ]
+        },
+        {
+          "name": "Astronomy Deep Dive",
+          "clues": [
+            { "id": "jh2_a1", "value": 100, "clue": "At about 4.24 light-years away, this red dwarf in the Centaurus constellation is the closest known star to our Sun.", "answer": "Proxima Centauri", "acceptableAnswers": ["Proxima Centauri", "Alpha Centauri"], "hint1": "Latin 'proxima' means nearest.", "hint2": "___ Centauri." },
+            { "id": "jh2_a2", "value": 200, "clue": "This largest moon of Saturn is the only moon in the solar system with a dense atmosphere and liquid surface lakes of methane.", "answer": "Titan", "acceptableAnswers": ["Titan"], "hint1": "The Huygens probe landed on it in 2005.", "hint2": "Named after the giant elders of Greek myth." },
+            { "id": "jh2_a3", "value": 300, "clue": "Located about 2.5 million light-years away, this spiral galaxy is the nearest major galaxy to the Milky Way.", "answer": "Andromeda Galaxy", "acceptableAnswers": ["Andromeda", "Andromeda Galaxy"], "hint1": "It is on a slow collision course with the Milky Way in ~4.5 billion years.", "hint2": "Starts with A-N-D." },
+            { "id": "jh2_a4", "value": 400, "clue": "In physics, this boundary around a black hole marks the point of no return beyond which even light cannot escape.", "answer": "Event Horizon", "acceptableAnswers": ["Event Horizon", "The Event Horizon"], "hint1": "Two words; also the name of the telescope network that imaged M87*.", "hint2": "Event ___." }
+          ]
+        },
+        {
+          "name": "World Empires",
+          "clues": [
+            { "id": "jh2_w1", "value": 100, "clue": "Built high in the Andes Mountains of Peru in the 15th century, Machu Picchu was a royal estate of this empire.", "answer": "Inca Empire", "acceptableAnswers": ["Inca", "Incan", "Inca Empire"], "hint1": "Four letters, starts with I.", "hint2": "Their capital was Cusco." },
+            { "id": "jh2_w2", "value": 200, "clue": "Founded by Genghis Khan in 1206, this became the largest contiguous land empire in human history.", "answer": "Mongol Empire", "acceptableAnswers": ["Mongol", "Mongol Empire", "Mongolian Empire"], "hint1": "Stretched from Eastern Europe to the Sea of Japan.", "hint2": "Named after the steppes of Mongolia." },
+            { "id": "jh2_w3", "value": 300, "clue": "Lasting over 600 years until 1922, this empire captured Constantinople in 1453 under Sultan Mehmed II.", "answer": "Ottoman Empire", "acceptableAnswers": ["Ottoman", "Ottoman Empire"], "hint1": "Shares its name with a cushioned footrest.", "hint2": "Centered in modern-day Turkey." },
+            { "id": "jh2_w4", "value": 400, "clue": "Emperor Shah Jahan commissioned the marble Taj Mahal in Agra during the golden age of this South Asian empire.", "answer": "Mughal Empire", "acceptableAnswers": ["Mughal", "Mughal Empire", "Mogul Empire"], "hint1": "Ruled most of the Indian subcontinent from the 16th to 18th centuries.", "hint2": "Starts with M-U-G." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jep_spicy_001",
+      "title": "After Hours Lounge Trivia",
+      "tiers": ["adult_standard", "adult_hard"],
+      "modifiers": ["spicy_18"],
+      "categories": [
+        {
+          "name": "Cocktail Culture",
+          "clues": [
+            { "id": "js1_c1", "value": 100, "clue": "A classic Mojito muddles white rum, lime juice, sugar, soda water, and fresh leaves of this aromatic herb.", "answer": "Mint", "acceptableAnswers": ["Mint", "Mint leaves", "Fresh mint"], "hint1": "Also used in juleps and toothpaste.", "hint2": "Four letters, starts with M." },
+            { "id": "js1_c2", "value": 200, "clue": "This iconic Italian red aperitif cocktail mixes equal parts gin, sweet vermouth, and Campari over ice.", "answer": "Negroni", "acceptableAnswers": ["Negroni"], "hint1": "Garnished with an orange peel twist.", "hint2": "Starts with N-E-G." },
+            { "id": "js1_c3", "value": 300, "clue": "Served in a chilled copper mug, this cocktail combines vodka, lime juice, and spicy ginger beer.", "answer": "Moscow Mule", "acceptableAnswers": ["Moscow Mule"], "hint1": "Named after the Russian capital and a stubborn pack animal.", "hint2": "Moscow ___." },
+            { "id": "js1_c4", "value": 400, "clue": "To legally bear the name 'Champagne', sparkling wine must be produced in the Champagne region of this country.", "answer": "France", "acceptableAnswers": ["France"], "hint1": "Located northeast of Paris.", "hint2": "Home to Bordeaux and Burgundy too." }
+          ]
+        },
+        {
+          "name": "Hollywood Scandals",
+          "clues": [
+            { "id": "js1_h1", "value": 100, "clue": "At the 2017 Oscars, 'La La Land' was accidentally announced as Best Picture before this film was revealed as the real winner.", "answer": "Moonlight", "acceptableAnswers": ["Moonlight"], "hint1": "Directed by Barry Jenkins.", "hint2": "Moon + light." },
+            { "id": "js1_h2", "value": 200, "clue": "In 1990, pop duo Milli Vanilli famously had to return their Best New Artist Grammy after admitting they had done this.", "answer": "Lip-synced", "acceptableAnswers": ["Lip-synced", "Lip synced", "Lip syncing", "Did not sing", "Faked vocals"], "hint1": "Other vocalists actually recorded their hit album.", "hint2": "Moving your mouth to a backing track." },
+            { "id": "js1_h3", "value": 300, "isDailyDouble": true, "clue": "In 2017, a disastrous luxury Bahamas music festival marketed by influencers left VIP guests eating cheese sandwiches in disaster tents.", "answer": "Fyre Festival", "acceptableAnswers": ["Fyre Festival", "Fyre"], "hint1": "Inspired competing Netflix and Hulu documentaries.", "hint2": "Spelled F-Y-R-E." },
+            { "id": "js1_h4", "value": 400, "clue": "Marlon Brando boycotted the 1973 Oscars and sent activist Sacheen Littlefeather to decline his Best Actor trophy for this mob classic.", "answer": "The Godfather", "acceptableAnswers": ["The Godfather", "Godfather"], "hint1": "He played Don Vito Corleone.", "hint2": "The ___." }
+          ]
+        },
+        {
+          "name": "Late Night TV",
+          "clues": [
+            { "id": "js1_l1", "value": 100, "clue": "This NBC sketch comedy institution has aired live from Studio 8H in Rockefeller Center since 1975.", "answer": "Saturday Night Live", "acceptableAnswers": ["SNL", "Saturday Night Live"], "hint1": "Opens every week with 'Live from New York...'", "hint2": "S-N-L." },
+            { "id": "js1_l2", "value": 200, "clue": "Before retiring in 2015, this CBS late-night host made 'Top Ten Lists' and 'Stupid Pet Tricks' household staples.", "answer": "David Letterman", "acceptableAnswers": ["David Letterman", "Letterman"], "hint1": "Hosted 'Late Show' from the Ed Sullivan Theater.", "hint2": "Last name Letterman." },
+            { "id": "js1_l3", "value": 300, "clue": "For 30 years from 1962 to 1992, this 'King of Late Night' hosted 'The Tonight Show' alongside sidekick Ed McMahon.", "answer": "Johnny Carson", "acceptableAnswers": ["Johnny Carson", "Carson"], "hint1": "'Heeeere's ___!'", "hint2": "Last name Carson." },
+            { "id": "js1_l4", "value": 400, "clue": "This tall red-haired former 'Simpsons' writer hosted 'Late Night' and TBS's self-titled show before launching a hit podcast.", "answer": "Conan O'Brien", "acceptableAnswers": ["Conan O'Brien", "Conan", "O'Brien"], "hint1": "Known for 'Clueless Gamer' and his pompadour hair.", "hint2": "First name Conan." }
+          ]
+        },
+        {
+          "name": "Vegas & Casinos",
+          "clues": [
+            { "id": "js1_v1", "value": 100, "clue": "In the card game Blackjack, trying to get as close as possible without busting means aiming for this exact total.", "answer": "21", "acceptableAnswers": ["21", "Twenty-one", "Twenty one"], "hint1": "An Ace plus a 10 or face card hits it immediately.", "hint2": "Also the legal drinking age in the US." },
+            { "id": "js1_v2", "value": 200, "clue": "An American roulette wheel adds a double-zero pocket alongside single zero, both colored this shade.", "answer": "Green", "acceptableAnswers": ["Green"], "hint1": "All other 36 numbers are red or black.", "hint2": "The color of felt and grass." },
+            { "id": "js1_v3", "value": 300, "clue": "This iconic Las Vegas Strip resort is famous for its towering choreographed dancing fountains set to music.", "answer": "Bellagio", "acceptableAnswers": ["Bellagio", "The Bellagio"], "hint1": "George Clooney's crew robs its vault in 'Ocean's Eleven'.", "hint2": "Starts with B-E-L." },
+            { "id": "js1_v4", "value": 400, "clue": "In Texas Hold'em poker, holding Ace, King, Queen, Jack, and 10 all of the same suit gives you this unbeatable hand.", "answer": "Royal Flush", "acceptableAnswers": ["Royal Flush", "A Royal Flush"], "hint1": "The highest possible straight flush.", "hint2": "___ Flush." }
+          ]
+        },
+        {
+          "name": "Rock & Roll Lore",
+          "clues": [
+            { "id": "js1_r1", "value": 100, "clue": "This iconic 1980s rock band famously demanded a bowl of M&Ms backstage with every brown candy removed as a safety-rider test.", "answer": "Van Halen", "acceptableAnswers": ["Van Halen"], "hint1": "Fronted by David Lee Roth with Eddie on guitar.", "hint2": "Played 'Jump' and 'Panama'." },
+            { "id": "js1_r2", "value": 200, "clue": "In 1969, Jimi Hendrix closed out this muddy three-day upstate New York music festival with his electric 'Star-Spangled Banner'.", "answer": "Woodstock", "acceptableAnswers": ["Woodstock"], "hint1": "Held on Max Yasgur's dairy farm in Bethel, New York.", "hint2": "Wood + stock." },
+            { "id": "js1_r3", "value": 300, "clue": "Freddie Mercury led this British rock band through a legendary 20-minute Live Aid set at Wembley Stadium in 1985.", "answer": "Queen", "acceptableAnswers": ["Queen"], "hint1": "Recorded 'Bohemian Rhapsody' and 'We Will Rock You'.", "hint2": "Five letters, royal title." },
+            { "id": "js1_r4", "value": 400, "clue": "The Beatles gave their final unannounced live concert in January 1969 on the roof of their Apple Corps headquarters in this city.", "answer": "London", "acceptableAnswers": ["London"], "hint1": "Located on Savile Row in England's capital.", "hint2": "Also home to Abbey Road." }
+          ]
+        }
+      ]
     }
   ]
 }
