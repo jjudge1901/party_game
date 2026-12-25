@@ -13,6 +13,7 @@ const {
   recordQuestionsIntoHistory,
   loadPersistedHistory,
   savePersistedHistory,
+  isOfflineOnlyEnv,
 } = require('./questionGenerator');
 const geminiClient = require('./geminiClient');
 const scoring = require('./scoring');
@@ -86,6 +87,7 @@ class GameManager {
     this.customTopic = '';
     this.offlineFallbackActive = false;
     this.allowOfflineFallback = false;
+    this.offlineOnly = false;
     // Dedicated Final Wager finale controller
     this.finalWager = new FinalWagerController(this);
     this.finalWagerEnabled = false;
@@ -401,7 +403,8 @@ class GameManager {
     this.testMode = testMode;
     this.customTopic = typeof settings.customTopic === 'string' ? settings.customTopic.trim().slice(0, 80) : '';
     this.allowOfflineFallback = Boolean(settings.allowOfflineFallback);
-    this.offlineFallbackActive = false;
+    this.offlineOnly = Boolean(settings.offlineOnly) || isOfflineOnlyEnv();
+    this.offlineFallbackActive = this.offlineOnly;
     this.finalWagerEnabled = Boolean(settings.finalWager);
     this.finalWagerCompleted = false;
     this.finalWager.reset();
@@ -424,7 +427,7 @@ class GameManager {
 
     const loadingMsg = testMode
       ? 'Loading test questions...'
-      : (this.customTopic ? `Generating "${this.customTopic}" Round 1...` : 'Generating Round 1...');
+      : (this.offlineOnly ? 'Loading offline trivia bank...' : (this.customTopic ? `Generating "${this.customTopic}" Round 1...` : 'Generating Round 1...'));
     this.io.emit(EVENTS.GAME_LOADING, {
       message: loadingMsg,
       progress: 25,
@@ -461,6 +464,7 @@ class GameManager {
           usedAnswerKeys: this.usedAnswerKeys,
           usedQuestionHints: this.usedQuestionHints,
           allowOfflineFallback: this.allowOfflineFallback,
+          offlineOnly: this.offlineOnly,
           onRoundReady: (idx, roundResult) => {
             if (epoch !== this.sessionEpoch || !this.questions) return;
             this.questions.rounds[idx] = roundResult;
@@ -813,7 +817,7 @@ class GameManager {
         }
 
         // Offline / fallback Free Text: use local fuzzy matcher (avoid slow LLM retries)
-        if (roundData.fallbackUsed) {
+        if (roundData.fallbackUsed || this.offlineOnly) {
           const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable);
           return {
             playerId,

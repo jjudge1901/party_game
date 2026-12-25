@@ -48,9 +48,11 @@
 
   const state = {
     players: [],
+    serverOfflineOnly: false,
     settings: {
       rounds: 5,
       difficulty: 'standard',
+      offlineOnly: true,
       testMode: false,
       customTopic: '',
       enabledRoundTypes: (typeof ROUND_TYPES !== 'undefined' && Array.isArray(ROUND_TYPES))
@@ -2225,22 +2227,40 @@
       });
     });
 
-    // Mode buttons (Live / Test)
+    // Mode buttons (Offline Bank / Live AI / Test)
+    function applyModeSelection(modeVal) {
+      const resolved = (modeVal === 'live' && state.serverOfflineOnly) ? 'offline' : modeVal;
+      const modeBtns = $$('#modeButtons .setting-btn');
+      modeBtns.forEach((b) => {
+        const isSelected = b.getAttribute('data-value') === resolved;
+        b.classList.toggle('active', isSelected);
+        b.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      });
+      state.settings.testMode = resolved === 'test';
+      state.settings.offlineOnly = resolved === 'offline' || (state.serverOfflineOnly && resolved !== 'test');
+      const hint = document.getElementById('modeHint');
+      if (hint) {
+        if (resolved === 'test') {
+          hint.textContent = '1 player OK · No API calls · Hardcoded questions';
+        } else if (resolved === 'offline') {
+          hint.textContent = state.serverOfflineOnly
+            ? 'Locked to Offline Bank by server config · 0 API tokens'
+            : 'Uses local trivia bank · 0 API tokens';
+        } else {
+          hint.textContent = 'Live AI questions · Falls back to offline bank if unavailable';
+        }
+      }
+      updateStartButton();
+    }
+
     const modeBtns = $$('#modeButtons .setting-btn');
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        modeBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.settings.testMode = btn.getAttribute('data-value') === 'test';
-        const hint = document.getElementById('modeHint');
-        if (hint) {
-          hint.textContent = state.settings.testMode
-            ? '1 player OK · No API calls · Hardcoded questions'
-            : '';
-        }
-        updateStartButton();
+        const val = btn.getAttribute('data-value') || 'offline';
+        applyModeSelection(val);
       });
     });
+    state._applyModeSelection = applyModeSelection;
 
     // Wedge Wars Customizer Modal (Custom Topic, 7-Round Mixer, Final Wager)
     initWedgeWarsCustomizeModal();
@@ -2503,6 +2523,7 @@
         enabledRoundTypes: state.settings.enabledRoundTypes.slice(),
         finalWager: Boolean(state.settings.finalWager),
         allowOfflineFallback: true,
+        offlineOnly: Boolean(state.settings.offlineOnly),
       });
     }
   }
@@ -2524,6 +2545,17 @@
           $('#joinUrl').textContent = data.playerUrl;
           const largeUrl = $('#joinUrlLarge');
           if (largeUrl) largeUrl.textContent = data.playerUrl;
+        }
+        if (data.wedgeWarsOfflineOnly === true) {
+          state.serverOfflineOnly = true;
+          const liveBtn = $('#modeButtons .setting-btn[data-value="live"]');
+          if (liveBtn) {
+            liveBtn.disabled = true;
+            liveBtn.title = 'Disabled by WEDGE_WARS_OFFLINE_ONLY server config';
+          }
+          if (typeof state._applyModeSelection === 'function' && !state.settings.testMode) {
+            state._applyModeSelection('offline');
+          }
         }
       })
       .catch((err) => {

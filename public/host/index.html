@@ -119,11 +119,12 @@
 
             <div class="setting-group">
               <label class="setting-label">Mode</label>
-              <div class="setting-buttons" id="modeButtons">
-                <button class="btn btn-glass setting-btn active" data-value="live">🎯 Live</button>
-                <button class="btn btn-glass setting-btn" data-value="test">🧪 Test</button>
+              <div class="setting-buttons" id="modeButtons" role="group" aria-label="Question source mode">
+                <button type="button" class="btn btn-glass setting-btn active" data-value="offline" aria-pressed="true">📚 Offline</button>
+                <button type="button" class="btn btn-glass setting-btn" data-value="live" aria-pressed="false">🎯 Live AI</button>
+                <button type="button" class="btn btn-glass setting-btn" data-value="test" aria-pressed="false">🧪 Test</button>
               </div>
-              <p class="setting-hint" id="modeHint"></p>
+              <p class="setting-hint" id="modeHint">Uses local trivia bank · 0 API tokens</p>
             </div>
 
             <div class="setting-group ww-customize-group">

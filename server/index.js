@@ -26,6 +26,7 @@ const { createDemoSandbox } = require('./engine/demoSandbox');
 const { registerArcadeRoutes } = require('./routes/arcadeRoutes');
 const { registerArcadeSocket } = require('./sockets/arcadeSocket');
 const GameManager = require('./gameManager');
+const { isOfflineOnlyEnv } = require('./questionGenerator');
 
 const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? Number(process.env.PORT) : 3000;
 let activePort = (Number.isInteger(PORT) && PORT >= 0 && PORT <= 65535) ? PORT : 3000;
@@ -129,6 +130,7 @@ app.get('/api/server-info', (req, res) => {
     playerUrl: `${origin}/wedge-wars/play/`,
     hostUrl: `${origin}/wedge-wars/tv`,
     qrDataUrl,
+    wedgeWarsOfflineOnly: isOfflineOnlyEnv(),
   });
 });
 

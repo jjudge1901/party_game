@@ -39,6 +39,13 @@ function loadTriviaBank() {
   return cachedTriviaBank;
 }
 
+function isOfflineOnlyEnv(env = process.env) {
+  const raw = env && typeof env.WEDGE_WARS_OFFLINE_ONLY === 'string'
+    ? env.WEDGE_WARS_OFFLINE_ONLY.trim().toLowerCase()
+    : '';
+  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+}
+
 function getBankTier(difficulty) {
   const key = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
   return (key === 'kids' || key === 'family') ? 'family' : 'standard';
@@ -272,6 +279,25 @@ async function generateSingleRound(roundDef, difficulty, options = {}) {
     if (aKey && ((usedA && usedA.has(aKey)) || batchAKeys.has(aKey))) return true;
     return false;
   };
+
+  if (options.offlineOnly || isOfflineOnlyEnv()) {
+    await preloadTriviaBank();
+    const offlineQs = pickOfflineRoundQuestions(
+      roundDef.roundType,
+      roundDef.category,
+      difficulty,
+      count,
+      options.usedQuestions
+    );
+    recordQuestionsIntoHistory(offlineQs, roundDef.roundType, usedQ, usedA, usedHints);
+    return {
+      roundType: roundDef.roundType,
+      category: roundDef.category,
+      questions: offlineQs,
+      fallbackUsed: true,
+      fallbackReason: 'offline_only',
+    };
+  }
 
   try {
     const raw = await geminiClient.generateQuestions(categoryName, roundDef.roundType, difficulty, count, {
@@ -660,4 +686,5 @@ module.exports = {
   recordQuestionsIntoHistory,
   loadPersistedHistory,
   savePersistedHistory,
+  isOfflineOnlyEnv,
 };

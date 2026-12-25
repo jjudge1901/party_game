@@ -65,6 +65,7 @@ class FinalWagerController {
 
     const liveLlmAvailable = Boolean(
       !this.gm.testMode &&
+      !this.gm.offlineOnly &&
       !this.gm.offlineFallbackActive &&
       typeof geminiClient.hasApiKey === 'function' &&
       geminiClient.hasApiKey()
@@ -436,6 +437,17 @@ class FinalWagerController {
           correct: true,
           answerText: rawText,
           explanation: 'Exact match',
+        };
+      }
+
+      if (this.gm.offlineOnly || this.gm.offlineFallbackActive) {
+        const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable));
+        return {
+          player,
+          playerId,
+          correct: fuzzyOk,
+          answerText: rawText,
+          explanation: fuzzyOk ? 'Close match (offline check)' : 'Did not match answer (offline check)',
         };
       }
 
