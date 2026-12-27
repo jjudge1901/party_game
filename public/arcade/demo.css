@@ -22,9 +22,10 @@
   padding: 0.5rem 0.85rem;
   flex-wrap: wrap;
   background: var(--dj-panel-bg);
-  border: 1px solid var(--dj-panel-border);
+  border: 2px solid var(--dj-bezel-edge);
+  border-top: 4px solid var(--dj-stripe-red);
   border-radius: var(--dj-radius-md);
-  box-shadow: var(--dj-shadow-panel);
+  box-shadow: inset 0 3px 0 var(--dj-stripe-orange), var(--dj-shadow-panel);
 }
 
 .demo-topbar .brand-title {
@@ -233,11 +234,17 @@
   color: var(--dj-ink);
 }
 
+.dj-jj-reveal-cue .dj-coin-badge,
+.demo-gameover .dj-coin-badge {
+  animation: djCoinSpin 1.1s steps(6) 2;
+}
+
 .demo-crt-screen .reveal-callout {
   background: rgba(16, 18, 28, 0.9);
-  border: 1px solid var(--dj-panel-border);
+  border: 2px solid var(--dj-panel-border);
   border-radius: var(--dj-radius-md);
   padding: 0.55rem 0.85rem;
+  animation: djPixelPop 220ms steps(4) both;
 }
 
 .demo-crt-screen .reveal-callout h2 {

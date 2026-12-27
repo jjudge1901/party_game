@@ -17,7 +17,10 @@
   const cfg = (root && root.ArcadeConfig) || null;
   const THEME_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
   const LITE_KEY = (cfg && cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
+  const DOORS_SESSION_KEY = 'dj_doors_opened';
   const STATES = Object.freeze({
+    DOORS_CLOSED: 'DOORS_CLOSED',
+    DOORS_OPENING: 'DOORS_OPENING',
     ENTRANCE: 'ENTRANCE',
     CABINET_WALKUP: 'CABINET_WALKUP',
     TV_TAKEOVER: 'TV_TAKEOVER',
@@ -65,6 +68,27 @@
     }
   }
 
+  function readSessionFlag(key) {
+    try {
+      if (root && root.sessionStorage && typeof root.sessionStorage.getItem === 'function') {
+        return root.sessionStorage.getItem(key) === '1';
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+    return false;
+  }
+
+  function writeSessionFlag(key, value) {
+    try {
+      if (root && root.sessionStorage && typeof root.sessionStorage.setItem === 'function') {
+        root.sessionStorage.setItem(key, value ? '1' : '0');
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }
+
   function prefersReducedMotion() {
     try {
       return Boolean(root && typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -90,8 +114,21 @@
     let theme = 'pixel';
     let lite = readStorage(LITE_KEY, 'false') === 'true';
     let walkupTimer = null;
+    let doorTimer = null;
+    let doorSeamTimer = null;
 
     const $ = (id) => (doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null);
+
+    function clearDoorTimers() {
+      if (doorTimer) {
+        clearTimeout(doorTimer);
+        doorTimer = null;
+      }
+      if (doorSeamTimer) {
+        clearTimeout(doorSeamTimer);
+        doorSeamTimer = null;
+      }
+    }
 
     function applyThemeDom() {
       if (!doc || !doc.documentElement) return;
@@ -129,19 +166,109 @@
       const backBtn = $('djBackToFloorBtn');
       const cameraEl = $('djStageCamera');
       const flashEl = $('djCrtFlash');
+      const doorsEl = $('djDoorsOverlay');
+      const seamFlashEl = $('djDoorsSeamFlash');
 
-      const showEntrance = currentState === STATES.ENTRANCE || currentState === STATES.CABINET_WALKUP;
-      if (entranceEl) entranceEl.classList.toggle('hidden', !showEntrance);
+      const showEntrance = currentState === STATES.DOORS_CLOSED ||
+        currentState === STATES.DOORS_OPENING ||
+        currentState === STATES.ENTRANCE ||
+        currentState === STATES.CABINET_WALKUP;
+      if (entranceEl) {
+        entranceEl.classList.toggle('hidden', !showEntrance);
+        entranceEl.classList.toggle('dj-doors-closed', currentState === STATES.DOORS_CLOSED);
+        entranceEl.classList.toggle('dj-doors-opening', currentState === STATES.DOORS_OPENING);
+      }
       if (shellEl) shellEl.classList.toggle('hidden', showEntrance);
       if (backBtn) backBtn.classList.toggle('hidden', showEntrance);
+
+      if (doorsEl) {
+        const showDoors = currentState === STATES.DOORS_CLOSED || currentState === STATES.DOORS_OPENING;
+        doorsEl.classList.toggle('hidden', !showDoors);
+        doorsEl.classList.toggle('is-opening', currentState === STATES.DOORS_OPENING);
+      }
+      if (seamFlashEl && currentState !== STATES.DOORS_OPENING) {
+        seamFlashEl.classList.remove('active');
+      }
 
       if (cameraEl && currentState === STATES.ENTRANCE) {
         cameraEl.style.transformOrigin = '50% 50%';
         cameraEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
       }
+      if (cameraEl && (currentState === STATES.DOORS_CLOSED || currentState === STATES.DOORS_OPENING)) {
+        cameraEl.style.transformOrigin = '50% 50%';
+        cameraEl.style.transform = '';
+      }
       if (flashEl && currentState !== STATES.CABINET_WALKUP) {
         flashEl.classList.remove('active');
       }
+    }
+
+    function openDoors({ instant = false } = {}) {
+      if (currentState === STATES.DOORS_OPENING) {
+        // Instant skip on second tap/keypress mid-slide
+        clearDoorTimers();
+        currentState = STATES.ENTRANCE;
+        applyStateDom();
+        return currentState;
+      }
+      if (currentState !== STATES.DOORS_CLOSED) return currentState;
+
+      writeSessionFlag(DOORS_SESSION_KEY, true);
+
+      // Unlock audio on user gesture unless explicitly muted, then play door slide + lively floor ambience
+      if (audio) {
+        const mutedByChoice = typeof audio.isExplicitlyMuted === 'function' && audio.isExplicitlyMuted();
+        if (!mutedByChoice && typeof audio.isEnabled === 'function' && !audio.isEnabled() && typeof audio.setEnabled === 'function') {
+          audio.setEnabled(true);
+        }
+        if (typeof audio.playDoorOpen === 'function') audio.playDoorOpen();
+        if (typeof audio.startFloorAmbience === 'function') audio.startFloorAmbience();
+        applyThemeDom();
+      }
+
+      if (instant || lite || prefersReducedMotion()) {
+        clearDoorTimers();
+        currentState = STATES.ENTRANCE;
+        applyStateDom();
+        return currentState;
+      }
+
+      currentState = STATES.DOORS_OPENING;
+      applyStateDom();
+
+      const seamFlashEl = $('djDoorsSeamFlash');
+      if (seamFlashEl) seamFlashEl.classList.add('active');
+      doorSeamTimer = setTimeout(() => {
+        doorSeamTimer = null;
+        if (seamFlashEl) seamFlashEl.classList.remove('active');
+      }, 160);
+
+      doorTimer = setTimeout(() => {
+        doorTimer = null;
+        currentState = STATES.ENTRANCE;
+        applyStateDom();
+      }, 1100);
+
+      return currentState;
+    }
+
+    function replayDoors() {
+      clearDoorTimers();
+      if (walkupTimer) {
+        clearTimeout(walkupTimer);
+        walkupTimer = null;
+      }
+      if (audio && typeof audio.stopFloorAmbience === 'function') {
+        audio.stopFloorAmbience({ fadeMs: 180 });
+      }
+      if (!$('djDoorsOverlay') || lite || prefersReducedMotion()) {
+        currentState = STATES.ENTRANCE;
+        applyStateDom();
+        return currentState;
+      }
+      currentState = STATES.DOORS_CLOSED;
+      applyStateDom();
+      return currentState;
     }
 
     function setTheme() {
@@ -158,6 +285,11 @@
     function setLite(nextLite) {
       lite = Boolean(nextLite);
       writeStorage(LITE_KEY, lite ? 'true' : 'false');
+      if (lite && (currentState === STATES.DOORS_CLOSED || currentState === STATES.DOORS_OPENING)) {
+        clearDoorTimers();
+        currentState = STATES.ENTRANCE;
+        applyStateDom();
+      }
       applyThemeDom();
       if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       return lite;
@@ -171,16 +303,25 @@
       if (!audio || typeof audio.toggle !== 'function') return false;
       const nowOn = audio.toggle();
       applyThemeDom();
-      if (nowOn && typeof audio.playCoinDrop === 'function') {
-        audio.playCoinDrop();
+      if (nowOn) {
+        if (typeof audio.playCoinDrop === 'function') audio.playCoinDrop();
+        if (currentState === STATES.ENTRANCE && typeof audio.startFloorAmbience === 'function') {
+          audio.startFloorAmbience();
+        }
+      } else if (typeof audio.stopFloorAmbience === 'function') {
+        audio.stopFloorAmbience({ fadeMs: 120 });
       }
       return nowOn;
     }
 
     function enterTakeover(targetTab = null) {
+      clearDoorTimers();
       if (walkupTimer) {
         clearTimeout(walkupTimer);
         walkupTimer = null;
+      }
+      if (audio && typeof audio.stopFloorAmbience === 'function') {
+        audio.stopFloorAmbience({ fadeMs: 420 });
       }
       currentState = STATES.TV_TAKEOVER;
       applyStateDom();
@@ -190,6 +331,7 @@
     }
 
     function returnToEntrance() {
+      clearDoorTimers();
       if (walkupTimer) {
         clearTimeout(walkupTimer);
         walkupTimer = null;
@@ -200,8 +342,11 @@
     }
 
     function walkUpToCabinet(cabinetId) {
-      if (currentState === STATES.CABINET_WALKUP) return;
+      if (currentState === STATES.CABINET_WALKUP || currentState === STATES.DOORS_CLOSED || currentState === STATES.DOORS_OPENING) return;
 
+      if (audio && typeof audio.stopFloorAmbience === 'function') {
+        audio.stopFloorAmbience({ fadeMs: 450 });
+      }
       if (audio && typeof audio.playCabinetDegauss === 'function') {
         audio.playCabinetDegauss();
       }
@@ -248,9 +393,24 @@
       bindClick('djTopLiteBtn', toggleLite);
       bindClick('djSoundToggleBtn', toggleSound);
       bindClick('djTopSoundBtn', toggleSound);
+      bindClick('djReplayDoorsBtn', replayDoors);
       bindClick('djBackToFloorBtn', returnToEntrance);
       bindClick('djNavHostBtn', () => enterTakeover('host'));
       bindClick('djNavJoinBtn', () => enterTakeover('join'));
+
+      // Sliding doors overlay click & Enter/Space
+      const doorsEl = $('djDoorsOverlay');
+      if (doorsEl && typeof doorsEl.addEventListener === 'function') {
+        doorsEl.addEventListener('click', (ev) => {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          openDoors();
+        });
+        doorsEl.addEventListener('keydown', (ev) => {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          ev.preventDefault();
+          openDoors();
+        });
+      }
 
       // Delegate SVG hitbox & mobile cabinet card clicks
       const stageEl = $('djEntranceStage');
@@ -312,13 +472,18 @@
         });
       }
 
-      // Keyboard hotkeys: 1/2/3 quick-jump in ENTRANCE, ESC to pull back to floor
+      // Keyboard hotkeys: Enter/Space on doors, 1-5 quick-jump in ENTRANCE, ESC to pull back to floor
       if (doc && typeof doc.addEventListener === 'function') {
         doc.addEventListener('keydown', (ev) => {
           if (!ev || ev.altKey || ev.ctrlKey || ev.metaKey) return;
           if (isEditableTarget(ev.target) || isEditableTarget(doc.activeElement)) return;
 
-          if (currentState === STATES.ENTRANCE) {
+          if (currentState === STATES.DOORS_CLOSED || currentState === STATES.DOORS_OPENING) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              openDoors();
+            }
+          } else if (currentState === STATES.ENTRANCE) {
             if (ev.key === '1') {
               ev.preventDefault();
               walkUpToCabinet('wedge_wars');
@@ -349,7 +514,15 @@
     function init(initOpts = {}) {
       applyThemeDom();
       const bypass = shouldBypassEntrance(initOpts);
-      currentState = bypass ? STATES.TV_TAKEOVER : STATES.ENTRANCE;
+      const hasDoors = Boolean($('djDoorsOverlay'));
+      const skipDoors = lite || prefersReducedMotion() || readSessionFlag(DOORS_SESSION_KEY) || !hasDoors;
+      if (bypass) {
+        currentState = STATES.TV_TAKEOVER;
+      } else if (skipDoors) {
+        currentState = STATES.ENTRANCE;
+      } else {
+        currentState = STATES.DOORS_CLOSED;
+      }
       applyStateDom();
       wireDomEvents();
       return currentState;
@@ -366,6 +539,8 @@
       setLite,
       toggleLite,
       toggleSound,
+      openDoors,
+      replayDoors,
       walkUpToCabinet,
       enterTakeover,
       returnToEntrance,
