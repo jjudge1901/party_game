@@ -1589,14 +1589,20 @@ function runContentSpoilerAudit() {
     });
   }
 
-  // 5. Don't Say It!: forbidden word equals target word
+  // 5. Don't Say It!: forbidden word equals or shares 4+ char root/substring with target word
   const tabooOverlap = [];
+  const tabooStemOverlap = [];
   for (const c of tabooPack.cards || []) {
     checks += 1;
     const tw = String(c.targetWord || '').trim().toLowerCase();
+    const twWords = tw.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
     for (const fw of c.forbiddenWords || []) {
-      if (tw && String(fw || '').trim().toLowerCase() === tw) {
+      const fLow = String(fw || '').trim().toLowerCase();
+      if (!tw || !fLow) continue;
+      if (fLow === tw) {
         tabooOverlap.push(`${c.id}: "${c.targetWord}"`);
+      } else if (twWords.some((w) => fLow.includes(w)) || (fLow.length >= 4 && tw.includes(fLow))) {
+        tabooStemOverlap.push(`${c.id}: target="${c.targetWord}" vs forbidden="${fw}"`);
       }
     }
   }
@@ -1610,12 +1616,336 @@ function runContentSpoilerAudit() {
       detail: tabooOverlap.slice(0, 5).join(' ; '),
     });
   }
+  if (tabooStemOverlap.length > 0) {
+    recordFinding({
+      id: 'F-DSI-STEM-OVERLAP',
+      severity: 'P2',
+      game: "Don't Say It!",
+      area: 'Taboo Pack Content',
+      summary: `${tabooStemOverlap.length} Don't Say It! card(s) have a forbidden word that shares a root/compound part with the target word (redundant forbidden slot).`,
+      detail: tabooStemOverlap.slice(0, 8).join(' ; ') + (tabooStemOverlap.length > 8 ? ` (+${tabooStemOverlap.length - 8} more)` : ''),
+    });
+  }
+
+  // 6. Option-length giveaway & duplicate-option audit across MC / Blitz / Switchagories / Car Mode Trivia
+  const lengthGiveaways = [];
+  const dupOptions = [];
+  const posDist = { triviaBank: [0, 0, 0, 0], triviaPack: [0, 0, 0, 0] };
+
+  function inspectMcItem(sourceLabel, q, distArr) {
+    if (!q || !Array.isArray(q.options) || q.options.length < 2) return;
+    checks += 2;
+    const normOpts = q.options.map((o) => String(o || '').trim().toLowerCase().replace(/\s+/g, ' '));
+    const seen = new Set();
+    for (const no of normOpts) {
+      if (seen.has(no)) {
+        dupOptions.push(`${sourceLabel}: "${q.question}" has duplicate option "${no}"`);
+        break;
+      }
+      seen.add(no);
+    }
+    if (Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < q.options.length) {
+      if (distArr && q.correctIndex < 4) distArr[q.correctIndex] += 1;
+      const corrLen = String(q.options[q.correctIndex] || '').trim().length;
+      const decoyLens = q.options
+        .filter((_, idx) => idx !== q.correctIndex)
+        .map((o) => String(o || '').trim().length);
+      const maxDecoy = Math.max(...decoyLens, 1);
+      const avgDecoy = decoyLens.reduce((a, b) => a + b, 0) / Math.max(1, decoyLens.length);
+      if (corrLen >= avgDecoy * 2.2 && (corrLen - maxDecoy) >= 18) {
+        lengthGiveaways.push(`${sourceLabel}: "${q.question}" [correctLen=${corrLen} vs maxDecoy=${maxDecoy}: "${q.options[q.correctIndex]}"]`);
+      }
+    }
+  }
+
+  for (const sec of ['mc', 'blitz', 'switchagories']) {
+    for (const diff of ['family', 'standard']) {
+      const bucket = triviaBank[sec] && triviaBank[sec][diff];
+      const items = Array.isArray(bucket) ? bucket : Object.values(bucket || {}).flat();
+      for (const q of items) inspectMcItem(`${sec}/${diff}`, q, posDist.triviaBank);
+    }
+  }
+  for (const q of triviaPack.questions || []) {
+    inspectMcItem(`triviaPack/${q.id}`, q, posDist.triviaPack);
+  }
+  for (const diff of ['family', 'standard']) {
+    for (const q of (triviaBank.grabBag && triviaBank.grabBag[diff]) || []) {
+      checks += 1;
+      const opts = q.allOptions || [...(q.correctOptions || []), ...(q.decoyOptions || [])];
+      const seen = new Set();
+      for (const o of opts) {
+        const key = String(o || '').trim().toLowerCase();
+        if (seen.has(key)) {
+          dupOptions.push(`grabBag/${diff}: "${q.question}" has duplicate option "${o}"`);
+          break;
+        }
+        seen.add(key);
+      }
+    }
+  }
+
+  if (dupOptions.length > 0) {
+    recordFinding({
+      id: 'F-PACK-DUPLICATE-OPTIONS',
+      severity: 'P1',
+      game: 'Wedge Wars / Car Mode',
+      area: 'Question Pack Content',
+      summary: `${dupOptions.length} question(s) contain duplicate options within the same question.`,
+      detail: dupOptions.slice(0, 6).join(' ; '),
+    });
+  }
+  if (lengthGiveaways.length > 0) {
+    recordFinding({
+      id: 'F-PACK-LENGTH-GIVEAWAY',
+      severity: 'P2',
+      game: 'Wedge Wars / Car Mode',
+      area: 'Question Pack Content',
+      summary: `${lengthGiveaways.length} MC question(s) have a correct option >=2.2x longer and >=18 chars longer than decoys (obvious length giveaway).`,
+      detail: lengthGiveaways.slice(0, 6).join(' ; '),
+    });
+  }
+  // Check severe answer-position skew (>40% or <12% on any slot A-D)
+  for (const [label, arr] of Object.entries(posDist)) {
+    const total = arr.reduce((a, b) => a + b, 0);
+    if (total < 20) continue;
+    const pcts = arr.map((n) => Math.round((n / total) * 100));
+    if (pcts.some((p) => p > 40 || p < 12)) {
+      recordFinding({
+        id: `F-PACK-POS-BIAS-${label.toUpperCase()}`,
+        severity: 'P2',
+        game: label === 'triviaBank' ? 'Wedge Wars' : 'Car Mode',
+        area: 'Answer Position Balance',
+        summary: `${label} correctIndex distribution is skewed (${pcts.join('% / ')}% across A/B/C/D).`,
+        detail: `Counts: [${arr.join(', ')}] across ${total} questions.`,
+      });
+    }
+  }
 
   recordSuite(
     'Content-Spoiler & Pack Integrity Audit (All Packs)',
     true,
     checks,
-    `closeCallSpoilers=${closeCallSpoilers.length}, wwSelf=${wwSelfSpoilers.length}, bbSelf=${bbSelfSpoilers.length}, carSelf=${carSelfSpoilers.length}, tabooOverlap=${tabooOverlap.length}`
+    `closeCallSpoilers=${closeCallSpoilers.length}, wwSelf=${wwSelfSpoilers.length}, bbSelf=${bbSelfSpoilers.length}, carSelf=${carSelfSpoilers.length}, tabooStem=${tabooStemOverlap.length}, dupOpts=${dupOptions.length}, lenGiveaway=${lengthGiveaways.length}`
+  );
+}
+
+// ─── Suite 10: Real-Time Wall-Clock, Audio & Network Chaos ───
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runWallClockAndChaosSuite() {
+  let checks = 0;
+  const CarAudioEngine = require('../public/arcade/carAudioEngine');
+
+  // 1. Wedge Wars: real wall-clock mid-question reconnect + Host TV refresh (syncHostState)
+  const prevOffline = process.env.WEDGE_WARS_OFFLINE_ONLY;
+  process.env.WEDGE_WARS_OFFLINE_ONLY = 'true';
+  try {
+    const broadcasts = [];
+    const io = { emit(event, data) { broadcasts.push({ event, data }); } };
+    const gm = new GameManager(io);
+    const host1 = makeMockSocket('chaos-host-1');
+    const p1 = makeMockSocket('chaos-p1');
+    const p2 = makeMockSocket('chaos-p2');
+    const p3 = makeMockSocket('chaos-p3');
+    gm.hostSocket = host1;
+    gm.addPlayer(p1, 'ChaosAva', '🦊');
+    gm.addPlayer(p2, 'ChaosBen', '🚀');
+    gm.addPlayer(p3, 'ChaosCal', '🦉');
+    const p1Tok = p1.lastEvent(EVENTS.JOIN_SUCCESS).reconnectToken;
+
+    await gm.startGame({ totalRounds: 3, difficulty: 'standard', offlineOnly: true, enabledRoundTypes: ['standard', 'steal', 'grabBag'] });
+    gm.advance(GAME_STATES.ROUND_INTRO);
+    assert.equal(gm.state, GAME_STATES.QUESTION_ACTIVE);
+    const initialRemaining = gm.timerEndTime ? (gm.timerEndTime - Date.now()) : 0;
+
+    // Wait real wall-clock 350ms, simulate phone sleep + reconnect
+    await sleep(350);
+    gm.removePlayer(p1.id);
+    const p1Back = makeMockSocket('chaos-p1-reconn');
+    gm.addPlayer(p1Back, 'ChaosAva', '🦊', p1.id, false, 8, p1Tok);
+    const restoredQ = p1Back.lastEvent(EVENTS.GAME_QUESTION_PLAYER);
+    checks += 1;
+    if (!restoredQ) {
+      recordFinding({
+        id: 'F-CHAOS-WW-RECONN-NO-Q',
+        severity: 'P1',
+        game: 'Wedge Wars',
+        area: 'Reconnect / Wall-Clock',
+        summary: 'Reconnecting mid-question in Wedge Wars did not resend game:questionPlayer to the player phone.',
+        detail: `State=${gm.state}, emitted events=${p1Back.emitted.map((e) => e.event).join(',')}`,
+      });
+    } else if (typeof restoredQ.timerSeconds === 'number' && initialRemaining > 0 && restoredQ.timerSeconds * 1000 > initialRemaining + 1000) {
+      recordFinding({
+        id: 'F-CHAOS-WW-TIMER-DRIFT',
+        severity: 'P2',
+        game: 'Wedge Wars',
+        area: 'Reconnect / Wall-Clock',
+        summary: 'Reconnected Wedge Wars phone received a non-decremented full timer instead of remaining time.',
+        detail: `timerSeconds=${restoredQ.timerSeconds}, initialRemainingMs=${initialRemaining}`,
+      });
+    }
+
+    // Host TV mid-question refresh (syncHostState)
+    const host2 = makeMockSocket('chaos-host-2');
+    gm.hostSocket = host2;
+    gm.syncHostState(host2);
+    const syncedHostQ = host2.lastEvent(EVENTS.GAME_QUESTION);
+    checks += 1;
+    if (!syncedHostQ) {
+      recordFinding({
+        id: 'F-CHAOS-WW-HOST-REFRESH',
+        severity: 'P1',
+        game: 'Wedge Wars',
+        area: 'Host TV Refresh',
+        summary: 'Refreshing Host TV mid-question did not restore GAME_QUESTION via syncHostState().',
+        detail: `State=${gm.state}, emitted=${host2.emitted.map((e) => e.event).join(',')}`,
+      });
+    }
+    gm._clearTimer();
+    gm._clearStealWindow();
+  } finally {
+    if (prevOffline === undefined) delete process.env.WEDGE_WARS_OFFLINE_ONLY;
+    else process.env.WEDGE_WARS_OFFLINE_ONLY = prevOffline;
+  }
+
+  // 2. Arcade Host TV refresh (RECLAIM_HOST) mid-phase across all 4 /arcade games + real-time Buzzer Blitz 400ms early-buzz lockout!
+  for (const cfg of [
+    { gameId: 'would_you_rather', mode: 'split_vote' },
+    { gameId: 'jeopardy', mode: 'host_mc' },
+    { gameId: 'out_of_context', mode: 'judge_pick' },
+    { gameId: 'dont_say_it', mode: 'classic_team' },
+  ]) {
+    const ns = makeMockArcadeNamespace();
+    const rm = createRoomManager({
+      namespace: ns,
+      seatJoinLimiter: auth.createRateLimiter({ max: 100, windowMs: 60 * 1000 }),
+    });
+    const hostA = ns.register(makeMockSocket(`reclaim-hostA-${cfg.gameId}`));
+    const created = rm.createRoom({
+      hostSocket: hostA,
+      hostUser: { id: 10, username: 'ChaosHost' },
+      gameId: cfg.gameId,
+      mode: cfg.mode,
+      topology: 'living_room',
+      clientIp: '10.10.0.1',
+    });
+    assert.equal(created.ok, true);
+    const code = created.room.code;
+    const hostToken = created.room.hostReconnectToken;
+    const pSockets = [];
+    for (let i = 0; i < 4; i += 1) {
+      const ps = ns.register(makeMockSocket(`reclaim-p${i}-${cfg.gameId}`));
+      const jr = rm.joinRoom({ socket: ps, roomCode: code, name: `ChaosP${i}`, emoji: '🦊', tier: 'adult_standard', confirmed18Plus: true, clientIp: `10.10.0.${10 + i}` });
+      assert.equal(jr.ok, true);
+      pSockets.push({ sock: ps, seatId: jr.seat.seatId, token: jr.seat.reconnectToken });
+    }
+    assert.equal(rm.startGame({ socketId: hostA.id, roomCode: code }).ok, true);
+
+    // Host disconnects and reconnects with a new socket via reclaimHost
+    rm.handleDisconnect(hostA.id);
+    const hostB = ns.register(makeMockSocket(`reclaim-hostB-${cfg.gameId}`));
+    const rec = rm.reclaimHost({ socket: hostB, roomCode: code, hostToken, hostUser: { id: 10, username: 'ChaosHost' }, clientIp: '10.10.0.1' });
+    assert.equal(rec.ok, true, `reclaimHost failed for ${cfg.gameId}: ${rec.error}`);
+    assert.ok(hostB.lastEvent(arcadeConfig.ARCADE_EVENTS.PUBLIC_STATE), `${cfg.gameId} reclaimed host must receive PUBLIC_STATE`);
+    assert.ok(hostB.lastEvent(arcadeConfig.ARCADE_EVENTS.MC_STATE), `${cfg.gameId} reclaimed host must receive MC_STATE`);
+    checks += 2;
+
+    // Real-time 400ms early-buzz lockout + jitter race on Buzzer Blitz
+    if (cfg.gameId === 'jeopardy') {
+      const room = rm.getRoom(code);
+      // Pick first non-Double-J clue
+      let pickC = 0;
+      let pickR = 0;
+      outer: for (let c = 0; c < room.gameState.board.categories.length; c += 1) {
+        for (let r = 0; r < room.gameState.board.categories[c].clues.length; r += 1) {
+          if (!room.gameState.board.categories[c].clues[r].isDoubleJ) { pickC = c; pickR = r; break outer; }
+        }
+      }
+      rm.applyPlayerAction({ socketId: pSockets[0].sock.id, roomCode: code, action: { type: 'SELECT_CLUE', categoryIndex: pickC, clueIndex: pickR } });
+      assert.equal(rm.getRoom(code).gameState.phase, 'CLUE_READING');
+      // P0 early-buzzes -> gets 400ms lockout
+      rm.applyPlayerAction({ socketId: pSockets[0].sock.id, roomCode: code, action: { type: 'BUZZ' } });
+      rm.applyHostAction({ socketId: hostB.id, roomCode: code, action: { type: 'OPEN_BUZZ' } });
+      const nonce = rm.getRoom(code).gameState.buzzNonce;
+      // Immediately (within <50ms) P0 tries to buzz -> MUST be blocked by 400ms lockout!
+      rm.applyPlayerAction({ socketId: pSockets[0].sock.id, roomCode: code, action: { type: 'BUZZ', nonce } });
+      assert.equal(rm.getRoom(code).gameState.buzzedSeatId, null, 'Early buzzer must stay locked out within 400ms');
+      // Wait real 450ms wall-clock -> now P0 CAN buzz cleanly!
+      await sleep(450);
+      rm.applyPlayerAction({ socketId: pSockets[0].sock.id, roomCode: code, action: { type: 'BUZZ', nonce } });
+      assert.equal(rm.getRoom(code).gameState.buzzedSeatId, pSockets[0].seatId, 'Player must be able to buzz after 400ms lockout expires');
+      checks += 2;
+    }
+
+    rm.closeRoom({ socketId: hostB.id, roomCode: code });
+  }
+
+  // 3. CarAudioEngine rapid Next/Replay overlap chaos (speech cancel + Web Audio oscillator check)
+  const spokenTexts = [];
+  let cancelCalls = 0;
+  let activeOscillators = 0;
+  let maxConcurrentOscillators = 0;
+  const mockWin = {
+    AudioContext: function MockAudioCtx() {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+      this.createOscillator = () => ({
+        type: 'triangle',
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start() {
+          activeOscillators += 1;
+          if (activeOscillators > maxConcurrentOscillators) maxConcurrentOscillators = activeOscillators;
+        },
+        stop() {},
+      });
+      this.createGain = () => ({
+        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+      });
+    },
+    SpeechSynthesisUtterance: function MockUtt(text) { this.text = text; },
+    speechSynthesis: {
+      cancel() { cancelCalls += 1; },
+      speak(utt) {
+        spokenTexts.push(utt.text);
+        setTimeout(() => { if (utt.onend) utt.onend(); }, 60);
+      },
+    },
+  };
+  const audio = CarAudioEngine.createCarAudioEngine({
+    windowObj: mockWin,
+    bluetoothSettleMs: 10,
+    defaultPauseAfterMs: 10,
+  });
+  const pCue1 = audio.playRadioCue({ stinger: 'roundStart', segments: [{ text: 'Q1', pauseAfterMs: 20 }] });
+  await sleep(15);
+  const pCue2 = audio.playRadioCue({ stinger: 'roundStart', segments: [{ text: 'Q2', pauseAfterMs: 20 }] });
+  const [res1, res2] = await Promise.all([pCue1, pCue2]);
+  assert.equal(res1.cancelled, true, 'Rapid second playRadioCue must cancel first speech cue');
+  assert.equal(res2.played, true, 'Latest playRadioCue must complete');
+  assert.ok(cancelCalls >= 2, 'speechSynthesis.cancel must fire on overlap');
+  checks += 3;
+  if (maxConcurrentOscillators > 3) {
+    recordFinding({
+      id: 'F-CAR-AUDIO-STINGER-OVERLAP',
+      severity: 'P3',
+      game: 'Car Mode',
+      area: 'Audio Overlap',
+      summary: 'Rapidly triggering playRadioCue() cancels speechSynthesis cleanly, but does not stop already-started Web Audio stinger oscillators.',
+      detail: `Two rapid roundStart cues spawned ${maxConcurrentOscillators} active oscillators concurrently (expected <=3 when cancelled).`,
+    });
+  }
+
+  recordSuite(
+    'Real-Time Wall-Clock, Audio & Network Chaos',
+    true,
+    checks,
+    `reclaimHost=4/4, buzzLockout400ms=PASS, speechCancel=${cancelCalls}, maxOsc=${maxConcurrentOscillators}`
   );
 }
 
@@ -1639,6 +1969,7 @@ async function main() {
   runCarModeSuite();
   runFreeTextJudgingAudit();
   runContentSpoilerAudit();
+  await runWallClockAndChaosSuite();
 
   const elapsedMs = Date.now() - t0;
   const totalChecks = suiteStats.reduce((s, x) => s + x.checks, 0);
