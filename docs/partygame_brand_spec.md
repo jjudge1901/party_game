@@ -51,8 +51,15 @@ Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
 Retained in `docs/assets/` as historical design exploration (`v01`–`v03`); no longer exposed in live UI toggles or active stylesheets.
 
 ### `LITE MODE` (Accessibility & Low-GPU Fallback)
-- Disables CRT scanlines, film grain, cursor parallax, pixel animations, and camera zoom animations.
+- Disables CRT scanlines, film grain, cursor parallax, pixel animations, opening doors overlay, and camera zoom animations.
 - Renders flat high-contrast matte surfaces using Style B's color tokens for older smart TVs, low-battery phones, and `prefers-reduced-motion: reduce`.
+
+### Style B Opening Sliding Doors & Entrance Ambience *(Locked `2026-12-26` · Option 1 + 3 Hybrid)*
+Reference visuals: `docs/assets/doublejs_doors_opt1_glass_sliding.jpg` (sliding door structure) + `docs/assets/doublejs_doors_opt3_push_pull_neon.jpg` (neon storefront signage).
+- **Door Visuals:** Fits inside `entrance_style_b.webp`'s wooden archway under the `DOUBLE J'S ARCADE` + `JJ` marquee. Automatic gunmetal/indigo steel-framed semi-frosted dark-tinted sliding glass double doors (allowing dim glowing cabinet silhouettes to peek through), topped by a 4-color retro rainbow stripe transom (`#d94b38`, `#e89c30`, `#f0d048`, `#2e8c7e`) + motion sensor bar, a split gold pixel `JJ` crest across the center seam, a glowing red-and-cyan pixel neon `OPEN` sign inside the left glass pane, gold pixel `ARCADE · TOKENS` lettering on the right pane, and a blinking `ENTER ARCADE` prompt badge.
+- **Trigger, Cadence & Motion:** Starts quiet outside the closed doors once per browser session (`sessionStorage`). A single tap/click anywhere or `Enter`/`Space` unlocks Web Audio, flashes a brief light-crack along the seam (`~150ms`), and slides both doors briskly apart (`~1.0–1.2s` total) with a gentle "step inside" camera push-in (`scale(0.96) -> scale(1)`). A second tap/key mid-animation snaps doors open instantly. Automatically bypassed on `/join/:code`, saved host/seat reconnects, `#host`/`#join`, `← FLOOR (ESC)` returns, `LITE MODE`, and `prefers-reduced-motion: reduce`.
+- **Showcase Replay Pill (Temporary):** Include a subtle, easily removable `🚪 DOOR` replay pill in the bottom-right Entrance Floor toggle bar so the intro can be replayed for friends and family without reloading.
+- **Audio Arc (Quiet → Lively Floor → Quiet at Cabinet):** Completely silent while doors are closed. Opening bursts into lively arcade ambience using a hybrid engine: procedural Web Audio in `public/shared/arcade-audio.js` (door slide/latch, metallic quarter-dispenser clinks, skee-ball roll/bell chimes, distant retro cabinet bleeps — 100% offline) layered seamlessly with an auto-detected optional drop-in local audio clip (`public/assets/audio/arcade_ambience.ogg` or `.mp3`) for real crowd chatter & room tone. Ambience stays lively on the Entrance Floor and fades down/out cleanly as soon as the player walks up to a cabinet (or toggles `SOUND: OFF`).
 
 ---
 
@@ -135,7 +142,7 @@ All 28 reference boards are committed in `docs/assets/`:
 - Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
 
 ## Changelog
-- **v04 (2026-12-26 · R3):** Locked **Style B · Rough 16-Bit Pixel Arcade** + **`LITE MODE`** as the sole active visual theme across all 5 surfaces; retired Style A UI toggles and analog overrides (preserving historical Style A reference boards in `docs/assets/`).
+- **v04 (2026-12-26 · R3–R7):** Locked **Style B · Rough 16-Bit Pixel Arcade** + **`LITE MODE`** as the sole active visual theme across all 5 surfaces; retired Style A UI toggles and analog overrides (preserving historical Style A reference boards in `docs/assets/`); locked the **Option 1 + 3 Hybrid Style B Opening Sliding Doors & Entrance Ambience Spec** (`docs/assets/doublejs_doors_opt1_glass_sliding.jpg`, `docs/assets/doublejs_doors_opt3_push_pull_neon.jpg`).
 - **v03 (2026-12-19 · R42):** Added Host Lobby + Cabinet Settings (`2.1`, locking `3, 5, 7` odd rounds only), `Buzzer Blitz` Host MC Judge + `4.1`/`5.1` TV takeover boards, `Split Decision` scoring + `4.1`/`5.1` TV takeover boards (28 total boards).
 - **v02 (2026-12-19 · R35):** Added Two-Stage Zoom → Full-Screen TV Takeover (`4:3` curved CRT tube + `25%` Player Info Sidebar), locked the `Wedge Wars` circular-pie-only rule, and added `4.1`, `5.1`, and `6.1` reference boards (23 total).
 - **v01 (2026-12-18 · R31):** Initial locked brand, graphic, typography, spatial camera, audio/stinger spec, and 20-board Wave 1 reference manifest for `Double J's Arcade`.
