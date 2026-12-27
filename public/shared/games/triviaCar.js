@@ -145,6 +145,9 @@
 
   function projectPublic(state) {
     const q = currentQuestion(state);
+    const revealedHints = [];
+    if (q && state.hintLevel >= 1 && q.hint1) revealedHints.push({ step: 1, text: q.hint1 });
+    if (q && state.hintLevel >= 2 && q.hint2) revealedHints.push({ step: 2, text: q.hint2 });
     return {
       gameId: state.gameId,
       phase: state.phase,
@@ -154,6 +157,7 @@
       question: q ? q.question : '',
       options: q ? q.options : [],
       hintText: q && state.hintLevel >= 2 ? q.hint2 : (q && state.hintLevel === 1 ? q.hint1 : null),
+      revealedHints,
       hintLevel: state.hintLevel || 0,
       correctIndex: state.phase === PHASES.REVEAL && q ? q.correctIndex : null,
       correctAnswer: state.phase === PHASES.REVEAL && q ? q.options[q.correctIndex] : null,

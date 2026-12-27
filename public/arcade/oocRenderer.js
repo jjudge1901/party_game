@@ -60,14 +60,29 @@
     if (els.pickCountPill) {
       const pickCount = g.prompt && g.prompt.pickCount === 2 ? 2 : 1;
       els.pickCountPill.textContent = pickCount === 2 ? 'PICK 2 CARDS' : 'PICK 1 CARD';
+      els.pickCountPill.classList.toggle('hidden', g.phase === 'ROUND_REVEAL');
     }
+
+    const formatEntryHtml = (entry) => {
+      const promptText = g.prompt && g.prompt.text ? String(g.prompt.text) : '';
+      if (Array.isArray(entry.cards) && entry.cards.length > 0 && promptText.includes('___')) {
+        let idx = 0;
+        return escapeHtml(promptText).replace(/___/g, () => {
+          const card = entry.cards[idx];
+          idx += 1;
+          const cardText = card && typeof card === 'object' ? card.text : card;
+          return `<mark class="ooc-fill-highlight">${escapeHtml(cardText || '___')}</mark>`;
+        });
+      }
+      return escapeHtml(entry.filledText);
+    };
 
     if (els.entriesGrid) {
       if (g.phase === 'JUDGE_PICK' && Array.isArray(g.entries)) {
         els.entriesGrid.innerHTML = g.entries.map((entry, idx) => (
           `<div class="ooc-entry-card glass-panel-strong">
             <div class="ooc-entry-label">ENTRY #${idx + 1}</div>
-            <p class="ooc-entry-text">${escapeHtml(entry.filledText)}</p>
+            <p class="ooc-entry-text">${formatEntryHtml(entry)}</p>
           </div>`
         )).join('');
         els.entriesGrid.classList.remove('hidden');
@@ -75,7 +90,7 @@
         els.entriesGrid.innerHTML = g.reveal.entries.map((entry) => (
           `<div class="ooc-entry-card glass-panel-strong${entry.isWinner ? ' ooc-entry-winner' : ''}">
             <div class="ooc-entry-label">${entry.isWinner ? '🏆 WINNER · ' : ''}${escapeHtml(entry.authorEmoji)} ${escapeHtml(entry.authorName)}${entry.votes ? ` (${entry.votes} votes)` : ''}</div>
-            <p class="ooc-entry-text">${escapeHtml(entry.filledText)}</p>
+            <p class="ooc-entry-text">${formatEntryHtml(entry)}</p>
           </div>`
         )).join('');
         els.entriesGrid.classList.remove('hidden');
@@ -202,7 +217,10 @@
     if (typeof renderCountdownBadge === 'function') renderCountdownBadge(els.oocTimerBadge, null);
 
     if (isLookUp) {
-      if (els.lookUpMsg) els.lookUpMsg.textContent = priv.message || 'Watch the shared screen!';
+      if (els.lookUpMsg) {
+        const cleanMsg = String(priv.message || 'Watch the shared screen!').replace(/^LOOK UP!\s*/i, '');
+        els.lookUpMsg.textContent = cleanMsg || 'Watch the shared screen!';
+      }
       if (els.lookUpBadge) {
         if (priv.myPointsEarned) {
           els.lookUpBadge.textContent = `+${priv.myPointsEarned} pts${priv.isDoubleJ ? ' (JJ 2×!)' : '!'}`;

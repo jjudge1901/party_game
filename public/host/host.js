@@ -731,11 +731,13 @@
     const offlinePill = $('#offlineBankPill');
     if (offlinePill) {
       if (data.fallbackUsed) {
+        state.offlineFallbackActive = true;
         offlinePill.textContent = data.customTopicUnavailableOffline
           ? '📚 Offline Bank Active — custom theme unavailable'
           : '📚 Offline Trivia Bank Active';
         offlinePill.classList.remove('hidden');
       } else {
+        state.offlineFallbackActive = false;
         offlinePill.classList.add('hidden');
       }
     }
@@ -745,17 +747,25 @@
     state.currentCategory = data.category || null;
 
     const roundType = getRoundTypeById(data.roundType);
+    const offlineFreeTextDesc = 'Type your answer! Smart offline matching checks spelling and phrasing. More points for the harder format.';
 
     $('#roundNumber').textContent = roundNumber;
     $('#roundTypeName').textContent = roundType.name;
-    $('#roundTypeDesc').textContent = roundType.description;
+    $('#roundTypeDesc').textContent = (data.roundType === 'freeText' && (data.fallbackUsed || state.offlineOnly))
+      ? offlineFreeTextDesc
+      : roundType.description;
     $('#roundTypeIcon').textContent = ROUND_TYPE_ICONS[data.roundType] || '📝';
 
     const catBadge = $('#roundCategory');
-    if (data.category) {
+    const isMixedOfflineIntro = Boolean(data.fallbackUsed && (data.roundType === 'blitz' || data.roundType === 'closeCall'));
+    if (data.category && !isMixedOfflineIntro) {
       const cat = getCategoryById(data.category);
       catBadge.className = 'category-badge round-intro-category ' + cat.id;
       catBadge.innerHTML = cat.emoji + ' ' + cat.name;
+      catBadge.classList.remove('hidden');
+    } else if (isMixedOfflineIntro) {
+      catBadge.className = 'category-badge round-intro-category';
+      catBadge.textContent = data.roundType === 'blitz' ? '⚡ Mixed Blitz' : '🎯 Mixed Categories';
       catBadge.classList.remove('hidden');
     } else {
       catBadge.classList.add('hidden');
@@ -825,11 +835,20 @@
       setQuestionStatusBanner('');
     }
 
+    // Keep Offline Trivia Bank pill visible across TV reloads during active play (M-B09)
+    const offlinePill = $('#offlineBankPill');
+    if (offlinePill && (data.offlineBankActive || state.offlineFallbackActive || state.offlineOnly)) {
+      offlinePill.classList.remove('hidden');
+    }
+
     // Category badge
     const catBadge = $('#questionCategory');
     if (data.phase === 'categoryPick') {
       catBadge.className = 'category-badge';
       catBadge.textContent = '🔀 Double J Pick';
+    } else if (type === 'blitz' && !data.hasExplicitCategory && (state.offlineFallbackActive || state.offlineOnly)) {
+      catBadge.className = 'category-badge';
+      catBadge.textContent = '⚡ Mixed Blitz';
     } else if (categoryId) {
       const cat = getCategoryById(categoryId);
       catBadge.className = 'category-badge ' + cat.id;
@@ -937,7 +956,6 @@
     options.forEach((opt, i) => {
       const tile = document.createElement('div');
       tile.className = 'grab-bag-tile';
-      tile.style.animationDelay = (i * 0.04) + 's';
       tile.setAttribute('data-index', i);
       tile.textContent = typeof opt === 'string' ? opt : opt.text || '';
       grid.appendChild(tile);
@@ -1644,7 +1662,7 @@
     showScreen('endgame');
     state.isEndgame = true;
 
-    $('#endgameTypeName').textContent = data.typeName || 'Final Round';
+    $('#endgameTypeName').textContent = data.typeName || 'Final Verdict';
     $('#endgameTypeDesc').textContent = data.description || data.message || '';
 
     const spotlight = $('#endgameSpotlight');

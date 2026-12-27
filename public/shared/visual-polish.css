@@ -331,7 +331,8 @@ select:focus-visible {
 
 .lifeline-toast {
   position: fixed;
-  top: 14px;
+  bottom: 72px;
+  top: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 480;

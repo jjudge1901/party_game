@@ -44,6 +44,15 @@
     let cancelActiveUtterance = null;
     let spokenCount = 0;
     let droppedCount = 0;
+    const activeOscillators = new Set();
+
+    function stopActiveStingers() {
+      for (const osc of activeOscillators) {
+        try { if (typeof osc.stop === 'function') osc.stop(); } catch (_err) { /* already stopped */ }
+        try { if (typeof osc.disconnect === 'function') osc.disconnect(); } catch (_err) { /* ignore */ }
+      }
+      activeOscillators.clear();
+    }
 
     function warnAudio(context, err) {
       const msg = err && typeof err === 'object' && 'message' in err ? err.message : String(err);
@@ -91,6 +100,10 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + idx * stepSec + stepSec + 0.06);
           osc.connect(gain);
           gain.connect(ctx.destination);
+          activeOscillators.add(osc);
+          if ('onended' in osc || typeof osc.addEventListener !== 'function') {
+            osc.onended = () => { activeOscillators.delete(osc); };
+          }
           osc.start(now + idx * stepSec);
           osc.stop(now + idx * stepSec + stepSec + 0.08);
         });
@@ -184,6 +197,7 @@
 
     function cancel() {
       playEpoch += 1;
+      stopActiveStingers();
       if (typeof cancelActiveUtterance === 'function') {
         const stopFn = cancelActiveUtterance;
         cancelActiveUtterance = null;

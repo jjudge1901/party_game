@@ -549,9 +549,16 @@
   function handleTimerExpired(state, _action, now) {
     if (state.phase === PHASES.CLUE_READING) return openBuzzers(state, now);
     if (state.phase === PHASES.BUZZ_OPEN) {
+      const hadWrongBuzz = Array.isArray(state.attemptedSeatIds) && state.attemptedSeatIds.length > 0;
       return finalizeClueReveal(
         state,
-        { correct: false, seatId: null, pointsDelta: 0, judgedBy: 'timer', headline: 'Nobody buzzed in!' },
+        {
+          correct: false,
+          seatId: null,
+          pointsDelta: 0,
+          judgedBy: 'timer',
+          headline: hadWrongBuzz ? "No other player buzzed in — time's up!" : 'Nobody buzzed in!',
+        },
         now
       );
     }

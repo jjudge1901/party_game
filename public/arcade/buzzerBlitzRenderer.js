@@ -132,8 +132,9 @@
 
       if (els.hintsBox) {
         const hints = g.revealedHints || [];
-        els.hintsBox.classList.toggle('hidden', hints.length === 0);
-        els.hintsBox.innerHTML = hints.map((h) => (
+        const hideHints = hints.length === 0 || g.phase === 'CLUE_REVEAL' || g.phase === 'ANSWER_JUDGE';
+        els.hintsBox.classList.toggle('hidden', hideHints);
+        els.hintsBox.innerHTML = hideHints ? '' : hints.map((h) => (
           `<div class="bb-hint-pill">💡 Hint ${h.step}: ${escapeHtml(h.text)}</div>`
         )).join('');
       }

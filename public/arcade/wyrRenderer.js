@@ -71,8 +71,14 @@
     const g = pub && pub.game;
     if (!g) return;
 
+    const isReveal = Boolean(g.phase === 'REVEAL_DEBATE' && g.reveal);
+    const isJjBonus = Boolean(g.isJjBonusRound || (g.reveal && g.reveal.isJjBonusRound));
     if (els.categoryBadge) els.categoryBadge.textContent = (g.prompt && g.prompt.category) || 'Dilemma';
-    if (els.roundBadge) els.roundBadge.textContent = `Round ${g.roundNumber} / ${g.totalRounds}`;
+    if (els.roundBadge) {
+      els.roundBadge.textContent = isJjBonus
+        ? `Round ${g.roundNumber} / ${g.totalRounds} · 🪙 JJ 2×`
+        : `Round ${g.roundNumber} / ${g.totalRounds}`;
+    }
     if (els.progressBadge) {
       els.progressBadge.textContent = els.progressSuffix
         ? `${g.lockedCount} / ${g.totalSeats} ${els.progressSuffix}`
@@ -82,7 +88,11 @@
 
     if (els.spotlightBanner) {
       if (g.mode === 'predict_spotlight' && g.spotlightSeat) {
-        els.spotlightBanner.textContent = `🌟 SPOTLIGHT: Predict what ${g.spotlightSeat.emoji} ${g.spotlightSeat.name} will pick!`;
+        const jjPrefix = isJjBonus ? '🪙 JJ 2× FINAL ROUND · ' : '';
+        els.spotlightBanner.textContent = `${jjPrefix}🌟 SPOTLIGHT: Predict what ${g.spotlightSeat.emoji} ${g.spotlightSeat.name} will pick!`;
+        els.spotlightBanner.classList.remove('hidden');
+      } else if (isJjBonus) {
+        els.spotlightBanner.textContent = '🪙 JJ 2× FINAL ROUND — DOUBLE POINTS!';
         els.spotlightBanner.classList.remove('hidden');
       } else {
         els.spotlightBanner.classList.add('hidden');
@@ -92,8 +102,6 @@
     if (els.optionA) els.optionA.textContent = g.prompt ? g.prompt.optionA : '';
     if (els.optionB) els.optionB.textContent = g.prompt ? g.prompt.optionB : '';
 
-    const isReveal = Boolean(g.phase === 'REVEAL_DEBATE' && g.reveal);
-    const isJjBonus = Boolean(g.isJjBonusRound || (g.reveal && g.reveal.isJjBonusRound));
     if (els.revealBarA) els.revealBarA.classList.toggle('hidden', !isReveal);
     if (els.revealBarB) els.revealBarB.classList.toggle('hidden', !isReveal);
     if (els.revealCallout) els.revealCallout.classList.toggle('hidden', !isReveal);
@@ -184,7 +192,10 @@
     renderCountdownBadge(els.timerBadge, null);
 
     if (isLookUp) {
-      if (els.lookUpMsg) els.lookUpMsg.textContent = priv.message || 'Watch the shared screen!';
+      if (els.lookUpMsg) {
+        const cleanMsg = String(priv.message || 'Watch the shared screen!').replace(/^LOOK UP!\s*/i, '');
+        els.lookUpMsg.textContent = cleanMsg || 'Watch the shared screen!';
+      }
       if (els.lookUpBadge) {
         if (priv.myVote) {
           els.lookUpBadge.textContent = `Locked Option ${priv.myVote}${priv.myPointsEarned ? ` · +${priv.myPointsEarned} pts!` : ''}`;

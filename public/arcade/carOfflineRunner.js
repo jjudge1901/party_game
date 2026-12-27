@@ -163,8 +163,13 @@
       renderGame({ pub, mc, stack }) {
         $('carCategoryBadge').textContent = pub.category || 'Road Trip Trivia';
         $('carPromptHeading').textContent = pub.question || '';
-        $('carHintBox').classList.toggle('hidden', !pub.hintText);
-        if (pub.hintText) $('carHintBox').textContent = `💡 Hint ${pub.hintLevel}: ${pub.hintText}`;
+        const hints = Array.isArray(pub.revealedHints) && pub.revealedHints.length > 0
+          ? pub.revealedHints
+          : (pub.hintText ? [{ step: pub.hintLevel, text: pub.hintText }] : []);
+        $('carHintBox').classList.toggle('hidden', hints.length === 0);
+        if (hints.length > 0) {
+          $('carHintBox').innerHTML = hints.map((h) => `<div>💡 Hint ${h.step}: ${cfg.escapeHtml(h.text)}</div>`).join('');
+        }
 
         const letters = ['A', 'B', 'C', 'D'];
         const seats = appState.gameState.seats || [];
@@ -192,7 +197,6 @@
               optionIndex: idx,
               seatId: activeSeat.seatId,
             });
-            appState.activeSeatIndex += 1;
             renderPlayScreen();
             speakCurrentState();
           });
@@ -207,7 +211,11 @@
           $('carRevealSub').textContent = `Correct Answer: ${pub.correctAnswer}`;
         }
 
-        $('carHintBtn').classList.toggle('hidden', !mc.canHint);
+        const hintBtn = $('carHintBtn');
+        const showHintBtn = pub.phase === 'QUESTION';
+        hintBtn.classList.toggle('hidden', !showHintBtn);
+        hintBtn.disabled = !mc.canHint;
+        hintBtn.textContent = mc.canHint ? `💡 Hint (${2 - (pub.hintLevel || 0)} left)` : '💡 All Hints Used';
         $('carRevealBtn').classList.toggle('hidden', !mc.canReveal);
         $('carNextBtn').classList.toggle('hidden', !mc.canAdvance);
         $('carNextBtn').textContent = `${mc.nextLabel} →`;
@@ -233,9 +241,13 @@
         $('carCategoryBadge').textContent = (pub.prompt && pub.prompt.category) || 'Car Dilemma';
         $('carPromptHeading').textContent = 'Split Decision…';
         $('carHintBox').classList.add('hidden');
-        if ($('carTurnBadge')) $('carTurnBadge').classList.add('hidden');
-
-        const seat = appState.gameState && appState.gameState.seats && appState.gameState.seats[0];
+        const seats = (appState.gameState && appState.gameState.seats) || [];
+        const seat = seats[appState.activeSeatIndex % Math.max(1, seats.length)];
+        const turnBadge = $('carTurnBadge');
+        if (turnBadge && seat) {
+          turnBadge.textContent = `Speaker: ${seat.emoji} ${seat.name}`;
+          turnBadge.classList.remove('hidden');
+        }
         if (!pub.prompt || !seat) return;
         ['A', 'B'].forEach((letter) => {
           const text = letter === 'A' ? pub.prompt.optionA : pub.prompt.optionB;
@@ -455,7 +467,7 @@
     showScreen('play');
     $('carRoundBadge').textContent = `Round ${pub.roundNumber} / ${pub.totalRounds}`;
     const seats = (appState.gameState && appState.gameState.seats) || [];
-    const activeSeat = appState.gameId === 'trivia_car' && seats.length > 0
+    const activeSeat = seats.length > 0
       ? seats[appState.activeSeatIndex % seats.length]
       : null;
     $('carScoresInline').innerHTML = (pub.leaderboard || []).map((row) => {
@@ -534,6 +546,7 @@
 
     $('carNextBtn').addEventListener('click', () => {
       if (!appState.reducer || !appState.gameState) return;
+      appState.activeSeatIndex += 1;
       appState.gameState = appState.reducer.applyAction(appState.gameState, { type: 'NEXT_ROUND' });
       renderPlayScreen();
       speakCurrentState();

@@ -1912,7 +1912,9 @@ async function runWallClockAndChaosSuite() {
           activeOscillators += 1;
           if (activeOscillators > maxConcurrentOscillators) maxConcurrentOscillators = activeOscillators;
         },
-        stop() {},
+        stop(when) {
+          if (when === undefined && activeOscillators > 0) activeOscillators -= 1;
+        },
       });
       this.createGain = () => ({
         gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },

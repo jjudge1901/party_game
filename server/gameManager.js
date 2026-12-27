@@ -648,6 +648,7 @@ class GameManager {
       totalQuestions: questions.length,
       roundType: roundData.roundType,
       timerSeconds: questionTimerSeconds,
+      offlineBankActive: Boolean(this.offlineOnly || this.offlineFallbackActive), hasExplicitCategory: Boolean(hostQuestion.category || questionData.category),
       ...(spotlightPlayer ? { spotlightPlayerId: spotlightPlayer.id, spotlightPlayerName: spotlightPlayer.name, spotlightPlayerEmoji: spotlightPlayer.emoji } : {}),
     };
     this.lastHostQuestionPayload = hostQuestionPayload;
