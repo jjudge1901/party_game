@@ -61,6 +61,11 @@
     return String(normalized || '').replace(/\s+/g, '');
   }
 
+  function extractDigits(normalized) {
+    const matches = String(normalized || '').match(/\d+/g);
+    return matches ? matches.join(',') : '';
+  }
+
   function phoneticFromCompact(compact) {
     if (!compact) return '';
     if (/^\d+$/.test(compact)) return compact;
@@ -176,12 +181,15 @@
 
     // Stage 1: Canonical normalization & simple plural match (0 tokens)
     for (const cand of candidates) {
+      const isPureDigits = /^\d+$/.test(cand.compact);
       if (
         compactGuess === cand.compact ||
-        `${cand.compact}s` === compactGuess ||
-        `${compactGuess}s` === cand.compact ||
-        `${cand.compact}es` === compactGuess ||
-        `${compactGuess}es` === cand.compact
+        (!isPureDigits && (
+          `${cand.compact}s` === compactGuess ||
+          `${compactGuess}s` === cand.compact ||
+          `${cand.compact}es` === compactGuess ||
+          `${compactGuess}es` === cand.compact
+        ))
       ) {
         return {
           correct: true,
@@ -194,8 +202,14 @@
     }
 
     // Stage 2: Phonetic skeleton & tier-scaled Levenshtein (0 tokens)
+    const guessIsPureDigits = /^\d+$/.test(compactGuess);
+    const guessDigits = extractDigits(normGuess);
     const guessPhonetic = phoneticFromCompact(compactGuess);
     for (const cand of candidates) {
+      // Never fuzzy-match pure numeric answers (years/quantities) or mismatched digit tokens ("Apollo 11" vs "Apollo 13")
+      if (guessIsPureDigits || /^\d+$/.test(cand.compact)) continue;
+      if (extractDigits(cand.norm) !== guessDigits) continue;
+
       const dist = levenshtein(cand.compact, compactGuess);
       const allowed = maxDistanceForTier(cand.compact.length, tier);
       if (allowed > 0 && dist <= allowed) {
@@ -209,10 +223,13 @@
       }
       const candPhonetic = phoneticFromCompact(cand.compact);
       if (
-        guessPhonetic.length >= 3 &&
-        candPhonetic.length >= 3 &&
+        cand.compact.length >= 6 &&
+        compactGuess.length >= 5 &&
+        guessPhonetic.length >= 4 &&
+        candPhonetic.length >= 4 &&
         guessPhonetic === candPhonetic &&
-        Math.abs(cand.compact.length - compactGuess.length) <= 3
+        Math.abs(cand.compact.length - compactGuess.length) <= 3 &&
+        dist <= Math.max(3, allowed + 2)
       ) {
         return {
           correct: true,

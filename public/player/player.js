@@ -926,8 +926,12 @@
     input.placeholder = 'Type your final answer…';
     input.maxLength = 200;
     input.autocomplete = 'off';
-    input.autocorrect = 'off';
-    input.spellcheck = false;
+    input.autocorrect = 'on';
+    input.setAttribute('autocorrect', 'on');
+    input.autocapitalize = 'sentences';
+    input.setAttribute('autocapitalize', 'sentences');
+    input.spellcheck = true;
+    input.setAttribute('spellcheck', 'true');
 
     var meta = document.createElement('div');
     meta.className = 'free-text-meta';
@@ -1266,8 +1270,12 @@
     input.placeholder = 'Type your answer…';
     input.maxLength = 200;
     input.autocomplete = 'off';
-    input.autocorrect = 'off';
-    input.spellcheck = false;
+    input.autocorrect = 'on';
+    input.setAttribute('autocorrect', 'on');
+    input.autocapitalize = 'sentences';
+    input.setAttribute('autocapitalize', 'sentences');
+    input.spellcheck = true;
+    input.setAttribute('spellcheck', 'true');
 
     var meta = document.createElement('div');
     meta.className = 'free-text-meta';
