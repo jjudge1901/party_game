@@ -1,8 +1,8 @@
 /* ============================================================
    Double J's Arcade — Buzzer Blitz TV & Phone Renderer (T5)
    UMD module rendering the 5x4/5x5 trivia grid, Double J
-   ("Wager up!"), eyes-up buzzer gating, private MC Judge view,
-   and phone controller (buzzer, wager, answer, lifelines).
+   ("Wager up!"), eyes-up buzzer gating, reveal-then-judge group
+   flow, and phone controller (buzzer, wager, answer, lifelines).
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -119,6 +119,12 @@
           els.clueStatus.textContent = g.buzzedSeat
             ? `⚡ ${g.buzzedSeat.emoji} ${g.buzzedSeat.name} buzzed in!${consultText}`
             : 'Answering...';
+        } else if (g.phase === 'ANSWER_JUDGE') {
+          const who = g.buzzedSeat ? `${g.buzzedSeat.emoji} ${g.buzzedSeat.name}` : 'Player';
+          const timedOut = Boolean(g.submittedAnswer && g.submittedAnswer.timedOut);
+          els.clueStatus.textContent = timedOut
+            ? `⏱ Time's up for ${who}! Check the answer below and click ✓ Correct or ✕ Wrong.`
+            : `🗳️ ${who} locked in! Check the answer below and click ✓ Correct or ✕ Wrong.`;
         } else if (g.phase === 'CLUE_REVEAL') {
           els.clueStatus.textContent = (g.lastOutcome && g.lastOutcome.headline) || 'Answer Revealed!';
         }
@@ -132,29 +138,40 @@
         )).join('');
       }
 
+      if (els.submittedAnswerBox) {
+        const sub = g.submittedAnswer;
+        const showSub = Boolean(sub) && (g.phase === 'ANSWER_JUDGE' || (g.phase === 'CLUE_REVEAL' && sub.text));
+        els.submittedAnswerBox.classList.toggle('hidden', !showSub);
+        if (showSub) {
+          const whoLabel = sub.seatName
+            ? `${escapeHtml(sub.seatEmoji || '')} ${escapeHtml(sub.seatName)}`.trim()
+            : (g.buzzedSeat ? `${escapeHtml(g.buzzedSeat.emoji)} ${escapeHtml(g.buzzedSeat.name)}` : 'Player');
+          if (sub.timedOut || !sub.text) {
+            els.submittedAnswerBox.innerHTML = `<strong>${whoLabel}:</strong> <em>No answer submitted (time expired)</em>`;
+          } else {
+            const hintTag = sub.localCorrect === true
+              ? ' <span class="bb-auto-hint bb-auto-hint-yes">Auto-check: Match</span>'
+              : (sub.localCorrect === false ? ' <span class="bb-auto-hint bb-auto-hint-no">Auto-check: Check closely</span>' : '');
+            els.submittedAnswerBox.innerHTML = `<strong>${whoLabel} typed:</strong> &ldquo;${escapeHtml(sub.text)}&rdquo;${hintTag}`;
+          }
+        } else {
+          els.submittedAnswerBox.innerHTML = '';
+        }
+      }
+
       if (els.revealAnswerBox) {
-        const showRev = g.phase === 'CLUE_REVEAL' && g.activeClue.revealedAnswer;
+        const showRev = (g.phase === 'ANSWER_JUDGE' || g.phase === 'CLUE_REVEAL') && Boolean(g.activeClue.revealedAnswer);
         els.revealAnswerBox.classList.toggle('hidden', !showRev);
+        els.revealAnswerBox.classList.toggle('bb-reveal-flash', g.phase === 'ANSWER_JUDGE' && showRev);
         if (showRev) {
           els.revealAnswerBox.textContent = `Answer: ${g.activeClue.revealedAnswer}`;
         }
       }
     }
 
-    // Private Host MC Judge Bar (mcControlState ONLY)
+    // Host Controls Bar (mcControlState — zero unrevealed answer spoilers)
     const mcGame = mc && mc.game;
     if (mcGame && els.mcBar) {
-      if (els.mcAnswerBox) {
-        if (mcGame.activeClueAnswer && mcGame.activeClueAnswer.answer) {
-          const typedNote = mcGame.submittedAnswer && mcGame.submittedAnswer.text
-            ? ` · Typed: "${mcGame.submittedAnswer.text}"`
-            : '';
-          els.mcAnswerBox.textContent = `MC Answer: ${mcGame.activeClueAnswer.answer}${typedNote}`;
-          els.mcAnswerBox.classList.remove('hidden');
-        } else {
-          els.mcAnswerBox.classList.add('hidden');
-        }
-      }
       if (els.mcOpenBuzzBtn) els.mcOpenBuzzBtn.classList.toggle('hidden', !mcGame.canOpenBuzz);
       if (els.mcJudgeCorrectBtn) els.mcJudgeCorrectBtn.classList.toggle('hidden', !mcGame.canJudge);
       if (els.mcJudgeWrongBtn) els.mcJudgeWrongBtn.classList.toggle('hidden', !mcGame.canJudge);

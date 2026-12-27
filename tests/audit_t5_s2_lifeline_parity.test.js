@@ -20,6 +20,7 @@ test('S2: Buzzer Blitz replenishes last-place seat with 0 Phone-a-Friend tokens 
   // Clue 1 (odd clue): s1 answers right (+100), leaving s2 in last place with 0 phoneAFriend
   state = jeopardy.applyAction(state, { type: 'SELECT_CLUE', seatId: 's1', categoryIndex: 0, clueIndex: 0 }, 1100);
   state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's1', nonce: state.buzzNonce }, 1200);
+  state = jeopardy.applyAction(state, { type: 'SUBMIT_ANSWER', seatId: 's1', text: 'Giant Panda' }, 1250);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: true }, 1300);
 
   assert.equal(state.cluesPlayed, 1);

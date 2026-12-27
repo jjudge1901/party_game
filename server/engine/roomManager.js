@@ -204,7 +204,7 @@ function createJeopardyPlugin(packPath) {
     reducer: jeopardy,
     allowedPlayerActions: JEOPARDY_PLAYER_ACTIONS,
     allowedHostActions: JEOPARDY_HOST_ACTIONS,
-    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'host_mc'),
+    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'reveal_judge'),
     sanitizeHostAction: (action) => {
       const clean = { type: action.type };
       if (action.type === 'SELECT_CLUE') {

@@ -202,10 +202,10 @@
       startLabel: 'Start Buzzer Blitz ▶',
       supportsRounds: false,
       modeButtons: [
-        { value: 'host_mc', label: 'HOST MC' },
+        { value: 'reveal_judge', label: 'GROUP JUDGE' },
         { value: 'auto_judge', label: 'AUTO-JUDGE' },
       ],
-      modeOptionsHtml: '<option value="host_mc">Host MC Judge + Auto-Judge</option><option value="auto_judge">Auto-Judge Priority</option>',
+      modeOptionsHtml: '<option value="reveal_judge">Reveal &amp; Group Judge</option><option value="auto_judge">Auto-Judge (Instant)</option>',
     },
     out_of_context: {
       hostStageId: 'hostGameStage',
@@ -615,9 +615,9 @@
             clueText: $('bbClueText'),
             hintsBox: $('bbHintsBox'),
             clueStatus: $('bbClueStatus'),
+            submittedAnswerBox: $('bbSubmittedAnswerBox'),
             revealAnswerBox: $('bbRevealAnswerBox'),
             mcBar: $('bbMcBar'),
-            mcAnswerBox: $('bbMcAnswerBox'),
             mcOpenBuzzBtn: $('bbMcOpenBuzzBtn'),
             mcJudgeCorrectBtn: $('bbMcJudgeCorrectBtn'),
             mcJudgeWrongBtn: $('bbMcJudgeWrongBtn'),
