@@ -369,12 +369,27 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
   function selectItemsForRoom(room, count) {
     const plugin = getPlugin(room.gameId);
+    let guestSet = null;
+    if (!(db && room.hostId)) {
+      if (!room.guestUsedPromptIds) room.guestUsedPromptIds = new Map();
+      guestSet = room.guestUsedPromptIds.get(room.gameId);
+      if (!guestSet) {
+        guestSet = new Set();
+        room.guestUsedPromptIds.set(room.gameId, guestSet);
+      }
+    }
     const usedIds = db && room.hostId
       ? db.getUsedPromptIds(room.hostId, room.gameId)
-      : new Set();
+      : guestSet;
     const selected = plugin.selectItems({ room, count, usedIds, db });
-    if (db && room.hostId && selected.length > 0) {
-      db.markPromptsUsed(room.hostId, room.gameId, selected.map((p) => p.id).filter(Boolean));
+    const selectedIds = selected.map((p) => p && p.id).filter(Boolean);
+    if (db && room.hostId && selectedIds.length > 0) {
+      db.markPromptsUsed(room.hostId, room.gameId, selectedIds);
+    } else if (guestSet && selectedIds.length > 0) {
+      if (selectedIds.some((id) => guestSet.has(id))) {
+        guestSet.clear();
+      }
+      for (const id of selectedIds) guestSet.add(id);
     }
     return selected;
   }

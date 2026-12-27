@@ -232,7 +232,8 @@ function auditTriviaPack() {
 // ─── 4. data/tabooPack.json (Don't Say It!) ───
 function auditTabooPack() {
   const pack = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'tabooPack.json'), 'utf8'));
-  (pack.items || []).forEach((item, idx) => {
+  const list = Array.isArray(pack.cards) ? pack.cards : (pack.items || []);
+  list.forEach((item, idx) => {
     const loc = `items[${idx}](${item.id})`;
     const target = norm(item.targetWord);
     const forbidden = Array.isArray(item.forbiddenWords) ? item.forbiddenWords : [];
@@ -278,7 +279,8 @@ function auditFillInBlankPack() {
 // ─── 6. data/wouldYouRatherPack.json (Split Decision) ───
 function auditWyrPack() {
   const pack = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'wouldYouRatherPack.json'), 'utf8'));
-  (pack.items || []).forEach((item, idx) => {
+  const list = Array.isArray(pack.prompts) ? pack.prompts : (pack.items || []);
+  list.forEach((item, idx) => {
     const loc = `items[${idx}](${item.id})`;
     if (norm(item.optionA) === norm(item.optionB)) {
       addFinding('wouldYouRatherPack.json', 'P0', 'identical_options', loc, 'Option A and Option B are identical', item);

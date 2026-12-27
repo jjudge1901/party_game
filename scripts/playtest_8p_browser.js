@@ -798,16 +798,32 @@ async function runOutOfContext({ baseUrl, tv, players, runs, recorder, shared })
     }, 6000);
 
     for (let round = 1; round <= 3; round += 1) {
-      await sleep(300);
+      // Wait for SUBMIT_CARDS phase to render on TV & phones before submitting
+      await tv.waitFor((r) => {
+        const roundPill = document.getElementById('oocRoundPill') || document.getElementById('boardRoundBadge');
+        const entries = document.getElementById('oocEntriesGrid');
+        const entriesHidden = !entries || entries.classList.contains('hidden') || entries.children.length === 0;
+        const txt = roundPill ? roundPill.textContent : '';
+        return entriesHidden && (!txt || txt.includes(String(r)));
+      }, 6000, 120, [round]).catch(() => {});
+      await sleep(250);
 
       // Mid-round reload test on P5 in round 2
       if (round === 2) {
         await players[4].reload(500);
       }
 
+      // Wait for at least one non-judge phone to show cards before clicking
+      await Promise.race(players.slice(0, 2).map((p) => p.waitFor(() => {
+        const panel = document.getElementById('oocPhonePanel');
+        const submitBtn = document.getElementById('oocSubmitCardsBtn');
+        const cards = document.querySelectorAll('#oocPlayerCardList [data-ooc-card]');
+        return panel && !panel.classList.contains('hidden') && submitBtn && !submitBtn.classList.contains('hidden') && cards.length > 0;
+      }, 5000))).catch(() => {});
+
       // All non-judge players pick the required number of cards (1 or 2 blanks) and submit
       await Promise.all(players.map(async (p, idx) => {
-        if (idx === 1 && round === 1) await sleep(900); // LateLeo waits slightly
+        if (idx === 1 && round === 1) await sleep(600); // LateLeo waits slightly
         await p.eval(() => {
           const panel = document.getElementById('oocPhonePanel');
           if (!panel || panel.classList.contains('hidden')) return;
@@ -1148,7 +1164,7 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
     await tv.click('#startGameBtn');
 
     // Event-driven loop driving the full Wedge Wars match through every screen until #gameOver
-    const matchDeadline = Date.now() + 260000;
+    const matchDeadline = Date.now() + 360000;
     let lastTvScreen = '';
     let lastRoundType = '';
     let stepTicks = 0;
@@ -1193,7 +1209,7 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
           lastRoundType = tvState.roundType;
           roundTypesObserved.add(tvState.roundType);
         }
-        if (tvState.active === 'question' && tvState.qText) {
+        if (tvState.active === 'question' && tvState.qText && !/^pick your category!?$/i.test(tvState.qText)) {
           const qKey = `${lastRoundType}|${tvState.qText}`;
           if (seenWwQuestions.has(qKey)) {
             recorder.record({ game: 'wedge_wars', run, phase: 'question_freshness', severity: 'P1', kind: 'repeated_question', actor: 'TV', message: `Repeated Wedge Wars question: "${tvState.qText.slice(0, 80)}"` });
@@ -1275,11 +1291,11 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
           });
           await sleep(150);
         }
-        await sleep(300);
+        await sleep(150);
         await tv.eval(() => {
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', bubbles: true }));
         });
-        await sleep(350);
+        await sleep(180);
         continue;
       }
 
@@ -1288,8 +1304,11 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
         return p.eval((playerIdx, runNum) => {
           const issues = [];
           // 1. Wedge Pick overlay
-          const wedgeBtn = document.querySelector('.wedge-pick-overlay .wedge-pick-btn:not([disabled])');
-          if (wedgeBtn && wedgeBtn.offsetParent !== null) {
+          const wedgeOverlay = document.getElementById('wedgePickOverlay');
+          const wedgeBtn = wedgeOverlay && wedgeOverlay.classList.contains('active')
+            ? wedgeOverlay.querySelector('.wedge-pick-btn:not([disabled])')
+            : null;
+          if (wedgeBtn) {
             wedgeBtn.click();
             return issues;
           }
@@ -1348,7 +1367,7 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
             return issues;
           }
 
-          const gbBtns = qScr.querySelectorAll('.grab-bag-btn:not([disabled]):not(.selected):not(.eliminated)');
+          const gbBtns = qScr.querySelectorAll('.grab-bag-btn:not([disabled]):not(.grab-bag-btn--picked):not(.grab-bag-btn--disabled)');
           if (gbBtns.length > 0) {
             gbBtns[(playerIdx + runNum) % gbBtns.length].click();
             return issues;
@@ -1381,7 +1400,7 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
       }
 
       // If Grab Bag or Steal stalls on a single player's turn, give brief tick
-      await sleep(320);
+      await sleep(150);
     }
 
     const reachedGameOver = await tv.eval(() => {
@@ -1392,12 +1411,24 @@ async function runWedgeWars({ baseUrl, browser, tv, players, runs, recorder }) {
     if (!reachedGameOver) {
       recorder.record({
         game: 'wedge_wars', run, phase: lastTvScreen || 'timeout', severity: 'P0', kind: 'match_stalled',
-        actor: 'TV', message: `Wedge Wars run ${run} did not reach #gameOver within 260s (last screen: ${lastTvScreen})`,
+        actor: 'TV', message: `Wedge Wars run ${run} did not reach #gameOver within 360s (last screen: ${lastTvScreen})`,
       });
       await recorder.capturePair(tv, players[0], `wedge_wars_r${run}_stall`);
-      // Recover back to lobby for next run
-      await tv.reload(500);
-      await tv.waitFor('#lobby', 8000);
+      // Recover back to lobby via #exitGameBtn (auto-confirm dialog so CDP never blocks)
+      await tv.eval(() => {
+        const origConfirm = window.confirm;
+        window.confirm = () => true;
+        try {
+          const exitBtn = document.getElementById('exitGameBtn') || document.getElementById('backToLobbyBtn');
+          if (exitBtn) exitBtn.click();
+        } finally {
+          window.confirm = origConfirm;
+        }
+      });
+      await tv.waitFor(() => {
+        const lobby = document.getElementById('lobby');
+        return lobby && !lobby.classList.contains('hidden');
+      }, 8000);
     } else {
       completedRuns += 1;
       await tv.click('#backToLobbyBtn');

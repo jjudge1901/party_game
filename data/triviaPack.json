@@ -19,12 +19,12 @@
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic", "weird_wild"],
       "category": "Science & Nature",
-      "question": "What do caterpillars build around themselves before turning into butterflies?",
+      "question": "What protective case does a butterfly caterpillar form around itself while transforming into a butterfly?",
       "options": ["A nest", "A chrysalis", "A burrow", "A hive"],
       "correctIndex": 1,
-      "acceptableAnswers": ["chrysalis", "a chrysalis", "cocoon", "pupa", "krisalis"],
+      "acceptableAnswers": ["chrysalis", "a chrysalis", "pupa", "krisalis"],
       "hint1": "It hangs safely from a branch while the caterpillar transforms.",
-      "hint2": "This hard protective shell starts with the letters C-H (often confused with a moth's cocoon)."
+      "hint2": "Unlike a moth's silky cocoon, a butterfly forms this smooth, hard case whose name begins with the letter C."
     },
     {
       "id": "trv_k5_ent_01",
@@ -48,7 +48,7 @@
       "correctIndex": 1,
       "acceptableAnswers": ["Mayflower", "The Mayflower", "may flower"],
       "hint1": "Its name combines a spring month and something that blooms.",
-      "hint2": "The month is May, followed by 'flower'."
+      "hint2": "Think of the famous spring saying: April showers bring what in the next month?"
     },
     {
       "id": "trv_k5_art_01",
@@ -72,7 +72,7 @@
       "correctIndex": 1,
       "acceptableAnswers": ["Goalkeeper", "Goalie", "Keeper", "goaly"],
       "hint1": "They wear padded gloves and stand in front of the net.",
-      "hint2": "Also called a 'goalie' — they keep the ball out of the goal."
+      "hint2": "They are the last line of defense, diving to block every shot at the net."
     },
     {
       "id": "trv_512_geo_01",
@@ -115,12 +115,12 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["classic"],
       "category": "History",
-      "question": "Which ancient wonder stood in the harbor of Alexandria, Egypt, to guide ships safely at night?",
+      "question": "Which ancient wonder stood on a small island in an Egyptian Mediterranean harbor to guide ships safely at night?",
       "options": ["Colossus of Rhodes", "Hanging Gardens", "Lighthouse of Alexandria", "Temple of Artemis"],
       "correctIndex": 2,
       "acceptableAnswers": ["Lighthouse of Alexandria", "Pharos of Alexandria", "The Lighthouse", "Lighthouse"],
       "hint1": "It used a roaring fire and giant polished mirrors at the top of a tower.",
-      "hint2": "Its name describes a coastal tower that shines a guiding beam of light."
+      "hint2": "Its name combines a coastal warning tower with the famous Egyptian port city named after Alexander the Great."
     },
     {
       "id": "trv_512_art_01",
@@ -144,7 +144,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Love"],
       "hint1": "It likely comes from the French word 'l'oeuf', meaning an egg shaped like a 0.",
-      "hint2": "It is also the word for affection — '15-___'."
+      "hint2": "It is also a common word for deep affection, often heard as fifteen to this score."
     },
     {
       "id": "trv_ad_geo_01",
@@ -154,7 +154,7 @@
       "question": "Which two countries share the world's longest international land border?",
       "options": ["Russia and China", "United States and Canada", "Argentina and Chile", "India and China"],
       "correctIndex": 1,
-      "acceptableAnswers": ["United States and Canada", "US and Canada", "Canada and the US", "USA and Canada"],
+      "acceptableAnswers": ["United States and Canada", "US and Canada", "Canada and the US", "USA and Canada", "Canada and USA"],
       "hint1": "Both nations sit in North America and span nearly 5,525 miles of shared border.",
       "hint2": "Think Alaska plus the 49th parallel."
     },
@@ -180,7 +180,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["John Williams", "Williams"],
       "hint1": "He has collaborated with Steven Spielberg for more than five decades.",
-      "hint2": "First name John, last name Williams."
+      "hint2": "He also composed the unforgettable themes for Indiana Jones, Superman, and Harry Potter."
     },
     {
       "id": "trv_ad_his_01",
@@ -192,7 +192,7 @@
       "correctIndex": 1,
       "acceptableAnswers": ["Penicillin", "penicilin"],
       "hint1": "He noticed a blue-green mold killing bacteria in a forgotten petri dish.",
-      "hint2": "Starts with P-E-N and comes from Penicillium mold."
+      "hint2": "Its name comes from the Latin name of the blue-green mold that produces it, starting with P."
     },
     {
       "id": "trv_ad_art_01",
@@ -204,7 +204,7 @@
       "correctIndex": 1,
       "acceptableAnswers": ["Vincent van Gogh", "Van Gogh"],
       "hint1": "He painted the swirling night sky from his asylum window in Saint-Remy.",
-      "hint2": "Also famous for 'Sunflowers' — last name Van Gogh."
+      "hint2": "He is also famous for his bright yellow Sunflowers series and his time in Arles, France."
     },
     {
       "id": "trv_ad_spo_01",
@@ -238,9 +238,9 @@
       "question": "At what exact temperature are the Celsius and Fahrenheit scales numerically identical?",
       "options": ["-32 degrees", "-40 degrees", "-45 degrees", "-273 degrees"],
       "correctIndex": 1,
-      "acceptableAnswers": ["-40", "-40 degrees", "minus 40", "negative 40"],
-      "hint1": "It is well below freezing (0 C / 32 F), near a round multiple of ten.",
-      "hint2": "Solve 9/5 * x + 32 = x; the answer is negative forty."
+      "acceptableAnswers": ["-40", "-40 degrees", "minus 40", "negative 40", "negative forty", "minus forty", "-40 C", "-40 F"],
+      "hint1": "It is well below the freezing point of water and sits at a round multiple of ten.",
+      "hint2": "It is an extreme Arctic temperature sitting eight degrees below minus thirty-two."
     },
     {
       "id": "trv_hard_ent_01",
@@ -251,8 +251,8 @@
       "options": ["Casablanca", "Citizen Kane", "Sunset Boulevard", "The Third Man"],
       "correctIndex": 1,
       "acceptableAnswers": ["Citizen Kane"],
-      "hint1": "It tells the rise and fall of newspaper tycoon Charles Foster Kane.",
-      "hint2": "Two words: 'Citizen ___'."
+      "hint1": "It follows the rise and fall of a powerful newspaper tycoon inspired by William Randolph Hearst.",
+      "hint2": "The title is two words: a term for a country's resident followed by the tycoon's one-syllable surname."
     },
     {
       "id": "trv_hard_his_01",
@@ -264,7 +264,7 @@
       "correctIndex": 1,
       "acceptableAnswers": ["Magna Carta", "The Magna Carta"],
       "hint1": "King John sealed it at Runnymede under pressure from rebel barons.",
-      "hint2": "Latin for 'Great Charter' — starts with Magna."
+      "hint2": "Its two-word Latin name literally translates to Great Charter."
     },
     {
       "id": "trv_hard_art_01",
@@ -288,7 +288,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Knight", "The Knight", "Horse"],
       "hint1": "It moves in an L-shape: two squares in one direction and one square perpendicular.",
-      "hint2": "Usually sculpted like a horse's head."
+      "hint2": "Its piece is carved to look like a medieval armored steed."
     },
     {
       "id": "trv_k5_geo_02",
@@ -296,11 +296,11 @@
       "modifiers": ["classic"],
       "category": "Geography",
       "question": "Which icy continent sits at the very bottom of the globe at the South Pole?",
-      "options": ["Europe", "Australia", "South America", "Antarctica"],
-      "correctIndex": 3,
+      "options": ["Europe", "Antarctica", "South America", "Australia"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Antarctica"],
       "hint1": "Emperor penguins live there.",
-      "hint2": "Its name starts with Ant-."
+      "hint2": "Its name literally means opposite the Arctic."
     },
     {
       "id": "trv_k5_geo_03",
@@ -310,7 +310,7 @@
       "question": "What is the capital city of the United States?",
       "options": ["New York City", "Chicago", "Washington, D.C.", "Boston"],
       "correctIndex": 2,
-      "acceptableAnswers": ["Washington, D.C.", "Washington DC", "Washington"],
+      "acceptableAnswers": ["Washington, D.C.", "Washington DC", "Washington", "DC", "D.C."],
       "hint1": "The White House is located there.",
       "hint2": "Named after the first US president."
     },
@@ -332,11 +332,11 @@
       "modifiers": ["classic"],
       "category": "Geography",
       "question": "Which giant hot desert covers much of northern Africa?",
-      "options": ["Sahara Desert", "Gobi Desert", "Mojave Desert", "Kalahari Desert"],
-      "correctIndex": 0,
+      "options": ["Gobi Desert", "Sahara Desert", "Mojave Desert", "Kalahari Desert"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Sahara", "Sahara Desert", "The Sahara"],
       "hint1": "It is the largest hot desert in the world.",
-      "hint2": "Starts with S-A-H."
+      "hint2": "Its six-letter name comes from the Arabic word for desert and starts with S."
     },
     {
       "id": "trv_k5_geo_06",
@@ -348,7 +348,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Canada"],
       "hint1": "Its red-and-white flag has a maple leaf in the center.",
-      "hint2": "Starts with C-A-N."
+      "hint2": "Home to Toronto, Vancouver, and Niagara Falls, its name starts with C."
     },
     {
       "id": "trv_k5_geo_07",
@@ -380,11 +380,11 @@
       "modifiers": ["classic"],
       "category": "Science & Nature",
       "question": "What gas do green plants release into the air that humans and animals need to breathe?",
-      "options": ["Helium", "Neon", "Argon", "Oxygen"],
-      "correctIndex": 3,
+      "options": ["Helium", "Oxygen", "Argon", "Neon"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Oxygen", "O2"],
       "hint1": "Astronauts carry tanks of it in space.",
-      "hint2": "Starts with O-X-Y."
+      "hint2": "It makes up about one-fifth of Earth's air and starts with the letter O."
     },
     {
       "id": "trv_k5_sci_04",
@@ -396,16 +396,16 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Ostrich"],
       "hint1": "It also lays the largest egg of any living bird.",
-      "hint2": "Starts with O-S-T."
+      "hint2": "This tall African bird can sprint over 40 miles per hour and its name starts with O."
     },
     {
       "id": "trv_k5_sci_05",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic"],
       "category": "Science & Nature",
-      "question": "What is the hard outer shell of a turtle attached to its body called?",
-      "options": ["Shell", "Scales", "Bark", "Feather"],
-      "correctIndex": 0,
+      "question": "What is the hard, bony outer covering attached to a turtle's body called?",
+      "options": ["Scales", "Shell", "Bark", "Feather"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Shell", "Carapace"],
       "hint1": "Turtles tuck their heads and legs inside it for safety.",
       "hint2": "Also what you find washed up on a sandy beach."
@@ -432,7 +432,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Tadpole", "Polliwog"],
       "hint1": "It swims underwater before growing back legs.",
-      "hint2": "Starts with T-A-D."
+      "hint2": "Its seven-letter name starts with T and ends with the word pole."
     },
     {
       "id": "trv_k5_ent_02",
@@ -455,8 +455,8 @@
       "options": ["Charmander", "Squirtle", "Pikachu", "Bulbasaur"],
       "correctIndex": 2,
       "acceptableAnswers": ["Pikachu"],
-      "hint1": "It has lightning-bolt tail and red cheeks.",
-      "hint2": "Starts with P-I-K."
+      "hint1": "It has a lightning-bolt tail and bright red cheeks.",
+      "hint2": "It says its own name out loud and evolves from Pichu."
     },
     {
       "id": "trv_k5_ent_04",
@@ -504,7 +504,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Minions", "Minion"],
       "hint1": "They work for Gru and speak a funny gibberish language.",
-      "hint2": "Starts with M-I-N."
+      "hint2": "Characters named Kevin, Stuart, and Bob are famous ones, and the word starts with M."
     },
     {
       "id": "trv_k5_his_02",
@@ -536,11 +536,11 @@
       "modifiers": ["weird_wild"],
       "category": "History",
       "question": "What did ancient Egyptians use to write picture words on temple walls and papyrus scrolls?",
-      "options": ["Morse Code", "Braille", "Cursive", "Hieroglyphics"],
-      "correctIndex": 3,
+      "options": ["Morse Code", "Hieroglyphics", "Cursive", "Braille"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Hieroglyphics", "Hieroglyphs"],
       "hint1": "The symbols included tiny birds, eyes, and waves.",
-      "hint2": "Starts with H-I-E-R-O."
+      "hint2": "The Rosetta Stone helped scholars decode this ancient writing system starting with H."
     },
     {
       "id": "trv_k5_his_05",
@@ -552,7 +552,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Benjamin Franklin", "Ben Franklin", "Franklin"],
       "hint1": "His portrait is on the US $100 bill.",
-      "hint2": "First name Benjamin."
+      "hint2": "He also signed the Declaration of Independence and invented bifocal glasses."
     },
     {
       "id": "trv_k5_his_06",
@@ -571,9 +571,9 @@
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic"],
       "category": "History",
-      "question": "What giant stone castles with moats and drawbridges were protected by armored soldiers on horseback called?",
-      "options": ["Knights", "Vikings", "Pharaohs", "Cowboys"],
-      "correctIndex": 0,
+      "question": "What were the armored soldiers on horseback who protected medieval castles called?",
+      "options": ["Vikings", "Knights", "Pharaohs", "Cowboys"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Knights", "Knight"],
       "hint1": "They carried shields and swords in the Middle Ages.",
       "hint2": "Sounds just like the opposite of day, with a silent K."
@@ -588,7 +588,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Dr. Seuss", "Dr Seuss", "Theodor Geisel"],
       "hint1": "He also wrote 'The Lorax' and 'How the Grinch Stole Christmas!'",
-      "hint2": "Starts with 'Dr.'."
+      "hint2": "He wrote in playful rhymes and also created Horton the Elephant and the Sneetches."
     },
     {
       "id": "trv_k5_art_03",
@@ -612,7 +612,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Red, Yellow, and Blue", "Red Yellow Blue"],
       "hint1": "The colors of Superman's classic costume.",
-      "hint2": "Red, ___, and Blue."
+      "hint2": "Think of stop signs, sunshine, and a clear summer sky."
     },
     {
       "id": "trv_k5_art_05",
@@ -624,7 +624,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Yellow"],
       "hint1": "The color of lemons and sunshine.",
-      "hint2": "Follow the ___ Brick Road."
+      "hint2": "Dorothy skips along this brightly colored brick road with the Scarecrow and Tin Man."
     },
     {
       "id": "trv_k5_art_06",
@@ -636,7 +636,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Origami"],
       "hint1": "A paper crane is its most famous design.",
-      "hint2": "Starts with O-R-I."
+      "hint2": "Its Japanese name combines the words for folding and paper, starting with O."
     },
     {
       "id": "trv_k5_art_07",
@@ -671,7 +671,7 @@
       "options": ["Three", "Two", "Four", "Five"],
       "correctIndex": 0,
       "acceptableAnswers": ["Three", "3"],
-      "hint1": "Think of the famous phrase: '___ strikes, you're out!'",
+      "hint1": "Think of the famous baseball saying about how many strikes mean you're out.",
       "hint2": "One less than four."
     },
     {
@@ -684,31 +684,31 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Strike", "A strike"],
       "hint1": "Marked with an 'X' on the bowling scoreboard.",
-      "hint2": "Starts with S-T-R."
+      "hint2": "It shares its name with a missed swing in baseball and starts with S."
     },
     {
       "id": "trv_k5_spo_05",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
-      "question": "In which sport do players use sticks on an ice rink to hit a flat black rubber puck into a net?",
+      "question": "In which winter sport do players wear skates and use sticks to hit a flat black rubber puck into a net?",
       "options": ["Ice Hockey", "Lacrosse", "Field Hockey", "Curling"],
       "correctIndex": 0,
       "acceptableAnswers": ["Ice Hockey", "Hockey"],
       "hint1": "The championship trophy is called the Stanley Cup.",
-      "hint2": "Ice ___."
+      "hint2": "It is played on a frozen rink with six players per team."
     },
     {
       "id": "trv_k5_spo_06",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["weird_wild"],
       "category": "Sports & Leisure",
-      "question": "In the classic card game UNO, what word must you shout when you have only one card left?",
-      "options": ["Bingo!", "Checkmate!", "Yahtzee!", "Uno!"],
-      "correctIndex": 3,
+      "question": "In the classic color-and-number matching card game with Draw Four and Skip cards, what word must you shout when you have only one card left?",
+      "options": ["Bingo!", "Uno!", "Yahtzee!", "Checkmate!"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Uno", "UNO!"],
-      "hint1": "It is the Spanish word for 'one'.",
-      "hint2": "It is literally the name of the game."
+      "hint1": "It is the Spanish word for the number one.",
+      "hint2": "It is a three-letter word starting with the letter U."
     },
     {
       "id": "trv_k5_spo_07",
@@ -756,7 +756,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Equator", "The Equator"],
       "hint1": "Ecuador in South America is named directly after it.",
-      "hint2": "Starts with E-Q-U."
+      "hint2": "It splits Earth into two equal halves, and its name starts with the letter E."
     },
     {
       "id": "trv_512_geo_05",
@@ -776,11 +776,11 @@
       "modifiers": ["action_twist"],
       "category": "Geography",
       "question": "Which famous man-made waterway lets ships shortcut between the Atlantic and Pacific Oceans in Central America?",
-      "options": ["Panama Canal", "Suez Canal", "Erie Canal", "Kiel Canal"],
-      "correctIndex": 0,
+      "options": ["Suez Canal", "Panama Canal", "Erie Canal", "Kiel Canal"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Panama Canal", "The Panama Canal"],
       "hint1": "Opened in 1914 and uses giant water locks to lift ships.",
-      "hint2": "Named after the country of Panama."
+      "hint2": "It cuts straight across the narrow Central American isthmus linking North and South America."
     },
     {
       "id": "trv_512_geo_07",
@@ -816,7 +816,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Nitrogen", "N2"],
       "hint1": "It is much more abundant than oxygen (21%).",
-      "hint2": "Liquid ___ is super cold and starts with N."
+      "hint2": "Its super-cold liquid form is used in science demos and starts with the letter N."
     },
     {
       "id": "trv_512_sci_04",
@@ -848,11 +848,11 @@
       "modifiers": ["action_twist"],
       "category": "Science & Nature",
       "question": "How long does it take sunlight to travel from the Sun to Earth?",
-      "options": ["About 8 minutes", "About 8 seconds", "About 8 hours", "About 8 days"],
-      "correctIndex": 0,
+      "options": ["About 8 seconds", "About 8 minutes", "About 8 hours", "About 8 days"],
+      "correctIndex": 1,
       "acceptableAnswers": ["8 minutes", "About 8 minutes", "Eight minutes"],
       "hint1": "Light moves at 186,000 miles per second across 93 million miles.",
-      "hint2": "Roughly eight ___ (specifically ~8 minutes 20 seconds)."
+      "hint2": "It takes just a little over 500 seconds, which is less than a quarter of an hour."
     },
     {
       "id": "trv_512_sci_07",
@@ -864,7 +864,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Ag"],
       "hint1": "It comes from the Latin word 'argentum'.",
-      "hint2": "Au is gold; this one is A-_."
+      "hint2": "The symbol for gold starts with A and ends with U; silver starts with A and takes its second letter from the middle of argentum."
     },
     {
       "id": "trv_512_ent_02",
@@ -876,7 +876,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Millennium Falcon", "The Millennium Falcon"],
       "hint1": "He brags it made the Kessel Run in less than twelve parsecs.",
-      "hint2": "Millennium ___."
+      "hint2": "Its two-word name combines a thousand-year span with a swift bird of prey."
     },
     {
       "id": "trv_512_ent_03",
@@ -884,11 +884,11 @@
       "modifiers": ["classic"],
       "category": "Entertainment",
       "question": "Which animated Studio Ghibli masterpiece follows Chihiro as she works in a mysterious spirit bathhouse?",
-      "options": ["Spirited Away", "My Neighbor Totoro", "Howl's Moving Castle", "Ponyo"],
-      "correctIndex": 0,
+      "options": ["My Neighbor Totoro", "Spirited Away", "Howl's Moving Castle", "Ponyo"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Spirited Away"],
       "hint1": "Won the Academy Award for Best Animated Feature in 2003.",
-      "hint2": "___ Away."
+      "hint2": "Directed by Hayao Miyazaki, its two-word English title refers to being carried off by ghosts."
     },
     {
       "id": "trv_512_ent_04",
@@ -900,14 +900,14 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Vibranium"],
       "hint1": "It comes from Wakanda and absorbs shock waves.",
-      "hint2": "Starts with V-I-B."
+      "hint2": "This rare metal absorbs vibrations and its name starts with the letter V."
     },
     {
       "id": "trv_512_ent_05",
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["action_twist"],
       "category": "Entertainment",
-      "question": "Which blue Sega hedgehog zooms through Green Hill Zone collecting golden rings?",
+      "question": "Which speedy blue Sega video game mascot zooms through Green Hill Zone collecting golden rings?",
       "options": ["Sonic the Hedgehog", "Crash Bandicoot", "Spyro", "Mega Man"],
       "correctIndex": 0,
       "acceptableAnswers": ["Sonic", "Sonic the Hedgehog"],
@@ -920,11 +920,11 @@
       "modifiers": ["classic"],
       "category": "Entertainment",
       "question": "In 'Spider-Man: Into the Spider-Verse', what is the name of the Brooklyn teenager who becomes the new Spider-Man?",
-      "options": ["Peter Parker", "Miguel O'Hara", "Ned Leeds", "Miles Morales"],
-      "correctIndex": 3,
+      "options": ["Peter Parker", "Miles Morales", "Ned Leeds", "Miguel O'Hara"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Miles Morales", "Miles"],
       "hint1": "He wears a black-and-red suit and has invisibility and venom shock powers.",
-      "hint2": "First name Miles."
+      "hint2": "His first name is also a common unit of road distance."
     },
     {
       "id": "trv_512_ent_07",
@@ -948,7 +948,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["1912"],
       "hint1": "Two years before World War I began in 1914.",
-      "hint2": "Nineteen-___."
+      "hint2": "It happened in April, twelve years into the twentieth century."
     },
     {
       "id": "trv_512_his_03",
@@ -960,19 +960,19 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Colosseum", "The Colosseum", "Coliseum"],
       "hint1": "Its name comes from a colossal statue that stood nearby.",
-      "hint2": "Starts with C-O-L."
+      "hint2": "Its oval stone ruins still stand in the center of Rome, starting with the letter C."
     },
     {
       "id": "trv_512_his_04",
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["action_twist"],
       "category": "History",
-      "question": "Which courageous civil rights leader helped lead hundreds of enslaved people to freedom on the Underground Railroad?",
-      "options": ["Rosa Parks", "Susan B. Anthony", "Clara Barton", "Harriet Tubman"],
-      "correctIndex": 3,
+      "question": "Which courageous abolitionist made around 13 rescue missions leading roughly 70 enslaved people to freedom on the Underground Railroad?",
+      "options": ["Rosa Parks", "Harriet Tubman", "Clara Barton", "Susan B. Anthony"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Harriet Tubman", "Tubman"],
       "hint1": "She was nicknamed 'Moses' and never lost a single passenger.",
-      "hint2": "First name Harriet."
+      "hint2": "She also served as an armed scout and spy for the Union during the Civil War."
     },
     {
       "id": "trv_512_his_05",
@@ -984,7 +984,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Johannes Gutenberg", "Gutenberg"],
       "hint1": "The famous early printed Bible is named after him.",
-      "hint2": "Last name Gutenberg."
+      "hint2": "His workshop was in Mainz, Germany, and his initials are J and G."
     },
     {
       "id": "trv_512_his_06",
@@ -996,7 +996,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Pompeii"],
       "hint1": "It sits near modern-day Naples in southern Italy.",
-      "hint2": "Starts with P-O-M."
+      "hint2": "Excavations preserved its Roman streets and mosaics under ash, and its name starts with P."
     },
     {
       "id": "trv_512_his_07",
@@ -1008,7 +1008,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Berlin Wall", "The Berlin Wall"],
       "hint1": "Named after Germany's capital city.",
-      "hint2": "___ Wall."
+      "hint2": "It stood for 28 years around the western half of Germany's capital."
     },
     {
       "id": "trv_512_art_02",
@@ -1016,11 +1016,11 @@
       "modifiers": ["classic"],
       "category": "Art & Literature",
       "question": "Who wrote 'The Hobbit' and 'The Lord of the Rings'?",
-      "options": ["C.S. Lewis", "George R.R. Martin", "Roald Dahl", "J.R.R. Tolkien"],
-      "correctIndex": 3,
+      "options": ["C.S. Lewis", "J.R.R. Tolkien", "Roald Dahl", "George R.R. Martin"],
+      "correctIndex": 1,
       "acceptableAnswers": ["J.R.R. Tolkien", "Tolkien", "JRR Tolkien"],
       "hint1": "He was an Oxford professor who invented full Elvish languages.",
-      "hint2": "Last name Tolkien."
+      "hint2": "He was a close friend of C.S. Lewis and used three initials before his surname."
     },
     {
       "id": "trv_512_art_03",
@@ -1031,7 +1031,7 @@
       "options": ["Verona", "Venice", "Milan", "Florence"],
       "correctIndex": 0,
       "acceptableAnswers": ["Verona"],
-      "hint1": "'In fair ___, where we lay our scene.'",
+      "hint1": "The play's opening prologue calls it a fair Italian city where we lay our scene.",
       "hint2": "Six letters, starts with V."
     },
     {
@@ -1044,7 +1044,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Sherlock Holmes", "Holmes", "Sherlock"],
       "hint1": "His loyal friend and chronicler is Dr. John Watson.",
-      "hint2": "First name Sherlock."
+      "hint2": "Famous for his deerstalker cap, magnifying glass, and sharp deductive reasoning."
     },
     {
       "id": "trv_512_art_05",
@@ -1068,7 +1068,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["17", "Seventeen"],
       "hint1": "The line pattern is 5, 7, 5.",
-      "hint2": "Add 5 + 7 + 5."
+      "hint2": "Add five, seven, and five together."
     },
     {
       "id": "trv_512_art_07",
@@ -1080,7 +1080,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Cheshire Cat", "The Cheshire Cat"],
       "hint1": "Named after an English county.",
-      "hint2": "Starts with C-H-E-S."
+      "hint2": "Its name comes from a county in northwestern England famous for cheese, starting with C."
     },
     {
       "id": "trv_512_spo_02",
@@ -1099,24 +1099,24 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
-      "question": "Which country invented the sport of basketball when James Naismith hung peach baskets in Springfield, Massachusetts in 1891?",
+      "question": "In which country was basketball invented when James Naismith hung peach baskets in a YMCA gymnasium in 1891?",
       "options": ["United States", "England", "France", "Spain"],
       "correctIndex": 0,
       "acceptableAnswers": ["United States", "USA", "US", "America"],
-      "hint1": "Springfield, Massachusetts is in New England.",
-      "hint2": "Home of the NBA."
+      "hint1": "It was invented in the city of Springfield in New England.",
+      "hint2": "It is home to the NBA and the Naismith Basketball Hall of Fame."
     },
     {
       "id": "trv_512_spo_04",
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["action_twist"],
       "category": "Sports & Leisure",
-      "question": "In the Olympics, what three precious-metal medals are awarded for 1st, 2nd, and 3rd place?",
+      "question": "In the Olympics, what three metal medals are awarded for 1st, 2nd, and 3rd place?",
       "options": ["Gold, Silver, and Bronze", "Platinum, Gold, and Copper", "Diamond, Gold, and Silver", "Gold, Brass, and Iron"],
       "correctIndex": 0,
       "acceptableAnswers": ["Gold, Silver, and Bronze", "Gold Silver Bronze"],
-      "hint1": "Bronze is an alloy of copper and tin.",
-      "hint2": "Gold, ___, and Bronze."
+      "hint1": "The first two are precious metals, and the third is a copper-and-tin alloy.",
+      "hint2": "First place is yellow, second place is shiny gray, and third place is reddish-brown."
     },
     {
       "id": "trv_512_spo_05",
@@ -1135,12 +1135,12 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
-      "question": "What famous annual bicycle race winds roughly 2,100 miles across France and finishes in Paris?",
+      "question": "What famous annual bicycle race winds roughly 2,100 miles through Western Europe and finishes on the Champs-Elysees?",
       "options": ["Tour de France", "Giro d'Italia", "Vuelta a Espana", "Paris-Roubaix"],
       "correctIndex": 0,
       "acceptableAnswers": ["Tour de France", "The Tour de France"],
       "hint1": "The overall leader wears the iconic yellow jersey.",
-      "hint2": "Tour de ___."
+      "hint2": "Its three-word French title finishes in Paris every July."
     },
     {
       "id": "trv_512_spo_07",
@@ -1151,8 +1151,8 @@
       "options": ["Puck", "Wicket", "Quoits", "Shuttlecock"],
       "correctIndex": 3,
       "acceptableAnswers": ["Shuttlecock", "Birdie"],
-      "hint1": "Casually nicknamed a 'birdie'.",
-      "hint2": "Starts with 'Shuttle-'."
+      "hint1": "Players casually give it a nickname that sounds like a tiny flying songbird.",
+      "hint2": "Its official name starts with the same word as a space craft or airport bus."
     },
     {
       "id": "trv_ad_geo_02",
@@ -1164,7 +1164,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Canberra"],
       "hint1": "It was purpose-built as a compromise between Sydney and Melbourne.",
-      "hint2": "Starts with C-A-N."
+      "hint2": "Located in the Australian Capital Territory, its eight-letter name starts with C."
     },
     {
       "id": "trv_ad_geo_03",
@@ -1172,11 +1172,11 @@
       "modifiers": ["classic"],
       "category": "Geography",
       "question": "Which European river flows through ten countries — more than any other river in the world?",
-      "options": ["Danube", "Rhine", "Volga", "Seine"],
-      "correctIndex": 0,
+      "options": ["Rhine", "Danube", "Volga", "Seine"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Danube", "The Danube", "Danube River"],
       "hint1": "It passes through Vienna, Bratislava, Budapest, and Belgrade.",
-      "hint2": "Johann Strauss II wrote 'The Blue ___' waltz about it."
+      "hint2": "Johann Strauss the Second wrote a famous blue waltz celebrating this river."
     },
     {
       "id": "trv_ad_geo_04",
@@ -1187,8 +1187,8 @@
       "options": ["Egypt", "South Africa", "Nigeria", "Kenya"],
       "correctIndex": 2,
       "acceptableAnswers": ["Nigeria"],
-      "hint1": "Home to Lagos and its capital Abuja, with over 220 million residents.",
-      "hint2": "Starts with N-I-G."
+      "hint1": "It sits along the Gulf of Guinea in West Africa and has over 220 million residents.",
+      "hint2": "Its largest city is Lagos and its capital city is Abuja."
     },
     {
       "id": "trv_ad_geo_05",
@@ -1200,7 +1200,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Tanzania"],
       "hint1": "Located just south of the Kenyan border, also home to the Serengeti.",
-      "hint2": "Starts with T-A-N."
+      "hint2": "It sits on the Indian Ocean coast of East Africa, with Zanzibar just offshore, starting with T."
     },
     {
       "id": "trv_ad_geo_06",
@@ -1247,7 +1247,7 @@
       "options": ["Lead", "Gallium", "Mercury", "Sodium"],
       "correctIndex": 2,
       "acceptableAnswers": ["Mercury", "Hg", "Quicksilver"],
-      "hint1": "Historically nicknamed 'quicksilver' and used in old thermometers.",
+      "hint1": "It is a silvery-white heavy metal once used inside glass thermometers and barometers.",
       "hint2": "Shares its name with the closest planet to the Sun."
     },
     {
@@ -1259,8 +1259,8 @@
       "options": ["206", "156", "256", "306"],
       "correctIndex": 0,
       "acceptableAnswers": ["206", "Two hundred six", "Two hundred and six"],
-      "hint1": "Babies are born with around 270-300, many of which fuse together as we grow.",
-      "hint2": "Just over two hundred — two-zero-six."
+      "hint1": "Babies are born with around 270 to 300, many of which fuse together as we grow.",
+      "hint2": "It is slightly more than two hundred, with a six in the ones place."
     },
     {
       "id": "trv_ad_sci_05",
@@ -1283,8 +1283,8 @@
       "options": ["Watt", "Volt", "Ohm", "Ampere"],
       "correctIndex": 2,
       "acceptableAnswers": ["Ohm", "Ohms"],
-      "hint1": "Represented by the Greek capital letter Omega (Ω).",
-      "hint2": "Named after German physicist Georg ___ — three letters."
+      "hint1": "Represented by the Greek capital letter Omega.",
+      "hint2": "Named after a 19th-century German physicist with a three-letter surname starting with O."
     },
     {
       "id": "trv_ad_sci_07",
@@ -1296,7 +1296,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Ganymede"],
       "hint1": "It is even larger in diameter than the planet Mercury.",
-      "hint2": "Starts with G-A-N."
+      "hint2": "Discovered by Galileo in 1610, its name comes from Greek mythology and starts with G."
     },
     {
       "id": "trv_ad_ent_02",
@@ -1308,7 +1308,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["The Shawshank Redemption", "Shawshank Redemption"],
       "hint1": "Adapted from a Stephen King novella set inside a Maine prison.",
-      "hint2": "The ___ Redemption."
+      "hint2": "Its title names the fictional Maine prison followed by the word Redemption."
     },
     {
       "id": "trv_ad_ent_03",
@@ -1320,7 +1320,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Pink Floyd"],
       "hint1": "Its iconic cover shows white light splitting into a rainbow through a prism.",
-      "hint2": "Two words: a color plus 'Floyd'."
+      "hint2": "Band members included Roger Waters and David Gilmour, and their name starts with a bright color."
     },
     {
       "id": "trv_ad_ent_04",
@@ -1332,7 +1332,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["James Earl Jones", "Jones"],
       "hint1": "He also recorded 'This is CNN' and starred in 'Field of Dreams'.",
-      "hint2": "Known by all three names: James Earl ___."
+      "hint2": "He had a famously deep baritone voice and is credited by all three of his names."
     },
     {
       "id": "trv_ad_ent_05",
@@ -1344,7 +1344,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Metal Gear", "Metal Gear Solid"],
       "hint1": "Famous for sneaking past guards while hiding inside a cardboard box.",
-      "hint2": "___ Gear Solid."
+      "hint2": "Its two-word title pairs a hard material with a toothed mechanical wheel."
     },
     {
       "id": "trv_ad_ent_06",
@@ -1363,12 +1363,12 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["classic"],
       "category": "Entertainment",
-      "question": "In 'The Simpsons', what is the name of the Springfield tavern owned by Moe Szyslak?",
-      "options": ["Paddy's Pub", "Cheers", "The Drunken Clam", "Moe's Tavern"],
-      "correctIndex": 3,
+      "question": "In 'The Simpsons', what is the name of the local Springfield bar where Homer drinks Duff Beer?",
+      "options": ["Paddy's Pub", "Moe's Tavern", "The Drunken Clam", "Cheers"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Moe's Tavern", "Moe's"],
-      "hint1": "Homer Simpson spends much of his free time drinking Duff Beer there.",
-      "hint2": "Named right after its owner Moe."
+      "hint1": "Bart Simpson famously makes prank phone calls to its grumpy bartender.",
+      "hint2": "It is named after its owner, a bartender with a three-letter first name starting with M."
     },
     {
       "id": "trv_ad_his_02",
@@ -1380,7 +1380,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Silk Road", "The Silk Road"],
       "hint1": "Named after a prized luxury fabric spun by caterpillars in China.",
-      "hint2": "___ Road."
+      "hint2": "Its two-word name combines that prized woven fabric with a word for a highway."
     },
     {
       "id": "trv_ad_his_03",
@@ -1392,7 +1392,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["1776"],
       "hint1": "Adopted on July 4 during the American Revolution.",
-      "hint2": "Seventeen seventy-___."
+      "hint2": "Think of the famous four-digit year ending in six that inspired the Philadelphia basketball team's nickname."
     },
     {
       "id": "trv_ad_his_04",
@@ -1400,11 +1400,11 @@
       "modifiers": ["action_twist"],
       "category": "History",
       "question": "Which French military leader was finally defeated at the Battle of Waterloo in 1815?",
-      "options": ["Napoleon Bonaparte", "King Louis XIV", "Charles de Gaulle", "Marquis de Lafayette"],
-      "correctIndex": 0,
+      "options": ["King Louis XIV", "Napoleon Bonaparte", "Charles de Gaulle", "Marquis de Lafayette"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Napoleon", "Napoleon Bonaparte", "Bonaparte"],
       "hint1": "After Waterloo he was exiled to the remote island of Saint Helena.",
-      "hint2": "First name Napoleon."
+      "hint2": "He crowned himself Emperor of the French in 1804 and was born on the island of Corsica."
     },
     {
       "id": "trv_ad_his_05",
@@ -1412,11 +1412,11 @@
       "modifiers": ["classic"],
       "category": "History",
       "question": "Who became the first Black president of South Africa in 1994 after 27 years in prison?",
-      "options": ["Desmond Tutu", "Kwame Nkrumah", "Kofi Annan", "Nelson Mandela"],
-      "correctIndex": 3,
+      "options": ["Desmond Tutu", "Nelson Mandela", "Kofi Annan", "Kwame Nkrumah"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Nelson Mandela", "Mandela"],
       "hint1": "He was held for 18 of those years on Robben Island.",
-      "hint2": "First name Nelson."
+      "hint2": "He won the 1993 Nobel Peace Prize for helping end apartheid."
     },
     {
       "id": "trv_ad_his_06",
@@ -1440,7 +1440,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Henry VIII", "King Henry VIII", "Henry the Eighth"],
       "hint1": "Father of Queen Elizabeth I.",
-      "hint2": "Tudor king numbered VIII."
+      "hint2": "He was a famous Tudor king remembered with a rhyme about his six wives' fates."
     },
     {
       "id": "trv_ad_art_02",
@@ -1448,11 +1448,11 @@
       "modifiers": ["classic"],
       "category": "Art & Literature",
       "question": "Who wrote the classic 1925 American novel 'The Great Gatsby'?",
-      "options": ["Ernest Hemingway", "John Steinbeck", "William Faulkner", "F. Scott Fitzgerald"],
-      "correctIndex": 3,
+      "options": ["Ernest Hemingway", "F. Scott Fitzgerald", "William Faulkner", "John Steinbeck"],
+      "correctIndex": 1,
       "acceptableAnswers": ["F. Scott Fitzgerald", "Fitzgerald", "Scott Fitzgerald"],
       "hint1": "Chronicled the Roaring Twenties and Jazz Age on Long Island.",
-      "hint2": "Last name Fitzgerald."
+      "hint2": "He was famous for his glamorous marriage to Zelda and used his first initial F."
     },
     {
       "id": "trv_ad_art_03",
@@ -1460,11 +1460,11 @@
       "modifiers": ["classic"],
       "category": "Art & Literature",
       "question": "Which Dutch master painted 'Girl with a Pearl Earring' around 1665?",
-      "options": ["Johannes Vermeer", "Rembrandt", "Frans Hals", "Hieronymus Bosch"],
-      "correctIndex": 0,
+      "options": ["Rembrandt", "Johannes Vermeer", "Frans Hals", "Hieronymus Bosch"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Johannes Vermeer", "Vermeer"],
       "hint1": "He was based in Delft and only about 34 of his paintings survive.",
-      "hint2": "Last name Vermeer."
+      "hint2": "He is celebrated for luminous indoor light in paintings like The Milkmaid."
     },
     {
       "id": "trv_ad_art_04",
@@ -1488,7 +1488,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Harper Lee", "Lee"],
       "hint1": "Features lawyer Atticus Finch and his daughter Scout in Maycomb, Alabama.",
-      "hint2": "First name Harper."
+      "hint2": "She was a childhood friend of Truman Capote and won the Pulitzer Prize for her debut novel."
     },
     {
       "id": "trv_ad_art_06",
@@ -1500,7 +1500,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Pablo Picasso", "Picasso"],
       "hint1": "Also famous for his Blue Period and Rose Period.",
-      "hint2": "First name Pablo."
+      "hint2": "He lived much of his life in France and painted Les Demoiselles d'Avignon."
     },
     {
       "id": "trv_ad_art_07",
@@ -1512,7 +1512,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Jane Austen", "Austen"],
       "hint1": "Created Elizabeth Bennet and Mr. Darcy.",
-      "hint2": "First name Jane."
+      "hint2": "She wrote six major Regency-era novels in England and first published anonymously."
     },
     {
       "id": "trv_ad_spo_02",
@@ -1536,7 +1536,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Wimbledon"],
       "hint1": "Famous for its strict all-white dress code and strawberries and cream.",
-      "hint2": "Starts with W-I-M."
+      "hint2": "Held in southwest London every summer, its nine-letter name starts with W."
     },
     {
       "id": "trv_ad_spo_04",
@@ -1572,7 +1572,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Wayne Gretzky", "Gretzky"],
       "hint1": "His jersey number 99 is retired league-wide across the NHL.",
-      "hint2": "First name Wayne."
+      "hint2": "He won four Stanley Cups with the Edmonton Oilers before being traded to Los Angeles."
     },
     {
       "id": "trv_ad_spo_07",
@@ -1608,7 +1608,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["Lake Baikal", "Baikal"],
       "hint1": "It is also the world's deepest and oldest freshwater lake.",
-      "hint2": "Starts with B-A-I."
+      "hint2": "Located in southern Siberia near Mongolia, its name starts with the letter B."
     },
     {
       "id": "trv_hard_geo_04",
@@ -1620,7 +1620,7 @@
       "correctIndex": 2,
       "acceptableAnswers": ["San Marino"],
       "hint1": "Not Vatican City — this one sits near Rimini and dates back to 301 AD.",
-      "hint2": "Two words: San ___."
+      "hint2": "It is named after a Christian stonemason saint, starting with the word San."
     },
     {
       "id": "trv_hard_geo_05",
@@ -1656,7 +1656,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Ethiopia"],
       "hint1": "Located in the Horn of Africa and famous as the birthplace of Arabica coffee.",
-      "hint2": "Starts with E-T-H."
+      "hint2": "It is one of Africa's oldest independent nations, and its name starts with the letter E."
     },
     {
       "id": "trv_hard_sci_02",
@@ -1679,8 +1679,8 @@
       "options": ["Charles Darwin", "Louis Pasteur", "Carl Linnaeus", "Gregor Mendel"],
       "correctIndex": 3,
       "acceptableAnswers": ["Gregor Mendel", "Mendel"],
-      "hint1": "Dominant and recessive traits are part of ___ian genetics.",
-      "hint2": "First name Gregor."
+      "hint1": "Dominant and recessive patterns of inheritance are named after his pea-plant studies.",
+      "hint2": "He conducted his famous experiments in an abbey garden in Brno, and his initials are G and M."
     },
     {
       "id": "trv_hard_sci_04",
@@ -1692,7 +1692,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Tardigrades", "Tardigrade"],
       "hint1": "Their name literally means 'slow steppers'.",
-      "hint2": "Starts with T-A-R-D-I."
+      "hint2": "Their ten-letter scientific name starts with T and shares its root with the word tardy."
     },
     {
       "id": "trv_hard_sci_05",
@@ -1700,11 +1700,11 @@
       "modifiers": ["classic"],
       "category": "Science & Nature",
       "question": "In astronomy, what is the name for the bright explosion of a massive star at the end of its life cycle?",
-      "options": ["Pulsar", "Quasar", "Nebula", "Supernova"],
-      "correctIndex": 3,
+      "options": ["Pulsar", "Supernova", "Nebula", "Quasar"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Supernova"],
       "hint1": "Can briefly outshine an entire galaxy and forges heavy elements like gold.",
-      "hint2": "Super + nova."
+      "hint2": "Its name combines a prefix for extreme greatness with the Latin word for new."
     },
     {
       "id": "trv_hard_sci_06",
@@ -1716,7 +1716,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Ada Lovelace", "Lovelace"],
       "hint1": "She was the daughter of Romantic poet Lord Byron.",
-      "hint2": "First name Ada."
+      "hint2": "A twentieth-century programming language developed for the US Defense Department was named in her honor."
     },
     {
       "id": "trv_hard_sci_07",
@@ -1728,7 +1728,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Doppler Effect", "The Doppler Effect", "Doppler Shift"],
       "hint1": "Also used in weather radar and measuring the redshift of distant galaxies.",
-      "hint2": "Named after Austrian physicist Christian ___."
+      "hint2": "Named after a 19th-century Austrian physicist whose surname starts with D."
     },
     {
       "id": "trv_hard_ent_02",
@@ -1736,23 +1736,23 @@
       "modifiers": ["classic"],
       "category": "Entertainment",
       "question": "Which Japanese director made the 1954 samurai masterpiece 'Seven Samurai', later remade as 'The Magnificent Seven'?",
-      "options": ["Yasujiro Ozu", "Hayao Miyazaki", "Kenji Mizoguchi", "Akira Kurosawa"],
-      "correctIndex": 3,
+      "options": ["Yasujiro Ozu", "Akira Kurosawa", "Kenji Mizoguchi", "Hayao Miyazaki"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Akira Kurosawa", "Kurosawa"],
       "hint1": "He also directed 'Rashomon' and 'Ran'.",
-      "hint2": "Last name Kurosawa."
+      "hint2": "His samurai classics inspired George Lucas when creating Star Wars, and his initials are A and K."
     },
     {
       "id": "trv_hard_ent_03",
       "tiers": ["adult_hard"],
       "modifiers": ["classic"],
       "category": "Entertainment",
-      "question": "What is the acronym for achieving the rare entertainment grand slam of winning an Emmy, Grammy, Oscar, and Tony Award?",
-      "options": ["EGOT", "GOTE", "TOGE", "MEGA"],
-      "correctIndex": 0,
+      "question": "What four-letter acronym names the rare entertainment grand slam of winning major awards in television, music, film, and Broadway theater?",
+      "options": ["GOTE", "EGOT", "TOGE", "MEGA"],
+      "correctIndex": 1,
       "acceptableAnswers": ["EGOT"],
       "hint1": "Coined by actor Philip Michael Thomas; winners include Audrey Hepburn and John Legend.",
-      "hint2": "Take the first letter of Emmy, Grammy, Oscar, Tony in that order."
+      "hint2": "It combines the first letters of the Emmy, Grammy, Oscar, and Tony awards."
     },
     {
       "id": "trv_hard_ent_04",
@@ -1764,7 +1764,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Metropolis"],
       "hint1": "Shares its name with Superman's fictional home city.",
-      "hint2": "Starts with M-E-T-R-O."
+      "hint2": "Its ten-letter title literally means mother city in Greek and starts with M."
     },
     {
       "id": "trv_hard_ent_05",
@@ -1776,7 +1776,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["The Silence of the Lambs", "Silence of the Lambs"],
       "hint1": "Starred Jodie Foster as Clarice Starling and Anthony Hopkins as Hannibal Lecter.",
-      "hint2": "The Silence of the ___."
+      "hint2": "The title pairs quietness with young sheep."
     },
     {
       "id": "trv_hard_ent_06",
@@ -1788,7 +1788,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Miles Davis", "Davis"],
       "hint1": "John Coltrane and Bill Evans played on the sessions with him.",
-      "hint2": "First name Miles."
+      "hint2": "He also pioneered jazz fusion with albums like Bitches Brew and had the initials M and D."
     },
     {
       "id": "trv_hard_ent_07",
@@ -1800,7 +1800,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Band of Brothers"],
       "hint1": "Its title comes from Shakespeare's 'Henry V' St. Crispin's Day speech.",
-      "hint2": "Band of ___."
+      "hint2": "Its three-word title describes a close-knit group of male siblings in arms."
     },
     {
       "id": "trv_hard_his_02",
@@ -1812,7 +1812,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Peace of Westphalia", "Treaty of Westphalia", "Westphalia"],
       "hint1": "Signed in the German cities of Munster and Osnabruck.",
-      "hint2": "Peace of ___ (starts with W)."
+      "hint2": "Named after a historic region in northwestern Germany starting with W."
     },
     {
       "id": "trv_hard_his_03",
@@ -1835,8 +1835,8 @@
       "options": ["Chicxulub Event", "Krakatoa Event", "Chelyabinsk Event", "Tunguska Event"],
       "correctIndex": 3,
       "acceptableAnswers": ["Tunguska Event", "Tunguska"],
-      "hint1": "Named after the Podkamennaya ___ River nearby.",
-      "hint2": "Starts with T-U-N."
+      "hint1": "It is named after a remote Siberian tributary of the Yenisei River.",
+      "hint2": "Scientists think a rocky meteoroid exploded midair there, and the region's name starts with T."
     },
     {
       "id": "trv_hard_his_05",
@@ -1848,19 +1848,19 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Hammurabi"],
       "hint1": "Famous for the principle of 'an eye for an eye'.",
-      "hint2": "Starts with H-A-M."
+      "hint2": "His legal code was carved onto a towering black stone stele, and his name starts with H."
     },
     {
       "id": "trv_hard_his_06",
       "tiers": ["adult_hard"],
       "modifiers": ["action_twist"],
       "category": "History",
-      "question": "Which 1947 US initiative led by Secretary of State George Marshall provided over $13 billion to rebuild Western Europe after WWII?",
-      "options": ["Lend-Lease Act", "Bretton Woods Accord", "Truman Doctrine", "Marshall Plan"],
-      "correctIndex": 3,
+      "question": "Which 1947 US economic recovery program provided over $13 billion to rebuild Western Europe after World War II?",
+      "options": ["Lend-Lease Act", "Marshall Plan", "Truman Doctrine", "Bretton Woods Accord"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Marshall Plan", "The Marshall Plan", "European Recovery Program"],
-      "hint1": "Officially the European Recovery Program, nicknamed after the Secretary of State who proposed it.",
-      "hint2": "The ___ Plan."
+      "hint1": "It was nicknamed after the US Secretary of State who proposed it in a Harvard speech.",
+      "hint2": "That five-star Army general later won the 1953 Nobel Peace Prize for this postwar aid plan."
     },
     {
       "id": "trv_hard_his_07",
@@ -1872,7 +1872,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Meiji Restoration", "The Meiji Restoration"],
       "hint1": "Named after the young Emperor whose reign name meant 'enlightened rule'.",
-      "hint2": "Starts with M-E-I."
+      "hint2": "It moved Japan's imperial capital from Kyoto to Tokyo, and its first word starts with M."
     },
     {
       "id": "trv_hard_art_02",
@@ -1884,7 +1884,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Fyodor Dostoevsky", "Dostoevsky"],
       "hint1": "Not Tolstoy — his protagonist Raskolnikov wrestles with guilt in St. Petersburg.",
-      "hint2": "Last name Dostoevsky."
+      "hint2": "He survived a mock execution in Siberia before writing his greatest novels, and his initials are F and D."
     },
     {
       "id": "trv_hard_art_03",
@@ -1896,7 +1896,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Murasaki Shikibu", "Lady Murasaki", "Murasaki"],
       "hint1": "She served at the Heian imperial court in Kyoto.",
-      "hint2": "Lady ___ (starts with M-U-R)."
+      "hint2": "Often called Lady followed by a Japanese word for purple starting with M."
     },
     {
       "id": "trv_hard_art_04",
@@ -1904,11 +1904,11 @@
       "modifiers": ["weird_wild"],
       "category": "Art & Literature",
       "question": "Which Belgian surrealist painted 'The Treachery of Images' featuring a tobacco pipe above the French caption 'Ceci n'est pas une pipe'?",
-      "options": ["Rene Magritte", "Salvador Dali", "Max Ernst", "Marcel Duchamp"],
-      "correctIndex": 0,
+      "options": ["Salvador Dali", "Rene Magritte", "Max Ernst", "Marcel Duchamp"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Rene Magritte", "Magritte", "René Magritte"],
       "hint1": "Also famous for 'The Son of Man', showing a man in a bowler hat with a green apple covering his face.",
-      "hint2": "Last name Magritte."
+      "hint2": "He painted floating bowler hats and cloudy skies, and his initials are R and M."
     },
     {
       "id": "trv_hard_art_05",
@@ -1920,7 +1920,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["James Joyce", "Joyce"],
       "hint1": "Fans celebrate protagonist Leopold Bloom every June 16 as 'Bloomsday'.",
-      "hint2": "First name James, last name Joyce."
+      "hint2": "He also wrote the short story collection Dubliners, and both of his names start with the letter J."
     },
     {
       "id": "trv_hard_art_06",
@@ -1932,7 +1932,7 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Mies van der Rohe", "Ludwig Mies van der Rohe", "Mies"],
       "hint1": "He designed the glass-and-bronze Seagram Building in New York.",
-      "hint2": "Known commonly as Mies van der ___."
+      "hint2": "He served as the final director of the Bauhaus and is known by a four-word surname starting with M."
     },
     {
       "id": "trv_hard_art_07",
@@ -1944,7 +1944,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Sophocles"],
       "hint1": "He won roughly 24 victories at the Athenian Festival of Dionysus.",
-      "hint2": "Starts with S-O-P-H."
+      "hint2": "He added a third actor to Greek tragedy, and his nine-letter name starts with S."
     },
     {
       "id": "trv_hard_spo_02",
@@ -1952,23 +1952,23 @@
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
       "question": "In 1954, which British medical student became the first person in recorded history to run a sub-four-minute mile?",
-      "options": ["Roger Bannister", "Sebastian Coe", "Paavo Nurmi", "Emil Zatopek"],
-      "correctIndex": 0,
+      "options": ["Sebastian Coe", "Roger Bannister", "Paavo Nurmi", "Emil Zatopek"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Roger Bannister", "Bannister", "Sir Roger Bannister"],
       "hint1": "He clocked 3:59.4 at Iffley Road Track in Oxford.",
-      "hint2": "Last name Bannister."
+      "hint2": "He ran without professional coaching while studying medicine and later became a neurologist."
     },
     {
       "id": "trv_hard_spo_03",
       "tiers": ["adult_hard"],
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
-      "question": "What is the name of the ancient East Asian board game played with black and white stones on a 19x19 grid, mastered by DeepMind's AlphaGo in 2016?",
-      "options": ["Shogi", "Mahjong", "Xiangqi", "Go"],
-      "correctIndex": 3,
+      "question": "What ancient East Asian board game is played with black and white stones on a 19-by-19 grid and was mastered by a DeepMind AI in 2016?",
+      "options": ["Shogi", "Go", "Xiangqi", "Mahjong"],
+      "correctIndex": 1,
       "acceptableAnswers": ["Go", "Weiqi", "Baduk"],
-      "hint1": "Called Weiqi in China and Baduk in Korea; English name is two letters.",
-      "hint2": "Opposite of 'stop'."
+      "hint1": "Players surround territory on intersecting grid lines, and its English name is just two letters.",
+      "hint2": "Its name is the opposite of the word stop."
     },
     {
       "id": "trv_hard_spo_04",
@@ -1979,8 +1979,8 @@
       "options": ["Sandy Koufax", "Randy Johnson", "Nolan Ryan", "Cy Young"],
       "correctIndex": 2,
       "acceptableAnswers": ["Nolan Ryan", "Ryan"],
-      "hint1": "Nicknamed 'The Ryan Express' during his 27-season career.",
-      "hint2": "First name Nolan."
+      "hint1": "He played 27 MLB seasons for the Mets, Angels, Astros, and Texas Rangers.",
+      "hint2": "Known for throwing 100-mile-per-hour fastballs, his initials are N and R."
     },
     {
       "id": "trv_hard_spo_05",
@@ -1992,19 +1992,19 @@
       "correctIndex": 0,
       "acceptableAnswers": ["Le Mans", "24 Hours of Le Mans", "The 24 Hours of Le Mans"],
       "hint1": "Featured in the 2019 film 'Ford v Ferrari'.",
-      "hint2": "24 Hours of Le ___."
+      "hint2": "Its name combines the length of a full day with the two-word French town hosting the track."
     },
     {
       "id": "trv_hard_spo_06",
       "tiers": ["adult_hard"],
       "modifiers": ["classic"],
       "category": "Sports & Leisure",
-      "question": "In snooker, what is the maximum possible single break score achieved by potting all 15 reds with blacks followed by all six colors?",
-      "options": ["100", "127", "147", "155"],
+      "question": "In snooker, what is the standard maximum single break score achieved by potting all 15 reds with blacks followed by all six colors?",
+      "options": ["100", "127", "147", "167"],
       "correctIndex": 2,
       "acceptableAnswers": ["147", "One forty-seven"],
-      "hint1": "15 reds (1) + 15 blacks (7) = 120, plus yellow through black (27).",
-      "hint2": "120 + 27."
+      "hint1": "Fifteen reds paired with fifteen blacks give 120 points, plus 27 points for clearing all six colors.",
+      "hint2": "Add 120 and 27 together."
     },
     {
       "id": "trv_hard_spo_07",
@@ -2016,7 +2016,7 @@
       "correctIndex": 3,
       "acceptableAnswers": ["Steffi Graf", "Graf"],
       "hint1": "German champion who won 22 Grand Slam singles titles overall.",
-      "hint2": "First name Steffi."
+      "hint2": "She later married fellow tennis champion Andre Agassi."
     }
   ]
 }

@@ -88,8 +88,8 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["weird_wild"],
       "category": "Daily Glitches",
-      "optionA": "Every time you sneeze, a random song plays from the sky for 10 seconds",
-      "optionB": "Every time you hiccup, you teleport 3 feet to the left",
+      "optionA": "Trigger a random 10-second pop song from the sky every time you sneeze",
+      "optionB": "Teleport 3 feet to the left every time you hiccup",
       "debateTip": "Which glitch causes more chaos in a quiet room?"
     },
     {
@@ -304,9 +304,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "category": "Secrets",
-      "optionA": "Know every rumor anyone has ever spread about you",
-      "optionB": "Have everyone you have ever dated compare notes in one group chat",
-      "debateTip": "Be honest — how messy would that group chat get?"
+      "optionA": "Have every rumor you ever whispered about someone else automatically texted to them with your name on it",
+      "optionB": "Have everyone you have ever dated put into one unmoderated group chat for 24 hours",
+      "debateTip": "Your own loose lips or the exes' summit — which scandal is easier to survive?"
     },
     {
       "id": "wyr_spicy_007",
@@ -547,8 +547,8 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["classic"],
       "category": "School & Work",
-      "optionA": "Have a four-day week with two extra hours added to each day",
-      "optionB": "Keep a five-day week where every afternoon ends right after lunch",
+      "optionA": "Have a four-day week with ten-hour days and every Friday off",
+      "optionB": "Have a six-day week with short five-hour days that end right after lunch",
       "debateTip": "Longer weekends or shorter days — which keeps your energy higher?"
     },
     {
@@ -556,7 +556,7 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["weird_wild"],
       "category": "Superpowers",
-      "optionA": "Teleport anywhere you have already been, but your clothes stay behind for 5 seconds",
+      "optionA": "Teleport anywhere you have already been, but your shoes stay behind for 5 seconds",
       "optionB": "Read minds, but only when the person is thinking about food",
       "debateTip": "Wait — Option B might make you the best host in history!"
     },
@@ -583,9 +583,9 @@
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["weird_wild"],
       "category": "Glitches",
-      "optionA": "Have every photo you take turn out slightly blurry, even on a brand-new phone",
-      "optionB": "Have every video you record automatically add dramatic soap-opera zoom-ins",
-      "debateTip": "Honest question: wouldn't Option B make vacation videos better?"
+      "optionA": "Have every photo you take automatically add a photobombing pigeon in the background",
+      "optionB": "Have every video you record automatically add dramatic soap-opera zoom-ins and gasp sound effects",
+      "debateTip": "Which camera glitch ruins formal events faster?"
     },
     {
       "id": "wyr_512_014",
@@ -790,8 +790,8 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["weird_wild"],
       "category": "Work",
-      "optionA": "Every email you send automatically ends with 'xoxo' and you can never change it",
-      "optionB": "Every calendar invite you create is titled 'URGENT: We Need To Talk'",
+      "optionA": "Have every work email you send automatically end with 'xoxo'",
+      "optionB": "Have every calendar invite you send automatically carry the title 'URGENT: We Need To Talk'",
       "debateTip": "Which one gets you summoned to HR by Thursday?"
     },
     {
@@ -826,9 +826,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["action_twist"],
       "category": "High Stakes",
-      "optionA": "Win $50,000, but your most competitive friend wins $100,000",
-      "optionB": "Win $25,000, and nobody else gets a dime",
-      "debateTip": "Pure ego check — be honest with the room!"
+      "optionA": "Win $100,000, but your most obnoxious rival wins $1,000,000 and buys the house right next door to you",
+      "optionB": "Win $35,000 quietly, and your rival never moves within 500 miles of you",
+      "debateTip": "Is $65,000 enough to live next door to a newly minted millionaire rival?"
     },
     {
       "id": "wyr_ad_015",
@@ -907,9 +907,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["action_twist"],
       "category": "Money",
-      "optionA": "Get a 20% discount on everything you buy for the rest of your life",
-      "optionB": "Get a magical 100% refund on one random purchase each month",
-      "debateTip": "Guaranteed compounding savings or monthly thrill?"
+      "optionA": "Get a permanent 20% discount on every purchase under $1,000 for the rest of your life",
+      "optionB": "Get one 100% free purchase of your choice up to $10,000 once every year",
+      "debateTip": "Everyday 20% savings or one giant annual guilt-free splurge?"
     },
     {
       "id": "wyr_ad_024",
@@ -952,9 +952,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["weird_wild"],
       "category": "Dining",
-      "optionA": "Every restaurant you visit has a 10-minute wait, but the food is always 10/10",
-      "optionB": "Walk straight into any restaurant with zero wait, and the food is always a solid 7/10",
-      "debateTip": "Wait for greatness or eat immediately?"
+      "optionA": "Every restaurant you visit has a mandatory 90-minute wait with no reservations, but the food is always 10/10",
+      "optionB": "Walk straight into any restaurant with zero wait and instant service, and the food is always a solid 7/10",
+      "debateTip": "Ninety hungry minutes for perfection or instant satisfaction every time?"
     },
     {
       "id": "wyr_ad_029",
@@ -1006,9 +1006,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["weird_wild"],
       "category": "Meetings",
-      "optionA": "Attend every work meeting in person on a folding metal chair",
-      "optionB": "Attend every work meeting on video call, but your camera must stay on and centered",
-      "debateTip": "Backache or constant camera-on posture?"
+      "optionA": "Attend every work meeting in person on a squeaky folding metal chair, but meetings never exceed 15 minutes",
+      "optionB": "Attend every work meeting from your couch on video call, but every meeting runs a full hour with your camera pinned full-screen",
+      "debateTip": "Short and uncomfortable or cozy and trapped on camera?"
     },
     {
       "id": "wyr_hard_005",
@@ -1149,10 +1149,10 @@
       "id": "wyr_spicy_010",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
-      "category": "Text Disasters",
-      "optionA": "Accidentally send a spicy late-night text to your boss",
-      "optionB": "Accidentally send a spicy late-night text to your family group chat",
-      "debateTip": "Lose your career dignity or ruin Thanksgiving for a decade?"
+      "category": "Night Out",
+      "optionA": "Get locked out in a crowded hotel hallway wearing only a tiny bathrobe and mismatched slippers",
+      "optionB": "Accidentally open the wrong unlocked Airbnb door at midnight while the real guests are eating pizza",
+      "debateTip": "Hallway bathrobe runway or accidental midnight intruder — which is easier to explain?"
     },
     {
       "id": "wyr_spicy_011",
@@ -1168,9 +1168,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "category": "After Dark",
-      "optionA": "Have your browser history from the last 30 days projected at a friend's wedding",
-      "optionB": "Have your top 10 most-played guilty-pleasure songs and private playlists blasted at your office",
-      "debateTip": "How bad is that browser history, really?"
+      "optionA": "Have your last 30 days of late-night online purchases and Venmo notes projected at a friend's wedding",
+      "optionB": "Have your cringiest old social-media posts and DMs from five years ago read aloud at the office holiday party",
+      "debateTip": "Current questionable choices or ancient cringe — which hurts worse?"
     },
     {
       "id": "wyr_spicy_013",
@@ -1186,9 +1186,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "category": "Dating",
-      "optionA": "Go on a blind date planned entirely by your best friend",
-      "optionB": "Go on a blind date planned entirely by your most chaotic coworker",
-      "debateTip": "Who actually knows your type better?"
+      "optionA": "Go on a blind date chosen by your most judgmental ex, who swears this person is your soulmate",
+      "optionB": "Go on a blind date chosen by your most chaotic coworker, who picks the venue and outfit too",
+      "debateTip": "Who do you trust less with your Friday night — your ex or your coworker?"
     },
     {
       "id": "wyr_spicy_015",
@@ -1213,9 +1213,9 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "category": "Red Flags",
-      "optionA": "Date a 10/10 who is rude to restaurant servers",
-      "optionB": "Date a 6/10 who treats everyone like royalty and makes you laugh every single day",
-      "debateTip": "Wait — is anyone in this room brave enough to defend Option A?"
+      "optionA": "Date a charming 10/10 who treats you like royalty, but your entire friend group secretly cannot stand them",
+      "optionB": "Date someone your friends and family adore, but you have zero inside jokes and slightly awkward chemistry",
+      "debateTip": "Pass the friend-group test or follow the spark?"
     },
     {
       "id": "wyr_spicy_018",

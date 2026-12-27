@@ -8,6 +8,42 @@ const { calculatePoints } = require('../scoring');
 
 const config = ROUND_CONFIGS.closeCall;
 
+const CLOSE_CALL_SPOILER_PAREN_RE = /\([^)]*(?:\d|first|second|third|fourth|fifth|most|least|largest|smallest|longest|shortest|oldest|youngest|highest|lowest|fastest|slowest|rank|#)[^)]*\)/i;
+const CLOSE_CALL_SPOILER_STRIP_RE = /\s*\([^)]*(?:\d|first|second|third|fourth|fifth|most|least|largest|smallest|longest|shortest|oldest|youngest|highest|lowest|fastest|slowest|rank|#)[^)]*\)\s*/gi;
+const CLOSE_CALL_TIME_QUESTION_RE = /earliest|oldest|released|year|when|first|came|published|hosted/i;
+
+/**
+ * Identify Close Call options that leak numeric/ranking metrics in parentheses,
+ * while preserving a single 4-digit remake year disambiguator (e.g., "The Lion King (2019)")
+ * on non-chronological questions.
+ */
+function findCloseCallOptionSpoilers(rankedAnswers, questionText = '') {
+  const arr = Array.isArray(rankedAnswers) ? rankedAnswers : [];
+  const leaked = arr.filter((opt) => CLOSE_CALL_SPOILER_PAREN_RE.test(String(opt || '')));
+  if (leaked.length === 0) return [];
+  const isSingleRemakeDisambiguator = (
+    leaked.length === 1 &&
+    /\(\d{4}\)/.test(String(leaked[0])) &&
+    !CLOSE_CALL_TIME_QUESTION_RE.test(String(questionText || ''))
+  );
+  return isSingleRemakeDisambiguator ? [] : leaked;
+}
+
+/**
+ * Strip parenthesized numeric/ranking spoilers from Close Call options at runtime
+ * so neither offline packs nor live LLM responses ever display ranking numbers on buttons.
+ */
+function sanitizeCloseCallOptions(rankedAnswers, questionText = '') {
+  const arr = Array.isArray(rankedAnswers) ? rankedAnswers.map((opt) => String(opt || '').trim()) : [];
+  if (findCloseCallOptionSpoilers(arr, questionText).length === 0) {
+    return arr;
+  }
+  const cleaned = arr.map((opt) => opt.replace(CLOSE_CALL_SPOILER_STRIP_RE, ' ').replace(/\s+/g, ' ').trim());
+  const nonEmpty = cleaned.every((opt) => opt.length > 0);
+  const unique = new Set(cleaned.map((opt) => opt.toLowerCase())).size === cleaned.length;
+  return nonEmpty && unique ? cleaned : arr;
+}
+
 /**
  * Build a deterministic-length Fisher-Yates index permutation for Close Call.
  */
@@ -26,7 +62,7 @@ function createShuffleMap(count) {
  * Shuffles options once and attaches _shuffleMap so TV and all player phones share identical A-E letters.
  */
 function formatQuestionForHost(questionData) {
-  const ranked = Array.isArray(questionData.rankedAnswers) ? questionData.rankedAnswers : [];
+  const ranked = sanitizeCloseCallOptions(questionData.rankedAnswers, questionData.question);
   const indices = createShuffleMap(ranked.length);
   const options = indices.map((i) => ranked[i]);
   return {
@@ -42,7 +78,7 @@ function formatQuestionForHost(questionData) {
  * Reuses sharedShuffleMap when provided — phone A-E buttons match the TV display verbatim.
  */
 function formatQuestionForPlayer(questionData, sharedShuffleMap) {
-  const ranked = Array.isArray(questionData.rankedAnswers) ? questionData.rankedAnswers : [];
+  const ranked = sanitizeCloseCallOptions(questionData.rankedAnswers, questionData.question);
   const indices = Array.isArray(sharedShuffleMap) && sharedShuffleMap.length === ranked.length
     ? sharedShuffleMap.slice()
     : createShuffleMap(ranked.length);
@@ -78,4 +114,11 @@ function scoreAnswer(answer, questionData, answerOrder, _isCorrect, shuffleMap) 
   return { correct: true, points, rankPicked };
 }
 
-module.exports = { config, formatQuestionForHost, formatQuestionForPlayer, scoreAnswer };
+module.exports = {
+  config,
+  formatQuestionForHost,
+  formatQuestionForPlayer,
+  scoreAnswer,
+  findCloseCallOptionSpoilers,
+  sanitizeCloseCallOptions,
+};

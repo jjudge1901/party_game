@@ -465,6 +465,7 @@ Return an array of objects with: question (string), options (array of 4 strings)
       formatInstructions = `Generate ${count} "Close Call" trivia questions about "${category}".
 Each question should ask for the BEST answer among 5 plausible options. All 5 answers are technically correct or related, but they should be clearly rankable from best to worst.
 Example: "Which city has the highest population?" with answers ranked from most populous to least.
+CRITICAL: Put ONLY clean entity names in rankedAnswers — NEVER embed parenthesized numbers, years, counts, ranks, or measurements (e.g., write "Brazil", NOT "Brazil (5)"; write "Snow White", NOT "Snow White (1937)"). Players must not be able to read the ranking off the option buttons.
 Return an array of objects with: question (string), rankedAnswers (array of exactly 5 strings ranked from BEST to WORST), category (string set to "${category}").`;
       responseSchema = {
         type: 'ARRAY',

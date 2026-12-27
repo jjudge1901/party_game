@@ -35,7 +35,7 @@
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic"],
       "targetWord": "Rainbow",
-      "forbiddenWords": ["Colors", "Sky", "Rain", "Sun", "Arc"]
+      "forbiddenWords": ["Colors", "Sky", "Prism", "Sun", "Arc"]
     },
     {
       "id": "dsi_006",
@@ -125,7 +125,7 @@
       "id": "dsi_018",
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["weird_wild"],
-      "targetWord": "Invisible Cloak",
+      "targetWord": "Invisibility Cloak",
       "forbiddenWords": ["Hide", "Magic", "See", "Cape", "Disappear"]
     },
     {
@@ -333,7 +333,7 @@
     },
     {
       "id": "dsi_048",
-      "tiers": ["family_k5", "family_5_12"],
+      "tiers": ["family_5_12"],
       "modifiers": ["weird_wild"],
       "targetWord": "Chameleon",
       "forbiddenWords": ["Color", "Lizard", "Blend", "Camouflage", "Tongue"]
@@ -959,7 +959,7 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "targetWord": "Open Bar",
-      "forbiddenWords": ["Free", "Wedding", "Drinks", "Alcohol", "Bartender"]
+      "forbiddenWords": ["Free", "Wedding", "Drinks", "Alcohol", "Cocktail"]
     },
     {
       "id": "dsi_138",
@@ -987,7 +987,7 @@
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
       "targetWord": "Irish Goodbye",
-      "forbiddenWords": ["Leave", "Party", "Quiet", "Sneak", "Bye"]
+      "forbiddenWords": ["Leave", "Party", "Quiet", "Sneak", "Vanish"]
     },
     {
       "id": "dsi_142",
