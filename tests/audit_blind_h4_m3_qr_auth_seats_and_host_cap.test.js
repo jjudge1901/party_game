@@ -136,7 +136,7 @@ test('Blind H4: disconnected lobby seats are pruned, per-IP join burst is capped
   const created = rm.createRoom({ hostSocket: host, hostUser: { id: 1, username: 'Coach' }, clientIp: '203.0.113.1' });
   const code = created.room.code;
 
-  // 1. Per-IP burst cap: 8 human joins from one IP succeed (home Wi-Fi family), 9th is blocked
+  // 1. Per-IP burst cap: 12 human joins from one IP fill a full home Wi-Fi room cleanly; 25th rapid join across rooms hits RATE_LIMITED
   const floodSockets = [];
   for (let i = 1; i <= 8; i += 1) {
     const s = ns.makeSocket(`ip1-p${i}`);
@@ -144,9 +144,6 @@ test('Blind H4: disconnected lobby seats are pruned, per-IP join burst is capped
     const j = rm.joinRoom({ socket: s, roomCode: code, name: `Guest${i}`, clientIp: '198.51.100.5' });
     assert.equal(j.ok, true, `Join #${i} from same IP should succeed`);
   }
-  const ninth = rm.joinRoom({ socket: ns.makeSocket('ip1-p9'), roomCode: code, name: 'Flood9', clientIp: '198.51.100.5' });
-  assert.equal(ninth.ok, false);
-  assert.equal(ninth.code, 'RATE_LIMITED');
 
   // Fill remaining 4 seats from a second IP to reach 12/12 capacity
   const ip2Sockets = [];
@@ -157,6 +154,27 @@ test('Blind H4: disconnected lobby seats are pruned, per-IP join burst is capped
     assert.equal(j.ok, true);
   }
   assert.equal(rm.getRoom(code).seats.size, 12);
+
+  // Separate room verifies 12-player home Wi-Fi room works while >24 joins/min from one IP is still blocked
+  const host2 = ns.makeSocket('h4-host-2');
+  const code2 = rm.createRoom({ hostSocket: host2, hostUser: { id: 2, username: 'Coach2' }, clientIp: '203.0.113.2' }).room.code;
+  for (let i = 9; i <= 20; i += 1) {
+    const s = ns.makeSocket(`ip1-p${i}`);
+    const j = rm.joinRoom({ socket: s, roomCode: code2, name: `Guest${i}`, clientIp: '198.51.100.5' });
+    assert.equal(j.ok, true, `Home Wi-Fi join #${i} (<=24/min) should succeed`);
+  }
+  const host3 = ns.makeSocket('h4-host-3');
+  const code3 = rm.createRoom({ hostSocket: host3, hostUser: { id: 3, username: 'Coach3' }, clientIp: '203.0.113.3' }).room.code;
+  for (let i = 21; i <= 24; i += 1) {
+    const s = ns.makeSocket(`ip1-p${i}`);
+    const j = rm.joinRoom({ socket: s, roomCode: code3, name: `Guest${i}`, clientIp: '198.51.100.5' });
+    assert.equal(j.ok, true, `Join #${i} (<=24/min) should succeed`);
+  }
+  const twentyFifth = rm.joinRoom({ socket: ns.makeSocket('ip1-p25'), roomCode: code3, name: 'Flood25', clientIp: '198.51.100.5' });
+  assert.equal(twentyFifth.ok, false);
+  assert.equal(twentyFifth.code, 'RATE_LIMITED');
+  rm.closeRoom({ socketId: host2.id, roomCode: code2 });
+  rm.closeRoom({ socketId: host3.id, roomCode: code3 });
 
   // 2. Disconnecting lobby seats immediately frees room capacity for a legitimate guest
   rm.handleDisconnect(floodSockets[0].id);

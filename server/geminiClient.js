@@ -563,15 +563,27 @@ Make every question fresh, original, varied, and 100% factually accurate. Never 
 
 const hybridJudge = require('../public/shared/hybridJudge');
 
+const DIFFICULTY_TO_TIER = Object.freeze({
+  kids: 'family_k5',
+  family: 'family_5_12',
+  standard: 'adult_standard',
+  hard: 'adult_hard',
+  expert: 'adult_hard',
+});
+
 /**
  * Deterministic fuzzy match for offline Free-Text judging (delegates to shared hybridJudge).
  */
-function fuzzyMatchAnswer(canonical, playerAnswer, acceptableAnswers = []) {
+function fuzzyMatchAnswer(canonical, playerAnswer, acceptableAnswers = [], difficulty = 'standard') {
+  const diffKey = typeof difficulty === 'string' ? difficulty.trim().toLowerCase() : 'standard';
+  const tier = Object.prototype.hasOwnProperty.call(DIFFICULTY_TO_TIER, diffKey)
+    ? DIFFICULTY_TO_TIER[diffKey]
+    : 'adult_standard';
   return hybridJudge.judgeAnswerLocal({
     answer: canonical,
     acceptableAnswers,
     playerAnswer,
-    tier: 'adult_standard',
+    tier,
   }).correct;
 }
 

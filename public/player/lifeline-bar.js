@@ -159,9 +159,14 @@
       renderBar();
     });
 
-    socket.on(EVENTS.GAME_QUESTION_PLAYER, function () {
+    const UNSUPPORTED_LIFELINE_ROUNDS = { closeCall: true, grabBag: true };
+
+    socket.on(EVENTS.GAME_QUESTION_PLAYER, function (data) {
       clearHintPending();
-      state.questionActive = true;
+      const roundType = data && data.roundType;
+      const inputType = data && data.inputType;
+      const supported = !UNSUPPORTED_LIFELINE_ROUNDS[roundType] && !UNSUPPORTED_LIFELINE_ROUNDS[inputType];
+      state.questionActive = supported;
       state.hintUsedSteps = 0;
       state.phoneUsedThisQuestion = false;
       hintBanner.classList.add('hidden');
@@ -226,6 +231,7 @@
       });
     }
 
+    if (EVENTS.GAME_WAITING) socket.on(EVENTS.GAME_WAITING, hideBar);
     socket.on(EVENTS.GAME_ANSWER_RESULT, hideBar);
     socket.on(EVENTS.GAME_ROUND_RESULTS_PLAYER, hideBar);
     socket.on(EVENTS.GAME_OVER_PLAYER, hideBar);

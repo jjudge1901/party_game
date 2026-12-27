@@ -266,7 +266,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
-  const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 8, windowMs: 60 * 1000 });
+  const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 24, windowMs: 60 * 1000 });
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add({ fn: onChannelEmit, demoOnly: false });
   const pluginRegistry = Object.assign(

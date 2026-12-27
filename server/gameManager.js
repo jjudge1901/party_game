@@ -638,6 +638,8 @@ class GameManager {
 
     // Format for host (host-only — never broadcast answers to players)
     const hostQuestion = roundModule.formatQuestionForHost(questionData);
+    this.currentCloseCallShuffleMap = (roundData.roundType === 'closeCall' && Array.isArray(hostQuestion._shuffleMap)) ? hostQuestion._shuffleMap.slice() : null;
+    if (hostQuestion._shuffleMap) delete hostQuestion._shuffleMap;
     const resolvedCategory = this._normalizeCategoryId(hostQuestion.category || questionData.category) || roundData.category;
     const hostQuestionPayload = {
       ...hostQuestion,
@@ -661,7 +663,7 @@ class GameManager {
         continue;
       }
 
-      const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+      const playerQuestion = roundModule.formatQuestionForPlayer(questionData, roundData.roundType === 'closeCall' ? this.currentCloseCallShuffleMap : undefined);
 
       // Store shuffleMap for close call
       if (roundData.roundType === 'closeCall' && playerQuestion._shuffleMap) {
@@ -818,7 +820,7 @@ class GameManager {
 
         // Offline / fallback Free Text: use local fuzzy matcher (avoid slow LLM retries)
         if (roundData.fallbackUsed || this.offlineOnly) {
-          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable);
+          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable, this.difficulty);
           return {
             playerId,
             player,
@@ -841,7 +843,7 @@ class GameManager {
           return { playerId, player, answerData, judgment };
         } catch (err) {
           console.error(`Failed to judge answer for ${player.name}:`, err.message);
-          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable);
+          const fuzzyOk = geminiClient.fuzzyMatchAnswer(questionData.answer, rawAnswer, acceptable, this.difficulty);
           return {
             playerId,
             player,
@@ -2019,7 +2021,7 @@ class GameManager {
 
     // Format for each player
     for (const [, player] of this.players) {
-      const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+      const playerQuestion = roundModule.formatQuestionForPlayer(questionData, roundData.roundType === 'closeCall' ? this.currentCloseCallShuffleMap : undefined);
       player.socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
         ...playerQuestion,
         questionNumber: this.currentQuestionIndex + 1,
@@ -2209,7 +2211,7 @@ class GameManager {
 
       // Grab Bag: re-deliver board + active turn state
       if (roundData.roundType === 'grabBag') {
-        const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+        const playerQuestion = roundModule.formatQuestionForPlayer(questionData, roundData.roundType === 'closeCall' ? this.currentCloseCallShuffleMap : undefined);
         socket.emit(EVENTS.GAME_QUESTION_PLAYER, {
           ...playerQuestion,
           questionNumber: this.currentQuestionIndex + 1,
@@ -2229,7 +2231,7 @@ class GameManager {
 
       // Standard / FreeText / Blitz / CloseCall / Switchagories question / Steal spotlight
       if (!this.answers.has(socket.id)) {
-        const playerQuestion = roundModule.formatQuestionForPlayer(questionData);
+        const playerQuestion = roundModule.formatQuestionForPlayer(questionData, roundData.roundType === 'closeCall' ? this.currentCloseCallShuffleMap : undefined);
         if (roundData.roundType === 'closeCall' && playerQuestion._shuffleMap) {
           this.closeCallShuffleMaps.set(socket.id, playerQuestion._shuffleMap);
           delete playerQuestion._shuffleMap;

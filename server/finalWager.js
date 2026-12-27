@@ -441,7 +441,7 @@ class FinalWagerController {
       }
 
       if (this.gm.offlineOnly || this.gm.offlineFallbackActive) {
-        const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable));
+        const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable, this.gm.difficulty));
         return {
           player,
           playerId,
@@ -468,7 +468,7 @@ class FinalWagerController {
         };
       } catch (err) {
         console.warn('[FinalWager] LLM judge fallback:', err && err.message ? err.message : err);
-        const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable));
+        const fuzzyOk = Boolean(geminiClient.fuzzyMatchAnswer(this.question.answer, rawText, acceptable, this.gm.difficulty));
         return {
           player,
           playerId,

@@ -9,37 +9,44 @@ const { calculatePoints } = require('../scoring');
 const config = ROUND_CONFIGS.closeCall;
 
 /**
+ * Build a deterministic-length Fisher-Yates index permutation for Close Call.
+ */
+function createShuffleMap(count) {
+  const indices = [];
+  for (let i = 0; i < count; i += 1) indices.push(i);
+  for (let i = indices.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices;
+}
+
+/**
  * Format question data for the host/TV display.
- * Shuffles options so the TV does not spoil the #1 best answer before reveal.
+ * Shuffles options once and attaches _shuffleMap so TV and all player phones share identical A-E letters.
  */
 function formatQuestionForHost(questionData) {
-  const options = Array.isArray(questionData.rankedAnswers)
-    ? questionData.rankedAnswers.slice()
-    : [];
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  const ranked = Array.isArray(questionData.rankedAnswers) ? questionData.rankedAnswers : [];
+  const indices = createShuffleMap(ranked.length);
+  const options = indices.map((i) => ranked[i]);
   return {
     question: questionData.question,
     options,
     category: questionData.category,
+    _shuffleMap: indices,
   };
 }
 
 /**
  * Format question data for the player's phone.
- * Players see the options shuffled — they must pick the best one.
- * We attach shuffleMap so we can map back to the original rank.
+ * Reuses sharedShuffleMap when provided — phone A-E buttons match the TV display verbatim.
  */
-function formatQuestionForPlayer(questionData) {
-  // Create a shuffled version of the ranked answers
-  const indices = [0, 1, 2, 3, 4];
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  const shuffledOptions = indices.map(i => questionData.rankedAnswers[i]);
+function formatQuestionForPlayer(questionData, sharedShuffleMap) {
+  const ranked = Array.isArray(questionData.rankedAnswers) ? questionData.rankedAnswers : [];
+  const indices = Array.isArray(sharedShuffleMap) && sharedShuffleMap.length === ranked.length
+    ? sharedShuffleMap.slice()
+    : createShuffleMap(ranked.length);
+  const shuffledOptions = indices.map((i) => ranked[i]);
 
   return {
     question: questionData.question,

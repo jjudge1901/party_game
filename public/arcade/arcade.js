@@ -127,6 +127,9 @@
     $('entryScreen').classList.toggle('hidden', name !== 'entry');
     $('hostRoomScreen').classList.toggle('hidden', name !== 'host');
     $('playerRoomScreen').classList.toggle('hidden', name !== 'player');
+    if (document.body) {
+      document.body.classList.toggle('arcade-player-active', name === 'player');
+    }
     if (name !== 'entry' && stageCtrl && typeof stageCtrl.enterTakeover === 'function') {
       stageCtrl.enterTakeover();
     }
@@ -307,7 +310,9 @@
       pill.className = 'status-pill status-online';
 
       // Auto-reclaim host room or rejoin player seat after reconnect/reload
-      const isJoinRoute = /^\/join\/([a-zA-Z]{4})\/?$/.test(location.pathname);
+      const joinRouteMatch = location.pathname.match(/^\/join\/([a-zA-Z]{4})\/?$/);
+      const isJoinRoute = Boolean(joinRouteMatch);
+      const joinRouteCode = joinRouteMatch ? joinRouteMatch[1].toUpperCase() : null;
       const savedHost = loadSavedHost();
       const savedSeat = loadSavedSeat();
       if (savedHost && (state.role === 'host' || (!state.role && !isJoinRoute))) {
@@ -328,8 +333,22 @@
           if (state.publicState) scheduleRender();
           loadRoomQr(ack.roomCode);
         });
-      } else if (state.role === 'player' && savedSeat) {
-        socket.emit(ARCADE_EVENTS.REJOIN_ROOM, savedSeat);
+      } else if (
+        savedSeat &&
+        (state.role === 'player' || (!state.role && (!joinRouteCode || joinRouteCode === savedSeat.roomCode)))
+      ) {
+        socket.emit(ARCADE_EVENTS.REJOIN_ROOM, savedSeat, (ack) => {
+          if (ack && !ack.ok) {
+            clearSavedSeat();
+            if (state.role === 'player') {
+              state.role = null;
+              state.roomCode = null;
+              state.seatId = null;
+              state.reconnectToken = null;
+              showMainScreen('entry');
+            }
+          }
+        });
       }
       refreshActiveRooms();
     });
