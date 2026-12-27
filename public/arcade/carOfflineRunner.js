@@ -18,7 +18,7 @@
     reducer: null,
     gameState: null,
     activeSeatIndex: 0,
-    theme: 'analog',
+    theme: 'pixel',
     lite: false,
     syncAuthState: 'unknown', // 'unknown' | 'authenticated' | 'unauthenticated'
     packs: {
@@ -27,24 +27,18 @@
     },
   };
 
-  function applyCarTheme(nextTheme, nextLite) {
-    appState.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
+  function applyCarTheme(nextLite) {
+    appState.theme = 'pixel';
     appState.lite = Boolean(nextLite);
     if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-      document.documentElement.setAttribute('data-theme', appState.theme);
+      document.documentElement.setAttribute('data-theme', 'pixel');
       document.documentElement.setAttribute('data-lite', String(appState.lite));
     }
     const themeKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
     const liteKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
     if (typeof cfg.writeLocalPref === 'function') {
-      cfg.writeLocalPref(window, themeKey, appState.theme);
+      cfg.writeLocalPref(window, themeKey, 'pixel');
       cfg.writeLocalPref(window, liteKey, String(appState.lite));
-    }
-    const tBtn = $('carThemeToggleBtn');
-    if (tBtn) {
-      tBtn.textContent = appState.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
-      if (tBtn.classList) tBtn.classList.toggle('active', appState.theme === 'pixel');
-      if (typeof tBtn.setAttribute === 'function') tBtn.setAttribute('aria-pressed', String(appState.theme === 'pixel'));
     }
     const lBtn = $('carLiteToggleBtn');
     if (lBtn) {
@@ -55,11 +49,9 @@
   }
 
   function initCarTheme() {
-    const themeKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.theme) || 'dj_theme';
     const liteKey = (cfg.DJ_PREF_KEYS && cfg.DJ_PREF_KEYS.lite) || 'dj_lite';
-    const savedTheme = typeof cfg.readLocalPref === 'function' ? cfg.readLocalPref(window, themeKey, 'analog') : 'analog';
     const savedLite = typeof cfg.readLocalPref === 'function' ? cfg.readLocalPref(window, liteKey, 'false') : 'false';
-    applyCarTheme(savedTheme, savedLite === 'true');
+    applyCarTheme(savedLite === 'true');
   }
 
   function resetWakeLockBadge() {
@@ -555,14 +547,9 @@
       showScreen('setup');
     });
 
-    if ($('carThemeToggleBtn')) {
-      $('carThemeToggleBtn').addEventListener('click', () => {
-        applyCarTheme(appState.theme === 'pixel' ? 'analog' : 'pixel', appState.lite);
-      });
-    }
     if ($('carLiteToggleBtn')) {
       $('carLiteToggleBtn').addEventListener('click', () => {
-        applyCarTheme(appState.theme, !appState.lite);
+        applyCarTheme(!appState.lite);
       });
     }
 

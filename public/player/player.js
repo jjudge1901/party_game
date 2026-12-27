@@ -66,11 +66,9 @@
   // INIT
   // ════════════════════════════════════════════════════════════
   function applyDoubleJTheme() {
-    var savedTheme = 'analog';
+    var savedTheme = 'pixel';
     var savedLite = false;
     try {
-      var rawTheme = window.localStorage.getItem('dj_theme');
-      if (rawTheme === 'pixel' || rawTheme === 'analog') savedTheme = rawTheme;
       savedLite = window.localStorage.getItem('dj_lite') === 'true';
     } catch (_err) {
       // Ignore storage access restrictions

@@ -1,42 +1,12 @@
 /* ============================================================
-   Double J's Arcade — Dual-Theme Tokens, CRT Bezel & Hardware Layout
-   Style A: Lo-Fi 1980s Analog 3D Diorama ([data-theme="analog"])
-   Style B: Rough 16-Bit Pixel Arcade    ([data-theme="pixel"])
-   LITE MODE: Low-GPU / Reduced-Motion   ([data-lite="true"])
+   Double J's Arcade — Style B (16-Bit Pixel Arcade) Theme Tokens
+   Primary Theme: Rough 16-Bit Pixel Arcade ([data-theme="pixel"])
+   LITE MODE: Low-GPU / Reduced-Motion       ([data-lite="true"])
    Zero external font imports (offline/LAN parity).
    Zero blur(>= 50px) filters.
    ============================================================ */
 
 :root,
-[data-theme="analog"] {
-  --dj-bg: #0b0c10;
-  --dj-bg-elev: #151210;
-  --dj-wood: #2b1d14;
-  --dj-wood-light: #3d281b;
-  --dj-bezel: #1a1816;
-  --dj-bezel-edge: #38322c;
-  --dj-crt-bg: #10131a;
-  --dj-panel-bg: #181412;
-  --dj-panel-border: rgba(242, 182, 50, 0.24);
-  --dj-ink: #f8f1df;
-  --dj-ink-muted: #a89f8c;
-  --dj-gold: #f2b632;
-  --dj-amber: #e58f24;
-  --dj-blue: #2574d8;
-  --dj-red: #d93b34;
-  --dj-green: #38c96b;
-  --dj-radius-sm: 4px;
-  --dj-radius-md: 8px;
-  --dj-radius-lg: 14px;
-  --dj-radius-crt: 22px;
-  --dj-shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.55);
-  --dj-font-display: 'Archivo', 'Bahnschrift', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --dj-font-mono: 'Courier Prime', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
-  --dj-font-body: 'Archivo', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --dj-scanline-opacity: 0.16;
-  --dj-crt-glow: rgba(242, 182, 50, 0.14);
-}
-
 [data-theme="pixel"] {
   --dj-bg: #141226;
   --dj-bg-elev: #1d1a36;
@@ -54,6 +24,10 @@
   --dj-blue: #2878e0;
   --dj-red: #dc3e38;
   --dj-green: #34d068;
+  --dj-stripe-red: #d94b38;
+  --dj-stripe-orange: #e89c30;
+  --dj-stripe-yellow: #f0d048;
+  --dj-stripe-teal: #2e8c7e;
   --dj-radius-sm: 2px;
   --dj-radius-md: 2px;
   --dj-radius-lg: 4px;
@@ -69,22 +43,17 @@
 /* Override common.css defaults when Double J theme is active */
 body.dj-body {
   background: var(--dj-bg);
-  background-image: radial-gradient(ellipse at 50% 0%, var(--dj-bg-elev) 0%, var(--dj-bg) 72%);
-  color: var(--dj-ink);
-  font-family: var(--dj-font-body);
-}
-
-[data-theme="pixel"] body.dj-body,
-body.dj-body[data-theme="pixel"] {
   background-image:
     repeating-linear-gradient(
       45deg,
       rgba(255, 255, 255, 0.015) 0 8px,
       transparent 8px 16px
     );
+  color: var(--dj-ink);
+  font-family: var(--dj-font-body);
 }
 
-/* ─── Brass / Pixel JJ Coin Medallion ─── */
+/* ─── Pixel JJ Coin Medallion ─── */
 .dj-coin-badge {
   display: inline-flex;
   align-items: center;
@@ -92,7 +61,7 @@ body.dj-body[data-theme="pixel"] {
   width: 38px;
   height: 38px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 4px;
   background: radial-gradient(circle at 32% 30%, #ffe699 0%, var(--dj-gold) 48%, #a67114 100%);
   border: 2px solid #ffe49c;
   color: #241506;
@@ -100,13 +69,8 @@ body.dj-body[data-theme="pixel"] {
   font-weight: 900;
   font-size: 0.95rem;
   letter-spacing: -0.04em;
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55), 0 2px 8px rgba(0, 0, 0, 0.55);
-  user-select: none;
-}
-
-[data-theme="pixel"] .dj-coin-badge {
-  border-radius: 4px;
   box-shadow: 2px 2px 0 #000000;
+  user-select: none;
 }
 
 /* ─── Minimal Arcade HUD Controls ─── */
@@ -159,24 +123,16 @@ body.dj-body[data-theme="pixel"] {
   }
 }
 
-/* Curved CRT Bezel & Phosphor Bed */
+/* 16-Bit Pixel CRT Bezel & Phosphor Bed */
 .dj-crt-bezel {
   position: relative;
-  background: linear-gradient(160deg, var(--dj-bezel-edge) 0%, var(--dj-bezel) 28%, #0f0e0d 100%);
-  border: 3px solid var(--dj-wood-light);
+  background: linear-gradient(160deg, var(--dj-bezel-edge) 0%, var(--dj-bezel) 28%, #0f0e1c 100%);
+  border: 3px solid var(--dj-bezel-edge);
+  border-top-color: var(--dj-stripe-red);
   border-radius: var(--dj-radius-crt);
   padding: 0.85rem;
-  box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.08),
-    inset 0 -4px 10px rgba(0, 0, 0, 0.7),
-    var(--dj-shadow-panel);
-  min-width: 0;
-}
-
-[data-theme="pixel"] .dj-crt-bezel {
-  border: 3px solid var(--dj-bezel-edge);
-  border-top-color: #d94b38;
   box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.78);
+  min-width: 0;
 }
 
 .dj-crt-screen {
@@ -242,21 +198,16 @@ body.dj-body[data-theme="pixel"] {
 
 /* Right 25% Recessed Hardware Operator Settings Sidebar */
 .dj-operator-sidebar {
-  background: linear-gradient(180deg, var(--dj-panel-bg) 0%, #100e0d 100%);
-  border: 2px solid var(--dj-wood-light);
+  background: var(--dj-panel-bg);
+  border: 2px solid var(--dj-bezel-edge);
+  border-top: 4px solid var(--dj-stripe-orange);
   border-radius: var(--dj-radius-lg);
   padding: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.95rem;
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65), var(--dj-shadow-panel);
+  box-shadow: var(--dj-shadow-panel);
   min-width: 0;
-}
-
-[data-theme="pixel"] .dj-operator-sidebar {
-  background: var(--dj-panel-bg);
-  border-color: var(--dj-bezel-edge);
-  border-top: 4px solid #e89c30;
 }
 
 .dj-sidebar-head {

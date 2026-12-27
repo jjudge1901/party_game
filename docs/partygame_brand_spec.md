@@ -3,9 +3,9 @@ project: partygame
 topic:   brand
 type:    spec
 status:  active
-version: "03"
+version: "04"
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-26
 ---
 
 # Double J's Arcade — Brand, Graphic & Audio Spec
@@ -30,27 +30,11 @@ updated: 2026-12-19
 
 ---
 
-## 2. Dual Visual Styles (User-Toggleable)
+## 2. Primary Visual Style (Style B Locked + `LITE MODE`)
 
-Both styles share the exact same **spatial entrance → cabinet walk-up** flow, `JJ` gold coin identity, and Socket.IO DOM contract. Players/hosts can toggle between **Style A** (default) and **Style B** (or **`LITE MODE`** for low-GPU / high-accessibility devices).
+**Locked Decision (`2026-12-26`):** **Style B · Rough 16-Bit Pixel Arcade** is the sole active visual system across all Double J's Arcade surfaces (`/arcade`, `/demo`, `/arcade/car`, `/wedge-wars/tv`, `/player`), paired with **`LITE MODE`** for low-GPU / reduced-motion devices. **Style A (Lo-Fi 1980s Analog Diorama)** is retired from the live UI (its toggles and analog CSS/SVG overrides are removed); historical Style A concept boards remain archived in `docs/assets/` for reference.
 
-### Style A · Lo-Fi 1980s Analog 3D Diorama *(Primary)*
-Inspired by `felixrieseberg.com`'s moody analog CRT diorama and authentic 1980s strip-mall arcades.
-- **Mood & Texture:** Dimly lit dark walnut wood-paneled arcade room, warm amber tungsten lighting, scuffed woodgrain cabinets, curved glass CRT monitors with subtle phosphor bloom, faint scanlines (`rgba(0,0,0,0.18)` every 2–3px), subtle analog film grain, and worn speckled arcade carpet. Zero modern SaaS glassmorphism or blurry neon orbs.
-- **Color Tokens:**
-  - `--dj-a-bg`: `#0b0c10` (deep arcade shadow)
-  - `--dj-a-wood`: `#2b1d14` / `#3d281b` (walnut cabinet grain)
-  - `--dj-a-crt-bg`: `#10131a` (warm phosphor screen bed)
-  - `--dj-a-ink`: `#f8f1df` (warm ivory CRT text)
-  - `--dj-a-ink-muted`: `#a89f8c` (secondary labels)
-  - `--dj-a-gold`: `#f2b632` (brass `JJ` coin, marquee glow, winner highlight)
-  - `--dj-a-amber`: `#e58f24` (dot-matrix room code `CHET`, countdown timer, `SOUND ON` active border)
-  - `--dj-a-blue`: `#2574d8` (Option A / Cobalt trivia board)
-  - `--dj-a-red`: `#d93b34` (Option B / Cherry arcade button)
-  - `--dj-a-green`: `#38c96b` (`READY` / `LOCKED` / buzzed-in indicator)
-- **Chrome Budget:** 95% physical arcade scene / 5% minimal monospace overlay (`DOUBLE J'S ARCADE` top-left; `LOBBY · HOST · JOIN · DEMO` top-right; `SOUND ON` / `LITE MODE` + shortcut hint bottom-right; `← ARCADE FLOOR (ESC)` when zoomed into a cabinet).
-
-### Style B · Rough 16-Bit Pixel Arcade *(Alternate Theme)*
+### Style B · Rough 16-Bit Pixel Arcade *(Primary — Sole Active Theme)*
 Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
 - **Mood & Texture:** Crisp chunky pixels (`image-rendering: pixelated`), hand-dithered color panels, retro rainbow woodgrain cabinet stripes (`#d94b38`, `#e89c30`, `#f0d048`, `#2e8c7e`), dark speckled geometric arcade carpet, 16-bit character portrait frames, and a clean full-width 8-bit bottom HUD bar (`ESC: BACK TO FLOOR | <CONTEXT ACTION> | SOUND: ON`).
 - **Color Tokens:**
@@ -63,9 +47,12 @@ Inspired by 1988–1991 Sega, Capcom, and LucasArts pixel art.
   - `--dj-b-red`: `#dc3e38` (stepped-pixel Option B)
   - `--dj-b-green`: `#34d068` (`OK` ready lamp)
 
+### Style A · Lo-Fi 1980s Analog 3D Diorama *(Retired Reference Only)*
+Retained in `docs/assets/` as historical design exploration (`v01`–`v03`); no longer exposed in live UI toggles or active stylesheets.
+
 ### `LITE MODE` (Accessibility & Low-GPU Fallback)
-- Disables CRT scanlines, film grain, cursor parallax, and camera zoom animations.
-- Renders flat high-contrast matte surfaces using the active style's color tokens for older smart TVs, low-battery phones, and `prefers-reduced-motion: reduce`.
+- Disables CRT scanlines, film grain, cursor parallax, pixel animations, and camera zoom animations.
+- Renders flat high-contrast matte surfaces using Style B's color tokens for older smart TVs, low-battery phones, and `prefers-reduced-motion: reduce`.
 
 ---
 
@@ -148,6 +135,7 @@ All 28 reference boards are committed in `docs/assets/`:
 - Visual inspiration reference: `https://felixrieseberg.com/` (tactile analog CRT diorama, camera swoops, minimal monospace HUD, `LO-FI` fallback)
 
 ## Changelog
+- **v04 (2026-12-26 · R3):** Locked **Style B · Rough 16-Bit Pixel Arcade** + **`LITE MODE`** as the sole active visual theme across all 5 surfaces; retired Style A UI toggles and analog overrides (preserving historical Style A reference boards in `docs/assets/`).
 - **v03 (2026-12-19 · R42):** Added Host Lobby + Cabinet Settings (`2.1`, locking `3, 5, 7` odd rounds only), `Buzzer Blitz` Host MC Judge + `4.1`/`5.1` TV takeover boards, `Split Decision` scoring + `4.1`/`5.1` TV takeover boards (28 total boards).
 - **v02 (2026-12-19 · R35):** Added Two-Stage Zoom → Full-Screen TV Takeover (`4:3` curved CRT tube + `25%` Player Info Sidebar), locked the `Wedge Wars` circular-pie-only rule, and added `4.1`, `5.1`, and `6.1` reference boards (23 total).
 - **v01 (2026-12-18 · R31):** Initial locked brand, graphic, typography, spatial camera, audio/stinger spec, and 20-board Wave 1 reference manifest for `Double J's Arcade`.

@@ -1,7 +1,7 @@
 /* ============================================================
    Double J's Arcade — /demo Full-Screen TV Takeover, Handheld
    Phone Controller & Corner Inspector Pill Styles (A4.2)
-   Zero heavy blur(>=50px) filters; Style A / Style B / LITE MODE
+   Zero heavy blur(>=50px) filters; Style B (16-Bit Pixel) / LITE MODE
    ============================================================ */
 
 .demo-shell {
@@ -381,7 +381,7 @@
   color: var(--dj-gold);
 }
 
-/* ─── Style A/B Handheld Phone Controller ─── */
+/* ─── Style B (16-Bit Pixel) Handheld Phone Controller ─── */
 .device-frame {
   display: flex;
   flex-direction: column;
@@ -389,18 +389,11 @@
 }
 
 .dj-phone-handheld {
-  border-radius: 30px;
-  border: 4px solid var(--dj-wood-light);
-  background: linear-gradient(180deg, var(--dj-wood) 0%, #14100d 18%, #090b10 100%);
-  box-shadow: var(--dj-shadow-panel), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  position: relative;
-}
-
-[data-theme="pixel"] .dj-phone-handheld {
   border-radius: 8px;
   border: 4px solid var(--dj-bezel-edge);
   background: var(--dj-panel-bg);
   box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.78);
+  position: relative;
 }
 
 .phone-notch {

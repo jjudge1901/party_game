@@ -318,7 +318,9 @@ test('A7 B07, B11, B12, B13, B15, B16, B23, B36: Branding, Don\'t Say It! Watchd
   const arcadeHtml = fs.readFileSync(path.join(ROOT, 'public', 'arcade', 'index.html'), 'utf8');
   assert.equal(carHtml.includes("Double J's Arcade"), true, 'Car Mode must use Double J\'s Arcade brand');
   assert.equal(carHtml.includes('Split Decision (Car Debate)'), true, 'Car Mode must rename Would You Rather to Split Decision');
-  assert.equal(carHtml.includes('id="carThemeToggleBtn"'), true, 'Car Mode must include Style A/B toggle');
+  assert.equal(carHtml.includes('data-theme="pixel"'), true, 'Car Mode must lock to Style B pixel theme');
+  assert.equal(carHtml.includes('id="carThemeToggleBtn"'), false, 'Car Mode must remove retired Style A/B toggle');
+  assert.equal(carHtml.includes('id="carLiteToggleBtn"'), true, 'Car Mode must keep LITE toggle');
   assert.equal((carHtml.match(/<main\b/g) || []).length, 1, 'car.html must have exactly 1 <main> landmark');
   assert.equal((arcadeHtml.match(/<main\b/g) || []).length, 1, 'arcade/index.html must have exactly 1 <main> landmark');
 });

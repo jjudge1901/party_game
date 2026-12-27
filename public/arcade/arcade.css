@@ -1358,11 +1358,8 @@ button, a.btn-ghost {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  user-select: none;
-}
-
-[data-theme="pixel"] .dj-entrance-img {
   image-rendering: pixelated;
+  user-select: none;
 }
 
 .dj-hitbox-svg {

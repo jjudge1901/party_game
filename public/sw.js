@@ -8,7 +8,7 @@
    the latest deploy, and live routes (/arcade, /demo, /join/*,
    Socket.IO, auth APIs) bypass the Service Worker completely.
    ============================================================ */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = `game-arcade-car-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [

@@ -1,8 +1,9 @@
 /* ============================================================
    Double J's Arcade — Spatial Stage & CSS Camera Rig
    Manages ENTRANCE -> CABINET_WALKUP -> TV_TAKEOVER states,
-   per-theme 16:9 SVG hitboxes, Style A/B/LITE persistence,
-   direct-entry (/join/:code & reconnect) bypass, and hotkey safety.
+   Style B (16-Bit Pixel Arcade) 16:9 SVG hitboxes, LITE MODE
+   persistence, direct-entry (/join/:code & reconnect) bypass,
+   and hotkey safety.
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -22,13 +23,8 @@
     TV_TAKEOVER: 'TV_TAKEOVER',
   });
 
-  // Per-theme cabinet camera zoom origins matching entrance_style_{a,b}.webp (1600x900)
+  // Cabinet camera zoom origins matching entrance_style_b.webp (1600x900)
   const CABINET_TARGETS = Object.freeze({
-    analog: Object.freeze({
-      wedge_wars: Object.freeze({ origin: '28% 52%', scale: 2.15 }),
-      would_you_rather: Object.freeze({ origin: '49% 50%', scale: 2.2 }),
-      buzzer_blitz: Object.freeze({ origin: '67% 52%', scale: 2.15 }),
-    }),
     pixel: Object.freeze({
       would_you_rather: Object.freeze({ origin: '24% 56%', scale: 2.2 }),
       wedge_wars: Object.freeze({ origin: '44% 55%', scale: 2.3 }),
@@ -91,7 +87,7 @@
     const onNavigateNav = typeof options.onNavigateNav === 'function' ? options.onNavigateNav : () => {};
 
     let currentState = STATES.ENTRANCE;
-    let theme = readStorage(THEME_KEY, 'analog') === 'pixel' ? 'pixel' : 'analog';
+    let theme = 'pixel';
     let lite = readStorage(LITE_KEY, 'false') === 'true';
     let walkupTimer = null;
 
@@ -99,20 +95,16 @@
 
     function applyThemeDom() {
       if (!doc || !doc.documentElement) return;
-      doc.documentElement.setAttribute('data-theme', theme);
+      doc.documentElement.setAttribute('data-theme', 'pixel');
       doc.documentElement.setAttribute('data-lite', lite ? 'true' : 'false');
 
       const backdropImg = $('djEntranceBackdrop');
       if (backdropImg) {
-        backdropImg.src = theme === 'pixel'
-          ? '/assets/arcade/entrance_style_b.webp'
-          : '/assets/arcade/entrance_style_a.webp';
+        backdropImg.src = '/assets/arcade/entrance_style_b.webp';
       }
 
-      const analogHitboxes = $('djHitboxesAnalog');
       const pixelHitboxes = $('djHitboxesPixel');
-      if (analogHitboxes) analogHitboxes.classList.toggle('hidden', theme !== 'analog');
-      if (pixelHitboxes) pixelHitboxes.classList.toggle('hidden', theme !== 'pixel');
+      if (pixelHitboxes) pixelHitboxes.classList.remove('hidden');
 
       // Sync toggle buttons across Entrance HUD and Topbar
       const syncBtn = (id, label, pressed) => {
@@ -123,9 +115,6 @@
         el.setAttribute('aria-pressed', String(Boolean(pressed)));
       };
 
-      const styleLabel = theme === 'pixel' ? 'STYLE B · PIXEL' : 'STYLE A · ANALOG';
-      syncBtn('djThemeToggleBtn', styleLabel, theme === 'pixel');
-      syncBtn('djTopThemeBtn', styleLabel, theme === 'pixel');
       syncBtn('djLiteToggleBtn', lite ? 'LITE: ON' : 'LITE MODE', lite);
       syncBtn('djTopLiteBtn', lite ? 'LITE: ON' : 'LITE', lite);
 
@@ -155,16 +144,15 @@
       }
     }
 
-    function setTheme(nextTheme) {
-      theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
-      writeStorage(THEME_KEY, theme);
+    function setTheme() {
+      theme = 'pixel';
+      writeStorage(THEME_KEY, 'pixel');
       applyThemeDom();
-      if (audio && typeof audio.playButtonClack === 'function') audio.playButtonClack();
       return theme;
     }
 
     function toggleTheme() {
-      return setTheme(theme === 'analog' ? 'pixel' : 'analog');
+      return setTheme();
     }
 
     function setLite(nextLite) {
@@ -229,7 +217,7 @@
       currentState = STATES.CABINET_WALKUP;
       const cameraEl = $('djStageCamera');
       const flashEl = $('djCrtFlash');
-      const targets = CABINET_TARGETS[theme] || CABINET_TARGETS.analog;
+      const targets = CABINET_TARGETS.pixel;
       const target = targets[cabinetId] || { origin: '50% 50%', scale: 2.1 };
 
       if (cameraEl) {
@@ -256,8 +244,6 @@
         }
       };
 
-      bindClick('djThemeToggleBtn', toggleTheme);
-      bindClick('djTopThemeBtn', toggleTheme);
       bindClick('djLiteToggleBtn', toggleLite);
       bindClick('djTopLiteBtn', toggleLite);
       bindClick('djSoundToggleBtn', toggleSound);

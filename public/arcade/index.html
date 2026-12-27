@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="pixel" data-lite="false">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Double J's Arcade — Multiplayer Party Platform</title>
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0b0c10">
+  <meta name="theme-color" content="#141226">
   <link rel="stylesheet" href="/shared/common.css">
   <link rel="stylesheet" href="/shared/doublejs-theme.css">
   <link rel="stylesheet" href="/arcade/arcade.css">
@@ -20,30 +20,14 @@
 
   <div id="toastBanner" class="toast-banner toast-floating hidden" role="alert" aria-live="polite"></div>
 
-  <!-- ─── Spatial Entrance Floor (Style A / Style B Diorama + 16:9 SVG Hitboxes) ─── -->
+  <!-- ─── Spatial Entrance Floor (Style B: 16-Bit Pixel Arcade + 16:9 SVG Hitboxes) ─── -->
   <section id="djEntranceStage" class="dj-entrance-stage" aria-label="Double J's Arcade Entrance Floor">
     <div class="dj-stage-viewport">
       <div id="djStageCamera" class="dj-stage-camera">
-        <img id="djEntranceBackdrop" class="dj-entrance-img" src="/assets/arcade/entrance_style_a.webp" alt="Double J's Arcade floor with Wedge Wars, Split Decision, and Buzzer Blitz cabinets" width="1600" height="900">
+        <img id="djEntranceBackdrop" class="dj-entrance-img" src="/assets/arcade/entrance_style_b.webp" alt="Double J's Arcade 16-bit pixel floor with Split Decision, Wedge Wars, and Buzzer Blitz cabinets" width="1600" height="900">
 
-        <!-- Per-Theme 16:9 SVG Hitboxes (Style A: Analog Diorama) -->
-        <svg id="djHitboxesAnalog" class="dj-hitbox-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive arcade cabinets">
-          <g class="dj-hitbox-group" data-cabinet="wedge_wars" role="button" tabindex="0" aria-label="Walk up to Wedge Wars cabinet (Shortcut 1)">
-            <polygon class="dj-hitbox-poly" points="280,260 565,248 565,770 280,770" />
-            <title>1 · Wedge Wars — Trivia &amp; Double J Pick</title>
-          </g>
-          <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
-            <polygon class="dj-hitbox-poly" points="565,200 985,235 985,770 565,770" />
-            <title>2 · Split Decision — Would You Rather + JJ 2×</title>
-          </g>
-          <g class="dj-hitbox-group" data-cabinet="buzzer_blitz" role="button" tabindex="0" aria-label="Walk up to Buzzer Blitz cabinet (Shortcut 3)">
-            <polygon class="dj-hitbox-poly" points="985,255 1205,280 1205,770 985,770" />
-            <title>3 · Buzzer Blitz — 5×4 Trivia Grid + Double J</title>
-          </g>
-        </svg>
-
-        <!-- Per-Theme 16:9 SVG Hitboxes (Style B: 16-Bit Pixel Arcade) -->
-        <svg id="djHitboxesPixel" class="dj-hitbox-svg hidden" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive pixel arcade cabinets">
+        <!-- 16:9 SVG Hitboxes (Style B: 16-Bit Pixel Arcade) -->
+        <svg id="djHitboxesPixel" class="dj-hitbox-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Interactive pixel arcade cabinets">
           <g class="dj-hitbox-group" data-cabinet="would_you_rather" role="button" tabindex="0" aria-label="Walk up to Split Decision cabinet (Shortcut 2)">
             <polygon class="dj-hitbox-poly" points="215,305 530,320 530,770 215,770" />
             <title>2 · Split Decision — Would You Rather + JJ 2×</title>
@@ -84,7 +68,6 @@
           <button type="button" class="dj-hud-pill" data-cabinet="dont_say_it">5 · DON'T SAY IT!</button>
         </div>
         <div class="dj-floor-toggles">
-          <button id="djThemeToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A · ANALOG</button>
           <button id="djSoundToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">SOUND: OFF</button>
           <button id="djLiteToggleBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE MODE</button>
         </div>
@@ -105,7 +88,6 @@
 
       <nav class="topbar-actions" aria-label="Primary actions">
         <button id="djBackToFloorBtn" type="button" class="dj-hud-pill hidden" title="Return to Arcade Floor (ESC)">← FLOOR (ESC)</button>
-        <button id="djTopThemeBtn" type="button" class="dj-hud-pill" aria-pressed="false">STYLE A · ANALOG</button>
         <button id="djTopSoundBtn" type="button" class="dj-hud-pill" aria-pressed="false">🔇 OFF</button>
         <button id="djTopLiteBtn" type="button" class="dj-hud-pill" aria-pressed="false">LITE</button>
         <span id="connectionPill" class="status-pill status-connecting">Connecting...</span>

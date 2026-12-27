@@ -2569,22 +2569,17 @@
   // ════════════════════════════════════════════════════════════
 
   function initDoubleJTheme() {
-    let savedTheme = 'analog';
     let savedLite = false;
     try {
-      const rawTheme = window.localStorage.getItem('dj_theme');
-      if (rawTheme === 'pixel' || rawTheme === 'analog') savedTheme = rawTheme;
       savedLite = window.localStorage.getItem('dj_lite') === 'true';
     } catch {
       // Ignore storage access restrictions
     }
 
-    const analogBtn = $('#wwThemeAnalogBtn');
-    const pixelBtn = $('#wwThemePixelBtn');
     const liteBtn = $('#wwLiteModeBtn');
 
-    function applyTheme(theme, lite) {
-      const cleanTheme = theme === 'pixel' ? 'pixel' : 'analog';
+    function applyTheme(lite) {
+      const cleanTheme = 'pixel';
       const cleanLite = Boolean(lite);
       if (document.documentElement) {
         document.documentElement.dataset.theme = cleanTheme;
@@ -2592,14 +2587,6 @@
       }
       document.body.dataset.theme = cleanTheme;
       document.body.dataset.lite = cleanLite ? 'true' : 'false';
-      if (analogBtn) {
-        analogBtn.classList.toggle('active', cleanTheme === 'analog');
-        analogBtn.setAttribute('aria-pressed', cleanTheme === 'analog' ? 'true' : 'false');
-      }
-      if (pixelBtn) {
-        pixelBtn.classList.toggle('active', cleanTheme === 'pixel');
-        pixelBtn.setAttribute('aria-pressed', cleanTheme === 'pixel' ? 'true' : 'false');
-      }
       if (liteBtn) {
         liteBtn.classList.toggle('active', cleanLite);
         liteBtn.setAttribute('aria-pressed', cleanLite ? 'true' : 'false');
@@ -2612,10 +2599,8 @@
       }
     }
 
-    applyTheme(savedTheme, savedLite);
-    if (analogBtn) analogBtn.addEventListener('click', () => applyTheme('analog', document.body.dataset.lite === 'true'));
-    if (pixelBtn) pixelBtn.addEventListener('click', () => applyTheme('pixel', document.body.dataset.lite === 'true'));
-    if (liteBtn) liteBtn.addEventListener('click', () => applyTheme(document.body.dataset.theme, document.body.dataset.lite !== 'true'));
+    applyTheme(savedLite);
+    if (liteBtn) liteBtn.addEventListener('click', () => applyTheme(document.body.dataset.lite !== 'true'));
   }
 
   function init() {

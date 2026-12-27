@@ -27,24 +27,18 @@
     latestInspectorEvent: null,
     packetCount: 0,
     eventLog: [],
-    theme: 'analog',
+    theme: 'pixel',
     lite: false,
     lastRevealKey: null,
     lastPhase: null,
   };
 
-  function applyTheme(nextTheme) {
-    state.theme = nextTheme === 'pixel' ? 'pixel' : 'analog';
+  function applyTheme() {
+    state.theme = 'pixel';
     if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-      document.documentElement.setAttribute('data-theme', state.theme);
+      document.documentElement.setAttribute('data-theme', 'pixel');
     }
-    writeLocalPref(window, THEME_KEY, state.theme);
-    const btn = $('demoThemeToggleBtn');
-    if (btn) {
-      btn.textContent = state.theme === 'pixel' ? 'STYLE B' : 'STYLE A';
-      btn.setAttribute('aria-pressed', String(state.theme === 'pixel'));
-      btn.classList.toggle('active', state.theme === 'pixel');
-    }
+    writeLocalPref(window, THEME_KEY, 'pixel');
   }
 
   function applyLite(nextLite) {
@@ -71,9 +65,8 @@
   }
 
   function initThemeAndAudioControls() {
-    const savedTheme = readLocalPref(window, THEME_KEY, 'analog');
     const savedLite = readLocalPref(window, LITE_KEY, 'false');
-    applyTheme(savedTheme === 'pixel' ? 'pixel' : 'analog');
+    applyTheme();
     applyLite(savedLite === 'true');
     syncSoundButton();
   }
@@ -470,13 +463,6 @@
     $('demoModeSelect').addEventListener('change', reconfigureDemoSession);
     $('demoTopologySelect').addEventListener('change', reconfigureDemoSession);
     if ($('demoRoundsSelect')) $('demoRoundsSelect').addEventListener('change', reconfigureDemoSession);
-
-    const themeBtn = $('demoThemeToggleBtn');
-    if (themeBtn) {
-      themeBtn.addEventListener('click', () => {
-        applyTheme(state.theme === 'pixel' ? 'analog' : 'pixel');
-      });
-    }
 
     const liteBtn = $('demoLiteToggleBtn');
     if (liteBtn) {

@@ -5,7 +5,7 @@ type:    tasks
 status:  active
 version: "01"
 created: 2026-12-06
-updated: 2026-12-25
+updated: 2026-12-26
 spec:    docs/partygame_spec.md
 ---
 
@@ -50,8 +50,12 @@ spec:    docs/partygame_spec.md
   - Remove the live `MC Answer: ...` spoiler from the shared Host/TV screen (`#bbMcAnswerBox` in `public/arcade/buzzerBlitzRenderer.js` and `public/arcade/index.html`) during `CLUE_READING`, `BUZZ_OPEN`, and `ANSWER_PENDING`.
   - Change post-buzz judging (`public/shared/games/jeopardy.js`, `public/arcade/buzzerBlitzRenderer.js`) so when the buzzed player submits an answer **or** the answer timer expires, the TV flashes/reveals the correct answer (alongside what the player typed, if anything) and waits for the Host/group to click **✓ Correct** or **✕ Wrong** before updating scores/reopening buzzers.
   - Turn off the Host MC spoken/spoiler flow for now (remove/disable `"Say your answer aloud for the Host MC"` / `"speak to Host MC"` prompts and Host MC spoiler bar in `public/shared/games/jeopardy.js`, `public/arcade/index.html`, and `public/arcade/arcade.js`; note no live microphone API is currently active in the app).
+- [~] **A10 [ADDED · 2026-12-26]** — Brand & UI | **Style B (16-Bit Pixel Arcade) Primary Lock & Visual Animation Pass:**
+  - [x] **A10.1 (Slice 1 — Lock Style B + `LITE MODE` as Sole Active Theme):** Removed Style A toggles and analog CSS/SVG overrides across all 5 views (`/arcade`, `/demo`, `/arcade/car`, `/wedge-wars/tv`, `/player`), bumped `public/sw.js` to `v5`, updated tests, and updated `docs/partygame_brand_spec.md` (`v04`). *(Historical `docs/assets/` reference boards kept intact.)*
+  - [ ] **A10.2 (Slice 2 — Style B Visual Craft & 16-Bit Pixel Animations):** Upgrade Style B visual craft with stepped pixel borders, retro rainbow cabinet stripes, full-width 8-bit bottom HUD bar, blinking pixel cabinet cursor on hover/focus, animated `JJ` pixel coin spin/flash, and stepped reveal/score-pop animations (all auto-disabled in `LITE MODE` and `prefers-reduced-motion`).
 
 ## Parked Ideas
+- [2026-12-26] | P1 | UI/Layout | Post-Wave-3 Modular Alternate Layouts (Style B): explore selectable arcade floor / lobby layouts (e.g., full 7-cabinet pixel floor, cabinet-row selector, or couch TV grid) once all 7 games (`T6: The Sherlock File` and `T9: Midnight Howl`) are built.
 - [2026-12-19] | P2 | Research/UI | Technical teardown & study of `https://felixrieseberg.com/` (and his write-up *"Made by mechanical means"*: AI-scripted headless Blender Python rendering + WebGL/camera-swoop navigation, live CRT/Teletext screens, cursor parallax, ambient audio, and `?reading=1` LO-FI fallback) — understand how it is built and evaluate a future post-Wave-1 3D entrance upgrade for **Double J's Arcade** Style A.
 - ~~[2026-12-18] | P0 | Legal/Brand | Full game identity & trademark-safe naming exercise across the arcade platform and all 7 games before public portfolio launch (working placeholders: Sherlock's Case Files / The Sherlock File, Out of Context, Don't Say It!, Werewolf's Howl; also rename Wave 1 titles, Daily Double, and Switchagories).~~ **[KILLED · 2026-12-20]** Brand identity and 7-game naming locked in R16 (`afb700f`) and promoted to active ticket `A4`.
 - [2026-11-27] | P0 | Bug | Audit `X2` (security, Medium): Unvalidated `optionIndex` in `submitGrabBagPick` is broadcast verbatim and interpolated into `querySelector`, causing CSS selector injection / client `DOMException` (`server/gameManager.js:1551-1604`, `public/host/host.js:1973`, `public/player/player.js:1734`).

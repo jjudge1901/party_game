@@ -15,17 +15,17 @@ const playerHtml = fs.readFileSync(path.join(rootDir, 'public', 'player', 'index
 const playerCss = fs.readFileSync(path.join(rootDir, 'public', 'player', 'player.css'), 'utf8');
 const playerJs = fs.readFileSync(path.join(rootDir, 'public', 'player', 'player.js'), 'utf8');
 
-test('A4.3: Wedge Wars TV & Phone load Double J theme tokens and persist Style A/B/LITE preferences', () => {
+test('A4.3: Wedge Wars TV & Phone load Style B (16-Bit Pixel) tokens and persist LITE preference', () => {
   assert.ok(hostHtml.includes('/shared/doublejs-theme.css'), 'host/index.html must load doublejs-theme.css');
   assert.ok(playerHtml.includes('/shared/doublejs-theme.css'), 'player/index.html must load doublejs-theme.css');
-  assert.match(hostHtml, /<body[^>]*class="[^"]*\bdj-body\b[^"]*"[^>]*data-theme="analog"/, 'host body must default to Double J analog theme');
-  assert.match(playerHtml, /<body[^>]*class="[^"]*\bdj-body\b[^"]*"[^>]*data-theme="analog"/, 'player body must default to Double J analog theme');
-  assert.ok(hostHtml.includes('id="wwThemeAnalogBtn"') && hostHtml.includes('id="wwThemePixelBtn"') && hostHtml.includes('id="wwLiteModeBtn"'), 'host lobby must expose Style A / Style B / LITE controls');
-  assert.ok(hostHtml.includes('dj-hud-pill dj-ww-theme-btn'), 'host theme buttons must use defined .dj-hud-pill class from doublejs-theme.css');
+  assert.match(hostHtml, /<body[^>]*class="[^"]*\bdj-body\b[^"]*"[^>]*data-theme="pixel"/, 'host body must lock to Double J Style B pixel theme');
+  assert.match(playerHtml, /<body[^>]*class="[^"]*\bdj-body\b[^"]*"[^>]*data-theme="pixel"/, 'player body must lock to Double J Style B pixel theme');
+  assert.ok(!hostHtml.includes('id="wwThemeAnalogBtn"') && !hostHtml.includes('id="wwThemePixelBtn"') && hostHtml.includes('id="wwLiteModeBtn"'), 'host lobby must remove Style A/B toggle and keep LITE MODE control');
+  assert.ok(hostHtml.includes('dj-hud-pill dj-ww-theme-btn'), 'host display control must use defined .dj-hud-pill class from doublejs-theme.css');
   assert.ok(hostCss.includes('.dj-body') && hostCss.includes('--dj-'), 'host.css must skin Wedge Wars TV with Double J tokens');
   assert.ok(playerCss.includes('.dj-body') && playerCss.includes('--dj-'), 'player.css must skin Wedge Wars Phone with Double J tokens');
-  assert.ok(hostJs.includes('dj_theme') && hostJs.includes('dj_lite'), 'host.js must hydrate/persist dj_theme and dj_lite');
-  assert.ok(playerJs.includes('dj_theme') && playerJs.includes('dj_lite'), 'player.js must hydrate dj_theme and dj_lite');
+  assert.ok(hostJs.includes('dj_theme') && hostJs.includes('dj_lite'), 'host.js must persist Style B dj_theme and dj_lite');
+  assert.ok(playerJs.includes('dj_lite'), 'player.js must hydrate dj_lite and lock Style B pixel theme');
   // Offline & perf guardrails
   assert.ok(!hostCss.includes('fonts.googleapis.com') && !playerCss.includes('fonts.googleapis.com'), 'Wedge Wars CSS must not import external Google Fonts');
 });

@@ -57,21 +57,25 @@ test('A4.1: Entrance WebP backdrops exist under 200 KB and CSS/HTML obey offline
   const themeCss = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'doublejs-theme.css'), 'utf8');
   assert.equal(themeCss.includes('fonts.googleapis.com'), false, 'No external Google Fonts in doublejs-theme.css');
   assert.equal(/blur\((?:[5-9]\d|\d{3,})px\)/.test(themeCss), false, 'No heavy blur(>=50px) in doublejs-theme.css');
-  assert.equal(themeCss.includes('[data-theme="analog"]'), true);
-  assert.equal(themeCss.includes('[data-theme="pixel"]'), true);
+  assert.equal(themeCss.includes('[data-theme="analog"]'), false, 'Style A analog overrides must be removed after Style B primary lock');
+  assert.equal(themeCss.includes('[data-theme="pixel"]'), true, 'Style B pixel theme tokens must be active');
   assert.equal(themeCss.includes('[data-lite="true"]'), true);
   assert.equal(themeCss.includes('.dj-takeover-shell'), true);
 
   const arcadeHtml = fs.readFileSync(path.join(ROOT, 'public', 'arcade', 'index.html'), 'utf8');
   assert.equal(arcadeHtml.includes('fonts.googleapis.com'), false, 'No external Google Fonts in /arcade/index.html');
-  assert.equal(arcadeHtml.includes('id="djHitboxesAnalog"'), true, 'Style A SVG hitbox polygon layer required');
+  assert.equal(arcadeHtml.includes('data-theme="pixel"'), true, '/arcade/index.html must default to Style B pixel theme');
+  assert.equal(arcadeHtml.includes('entrance_style_b.webp'), true, '/arcade/index.html must load Style B entrance backdrop');
+  assert.equal(arcadeHtml.includes('id="djHitboxesAnalog"'), false, 'Style A SVG hitbox layer must be removed');
   assert.equal(arcadeHtml.includes('id="djHitboxesPixel"'), true, 'Style B SVG hitbox polygon layer required');
+  assert.equal(arcadeHtml.includes('id="djThemeToggleBtn"'), false, 'Style A/B entrance toggle must be removed');
+  assert.equal(arcadeHtml.includes('id="djTopThemeBtn"'), false, 'Style A/B topbar toggle must be removed');
   assert.equal(arcadeHtml.includes('id="hostOperatorSidebar"'), true, '2.1 Host Lobby Operator Settings Sidebar required');
   assert.equal(arcadeHtml.includes('<option value="8">'), false, 'Even round option 8 must be removed from #launchRoundsSelect');
   assert.equal(arcadeHtml.includes('<option value="7">'), true, 'Odd round option 7 must be present in #launchRoundsSelect');
 
   const swSrc = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf8');
-  assert.equal(swSrc.includes("CACHE_VERSION = 'v4'"), true, 'sw.js cache version must be bumped to v4');
+  assert.equal(swSrc.includes("CACHE_VERSION = 'v5'"), true, 'sw.js cache version must be bumped to v5');
   assert.equal(swSrc.includes('/shared/doublejs-theme.css'), true, 'sw.js must precache doublejs-theme.css');
   assert.equal(swSrc.includes('/shared/arcade-audio.js'), true, 'sw.js must precache arcade-audio.js');
 });

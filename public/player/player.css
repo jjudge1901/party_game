@@ -1690,44 +1690,34 @@ body {
 }
 
 /* ════════════════════════════════════════════════════════════
-   DOUBLE J'S ARCADE — WEDGE WARS PHONE SKIN (A4.3)
-   Additive Style A (Analog Handheld) / Style B (16-Bit) / LITE
+   DOUBLE J'S ARCADE — WEDGE WARS PHONE SKIN (Style B · 16-Bit Pixel)
+   Primary Style B (16-Bit Pixel Handheld) + LITE MODE
    ════════════════════════════════════════════════════════════ */
 body.dj-body {
-  background: var(--dj-bg, #0d0b0e);
-  color: var(--dj-ink, #f4ebd9);
+  background: var(--dj-bg, #141226);
+  color: var(--dj-ink, #fff9e8);
 }
 
 .dj-body .join__title-accent {
-  color: var(--dj-amber, #f2b632);
+  color: var(--dj-blue, #2878e0);
   background: none;
-  -webkit-text-fill-color: var(--dj-amber, #f2b632);
-}
-
-.dj-body[data-theme="pixel"] .join__title-accent {
-  color: var(--dj-blue, #2fd4f4);
-  -webkit-text-fill-color: var(--dj-blue, #2fd4f4);
+  -webkit-text-fill-color: var(--dj-blue, #2878e0);
 }
 
 .dj-body .glass-panel {
-  background: var(--dj-panel-bg, #181412);
-  border-color: var(--dj-panel-border, rgba(242, 182, 50, 0.28));
-  border-radius: var(--dj-radius-md, 8px);
+  background: var(--dj-panel-bg, #1b1833);
+  border-color: var(--dj-panel-border, rgba(245, 194, 59, 0.48));
+  border-radius: var(--dj-radius-md, 2px);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 .dj-body .btn-primary,
 .dj-body .join__btn {
-  background: var(--dj-red, #e84338);
-  border-color: var(--dj-amber, #f2b632);
-  color: #fff8ea;
-}
-
-.dj-body[data-theme="pixel"] .glass-panel,
-.dj-body[data-theme="pixel"] .btn-primary,
-.dj-body[data-theme="pixel"] .join__btn {
-  border-radius: 2px;
+  background: var(--dj-red, #dc3e38);
+  border-color: var(--dj-amber, #e89c30);
+  border-radius: var(--dj-radius-md, 2px);
+  color: #fff9e8;
 }
 
 .join__arcade-link {

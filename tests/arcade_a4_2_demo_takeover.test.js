@@ -29,11 +29,12 @@ test('A4.2: demo.html and demo.css use Double J theme, 4:3 CRT + 25% Player Side
   assert.equal(html.includes('id="demoPlayerSidebar"'), true, 'demo.html must include 25% Player Info Sidebar');
   assert.equal(html.includes('id="tvJjRevealCue"'), true, 'demo.html must include JJ 2x reveal cue banner');
 
-  // Handheld phone controller + corner inspector pill + theme/lite/sound HUD controls
+  // Handheld phone controller + corner inspector pill + Style B primary + lite/sound HUD controls
+  assert.equal(html.includes('data-theme="pixel"'), true, 'demo.html must lock to Style B pixel theme');
   assert.equal(html.includes('PRESS A OR B!'), true, 'demo.html must show PRESS A OR B! prompt copy');
   assert.equal(html.includes('id="demoPhoneLookUp"'), true, 'demo.html must include LOOK UP! blackout screen');
   assert.equal(html.includes('id="toggleInspectorBtn"'), true, 'demo.html must include corner INSPECTOR pill');
-  assert.equal(html.includes('id="demoThemeToggleBtn"'), true, 'demo.html must include Style A/B toggle');
+  assert.equal(html.includes('id="demoThemeToggleBtn"'), false, 'demo.html must not expose retired Style A/B toggle');
   assert.equal(html.includes('id="demoLiteToggleBtn"'), true, 'demo.html must include LITE MODE toggle');
   assert.equal(html.includes('id="demoSoundToggleBtn"'), true, 'demo.html must include SOUND toggle');
 
@@ -240,9 +241,7 @@ test('A4.2: demo.js triggers JJ stinger once per reveal, button clack on vote, a
     console, Date, Set, Map, JSON, String,
   });
 
-  // Theme, LITE, and SOUND toggles persist properly
-  assert.equal(rootAttrs.get('data-theme'), 'analog');
-  getEl('demoThemeToggleBtn').trigger('click');
+  // Style B is locked primary; LITE and SOUND toggles persist properly
   assert.equal(rootAttrs.get('data-theme'), 'pixel');
   assert.equal(storage.get('dj_theme'), 'pixel');
 
