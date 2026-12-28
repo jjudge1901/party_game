@@ -171,24 +171,33 @@ function loadAudioInContext({ localStore = new Map(), ambienceUrl = null } = {})
   };
 }
 
-test('A10.2: Option 1 + 3 Hybrid Style B sliding doors HTML, neon signage, replay pill, and perf/a11y CSS guardrails', () => {
+test('A10.2: Option 1 + 3 Hybrid Style B pixel-art sliding doors HTML, WebP assets (<120 KB total), replay pill, and perf/a11y CSS guardrails', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'arcade', 'index.html'), 'utf8');
   const arcadeCss = fs.readFileSync(path.join(ROOT, 'public', 'arcade', 'arcade.css'), 'utf8');
   const themeCss = fs.readFileSync(path.join(ROOT, 'public', 'shared', 'doublejs-theme.css'), 'utf8');
   const demoCss = fs.readFileSync(path.join(ROOT, 'public', 'arcade', 'demo.css'), 'utf8');
 
-  // Option 1 + 3 hybrid DOM elements
+  // Option 1 + 3 hybrid pixel-art WebP door panels exist and stay lightweight (<120 KB combined)
+  const doorFiles = ['door_transom_style_b.webp', 'door_left_style_b.webp', 'door_right_style_b.webp'];
+  let totalBytes = 0;
+  for (const fname of doorFiles) {
+    const fpath = path.join(ROOT, 'public', 'assets', 'arcade', fname);
+    assert.equal(fs.existsSync(fpath), true, `${fname} must exist in public/assets/arcade/`);
+    totalBytes += fs.statSync(fpath).size;
+  }
+  assert.ok(totalBytes < 120 * 1024, `Combined pixel-art door WebPs must be < 120 KB (got ${totalBytes} bytes)`);
+
+  // Option 1 + 3 hybrid DOM elements wired to pixel-art WebP slices inside camera stage
   assert.equal(html.includes('id="djDoorsOverlay"'), true, 'Sliding doors overlay required');
-  assert.equal(html.includes('dj-doors-transom'), true, 'Rainbow stripe transom required');
-  assert.equal(html.includes('dj-door-neon-open'), true, 'Option 3 neon OPEN sign required');
-  assert.equal(html.includes('ARCADE · TOKENS'), true, 'Option 3 gold ARCADE · TOKENS lettering required');
-  assert.equal(html.includes('dj-door-crest-left') && html.includes('dj-door-crest-right'), true, 'Split JJ crest required');
+  assert.equal(html.includes('/assets/arcade/door_transom_style_b.webp'), true, 'Rainbow transom pixel-art WebP required');
+  assert.equal(html.includes('/assets/arcade/door_left_style_b.webp'), true, 'Left sliding door pixel-art WebP required');
+  assert.equal(html.includes('/assets/arcade/door_right_style_b.webp'), true, 'Right sliding door pixel-art WebP required');
   assert.equal(html.includes('ENTER ARCADE'), true, 'ENTER ARCADE prompt badge required');
   assert.equal(html.includes('id="djReplayDoorsBtn"'), true, 'Temporary removable DOOR replay pill required');
 
   // Style B 16-bit animations + zero heavy blur(>=50px) / zero Google Fonts
   assert.equal(arcadeCss.includes('@keyframes djPixelCabinetPulse'), true, 'Cabinet hover pixel pulse animation required');
-  assert.equal(arcadeCss.includes('@keyframes djNeonFlicker'), true, 'Neon OPEN flicker keyframe required');
+  assert.equal(arcadeCss.includes('@keyframes djCursorBlink'), true, 'CTA cursor blink keyframe required');
   assert.equal(themeCss.includes('@keyframes djCoinSpin'), true, 'JJ coin spin keyframe required');
   assert.equal(themeCss.includes('@keyframes djPixelPop'), true, 'Stepped pixel pop keyframe required');
   for (const [name, css] of [['arcade.css', arcadeCss], ['doublejs-theme.css', themeCss], ['demo.css', demoCss]]) {
@@ -291,8 +300,13 @@ test('A10.2: Doors bypass automatically on /join/:code, LITE MODE, and prefers-r
   assert.equal(cReduced.init({ pathname: '/arcade' }), ctx3.ArcadeStage.STATES.ENTRANCE);
 });
 
-test('A10.2: ArcadeAudio plays procedural door + floor ambience offline with zero 404 probes, supports optional drop-in clip, and stops cleanly on mute', () => {
-  // Default (no drop-in URL configured): zero HTMLAudio probes, procedural Web Audio works cleanly
+test('A10.2: Bundled CC0 arcade_ambience.mp3 exists (<600 KB), plays on floor open, stops cleanly on mute, and falls back to synth when clip disabled', () => {
+  // Verify bundled CC0 MP3 exists and stays lightweight (< 600 KB)
+  const mp3Path = path.join(ROOT, 'public', 'assets', 'audio', 'arcade_ambience.mp3');
+  assert.equal(fs.existsSync(mp3Path), true, 'Bundled CC0 arcade_ambience.mp3 must exist');
+  assert.ok(fs.statSync(mp3Path).size < 600 * 1024, 'arcade_ambience.mp3 must stay under 600 KB');
+
+  // Default: plays bundled CC0 /assets/audio/arcade_ambience.mp3 cleanly with loop=true
   const { ArcadeAudio, audioInstances, getCounts } = loadAudioInContext();
   assert.equal(ArcadeAudio.isEnabled(), false);
   assert.equal(ArcadeAudio.isExplicitlyMuted(), false);
@@ -302,21 +316,25 @@ test('A10.2: ArcadeAudio plays procedural door + floor ambience offline with zer
   assert.equal(ArcadeAudio.playDoorOpen(), true);
   assert.equal(ArcadeAudio.startFloorAmbience(), true);
   assert.equal(ArcadeAudio.isFloorAmbiencePlaying(), true);
-  assert.equal(audioInstances.length, 0, 'Must not probe missing local mp3/ogg unless configured');
-  assert.ok(getCounts().oscCount > 0 && getCounts().bufferSrcCount > 0, 'Procedural Web Audio nodes must fire');
+  assert.equal(audioInstances.length, 1);
+  assert.equal(audioInstances[0].url, '/assets/audio/arcade_ambience.mp3');
+  assert.equal(audioInstances[0].loop, true);
+  assert.equal(audioInstances[0].played, true);
+  assert.ok(getCounts().oscCount > 0, 'Procedural door-open UI cues must still fire');
 
-  // Turning sound off stops ambience and flags explicit mute
-  ArcadeAudio.setEnabled(false);
+  // Stopping immediately pauses clip and resets ambience state
+  ArcadeAudio.stopFloorAmbience({ fadeMs: 0 });
   assert.equal(ArcadeAudio.isFloorAmbiencePlaying(), false);
+  assert.equal(audioInstances[0].paused, true);
+
+  // Turning sound off flags explicit mute
+  ArcadeAudio.setEnabled(false);
   assert.equal(ArcadeAudio.isExplicitlyMuted(), true);
 
-  // Optional drop-in clip layers cleanly when DJ_AMBIENCE_AUDIO_URL is configured
-  const withClip = loadAudioInContext({ ambienceUrl: '/assets/audio/arcade_ambience.ogg' });
-  withClip.ArcadeAudio.setEnabled(true);
-  withClip.ArcadeAudio.startFloorAmbience();
-  assert.equal(withClip.audioInstances.length, 1);
-  assert.equal(withClip.audioInstances[0].url, '/assets/audio/arcade_ambience.ogg');
-  assert.equal(withClip.audioInstances[0].played, true);
-  withClip.ArcadeAudio.stopFloorAmbience({ fadeMs: 0 });
-  assert.equal(withClip.audioInstances[0].paused, true);
+  // Explicit null ambienceUrl cleanly uses procedural Web Audio fallback
+  const synthOnly = loadAudioInContext();
+  synthOnly.ArcadeAudio.setEnabled(true);
+  synthOnly.ArcadeAudio.startFloorAmbience({ ambienceUrl: null });
+  assert.equal(synthOnly.audioInstances.length, 0);
+  assert.ok(synthOnly.getCounts().oscCount > 0 && synthOnly.getCounts().bufferSrcCount > 0);
 });
