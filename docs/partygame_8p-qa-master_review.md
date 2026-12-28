@@ -157,5 +157,5 @@ Run this 10-minute real-device check over home Wi-Fi after shipping `A12.3a`, `A
 ---
 
 ## Sources & Archived Drafts
-- [partygame_stage2-8p-bug-sweep_review.md](docs/archive/partygame_stage2-8p-bug-sweep_review.md) *(superseded — Chat 1 `9cec93dc` / `multi_agent_bug_testing`)*
-- [partygame_8p-playtest_review.md](docs/archive/partygame_8p-playtest_review.md) *(superseded — Chat 2 `5c5668fa` / `ambition_upgrade_bug_testing`)*
+- `partygame_stage2-8p-bug-sweep_review.md` *(superseded pre-merge audit draft — `multi_agent_bug_testing`)*
+- `partygame_8p-playtest_review.md` *(superseded pre-merge audit draft — `ambition_upgrade_bug_testing`)*
