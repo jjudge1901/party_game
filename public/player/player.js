@@ -6,12 +6,47 @@
 (function () {
   'use strict';
 
+  var WW_SESSION_KEY = 'ww_player_session';
+
+  function loadSavedPlayerSession() {
+    try {
+      var raw = window.sessionStorage && window.sessionStorage.getItem(WW_SESSION_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.playerId && parsed.reconnectToken && parsed.playerName) {
+        return parsed;
+      }
+    } catch (_err) { /* ignore storage errors */ }
+    return null;
+  }
+
+  function savePlayerSession() {
+    if (!state.playerId || !state.reconnectToken || !state.playerName) return;
+    try {
+      if (window.sessionStorage) {
+        window.sessionStorage.setItem(WW_SESSION_KEY, JSON.stringify({
+          playerId: state.playerId,
+          reconnectToken: state.reconnectToken,
+          playerName: state.playerName,
+          playerEmoji: state.playerEmoji || '🎮',
+        }));
+      }
+    } catch (_err) { /* ignore storage errors */ }
+  }
+
+  function clearSavedPlayerSession() {
+    try {
+      if (window.sessionStorage) window.sessionStorage.removeItem(WW_SESSION_KEY);
+    } catch (_err) { /* ignore storage errors */ }
+  }
+
   // ─── State ───
+  var savedSession = loadSavedPlayerSession();
   var state = {
-    playerId: null,
-    reconnectToken: null,
-    playerName: '',
-    playerEmoji: '',
+    playerId: savedSession ? savedSession.playerId : null,
+    reconnectToken: savedSession ? savedSession.reconnectToken : null,
+    playerName: savedSession ? savedSession.playerName : '',
+    playerEmoji: savedSession ? savedSession.playerEmoji : '',
     score: 0,
     wedges: {},           // { geo: true, ent: false, … }
     currentScreen: 'join',
@@ -392,8 +427,11 @@
       state.joinPending = false;
       state.playerId = data.playerId || data.id;
       if (data.reconnectToken) state.reconnectToken = data.reconnectToken;
+      if (data.name) state.playerName = data.name;
+      if (data.emoji) state.playerEmoji = data.emoji;
       state.score = data.score || 0;
       state.wedges = data.wedges || {};
+      savePlayerSession();
 
       dom.waitingEmoji.textContent = state.playerEmoji;
       dom.waitingName.textContent = state.playerName;
@@ -403,10 +441,19 @@
     });
 
     socket.on(EVENTS.JOIN_ERROR, function (data) {
+      var wasAutoRejoin = Boolean(state.playerId && !state.joinPending);
       state.joinPending = false;
+      if (wasAutoRejoin) {
+        state.playerId = null;
+        state.reconnectToken = null;
+        clearSavedPlayerSession();
+        showScreen('join');
+      }
       dom.joinBtn.disabled = false;
       validateJoinForm();
-      showError(data.message || 'Could not join. Try a different name.');
+      if (!wasAutoRejoin) {
+        showError(data.message || 'Could not join. Try a different name.');
+      }
     });
 
     socket.on(EVENTS.LOBBY_UPDATE, function (data) {
@@ -924,8 +971,12 @@
     input.placeholder = 'Type your final answer…';
     input.maxLength = 200;
     input.autocomplete = 'off';
-    input.autocorrect = 'off';
-    input.spellcheck = false;
+    input.autocorrect = 'on';
+    input.setAttribute('autocorrect', 'on');
+    input.autocapitalize = 'sentences';
+    input.setAttribute('autocapitalize', 'sentences');
+    input.spellcheck = true;
+    input.setAttribute('spellcheck', 'true');
 
     var meta = document.createElement('div');
     meta.className = 'free-text-meta';
@@ -1264,8 +1315,12 @@
     input.placeholder = 'Type your answer…';
     input.maxLength = 200;
     input.autocomplete = 'off';
-    input.autocorrect = 'off';
-    input.spellcheck = false;
+    input.autocorrect = 'on';
+    input.setAttribute('autocorrect', 'on');
+    input.autocapitalize = 'sentences';
+    input.setAttribute('autocapitalize', 'sentences');
+    input.spellcheck = true;
+    input.setAttribute('spellcheck', 'true');
 
     var meta = document.createElement('div');
     meta.className = 'free-text-meta';

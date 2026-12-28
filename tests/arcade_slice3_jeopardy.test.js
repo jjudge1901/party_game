@@ -97,14 +97,15 @@ test('T5 Buzzer Blitz reducer: eyes-up buzzOpenAt gating, 400ms early-tap lockou
   assert.equal(state.phase, jeopardy.PHASES.CLUE_READING);
   assert.equal(state.buzzOpenAt, 12100);
 
-  // Security check: publicBoardState and privatePlayerState NEVER leak the unrevealed answer; mcControlState DOES show it
+  // Security check: publicBoardState, privatePlayerState, and mcControlState NEVER leak the unrevealed answer before ANSWER_JUDGE/CLUE_REVEAL
   const pubReading = jeopardy.projectPublic(state);
   const privReading = jeopardy.projectPrivate(state, 's1');
   const mcReading = jeopardy.projectMc(state);
   assert.equal(pubReading.activeClue.revealedAnswer, null);
+  assert.equal(mcReading.activeClueAnswer, null);
   assert.equal(JSON.stringify(pubReading).includes('Giant Panda'), false);
   assert.equal(JSON.stringify(privReading).includes('Giant Panda'), false);
-  assert.equal(mcReading.activeClueAnswer.answer, 'Giant Panda');
+  assert.equal(JSON.stringify(mcReading).includes('Giant Panda'), false);
 
   // Early tap at 11900 triggers 400ms lockout until 12300
   state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's1' }, 11900);
@@ -128,8 +129,15 @@ test('T5 Buzzer Blitz reducer: eyes-up buzzOpenAt gating, 400ms early-tap lockou
   // Non-answering players in living_room see LOOK_UP
   assert.equal(jeopardy.projectPrivate(state, 's1').screenMode, 'LOOK_UP');
   assert.equal(jeopardy.projectPrivate(state, 's2').screenMode, 'ANSWER_INPUT');
+  assert.equal(jeopardy.projectMc(state).canJudge, false);
 
-  // Host MC judges Correct -> s2 gets +100 and takes board control
+  // s2 submits answer -> ANSWER_JUDGE reveals answer on TV and enables Host/group judge controls
+  state = jeopardy.applyAction(state, { type: 'SUBMIT_ANSWER', seatId: 's2', text: 'Giant Panda' }, 12800);
+  assert.equal(state.phase, jeopardy.PHASES.ANSWER_JUDGE);
+  assert.equal(jeopardy.projectPublic(state).activeClue.revealedAnswer, 'Giant Panda');
+  assert.equal(jeopardy.projectMc(state).canJudge, true);
+
+  // Host/group judges Correct -> s2 gets +100 and takes board control
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: true }, 13000);
   assert.equal(state.phase, jeopardy.PHASES.CLUE_REVEAL);
   assert.equal(state.scores.s2, 100);
@@ -142,6 +150,7 @@ test('T5 Buzzer Blitz reducer: Double J wager ("Wager up!"), lifelines (Hints + 
   let state = jeopardy.createInitialState({
     seats: makeSeats(),
     board,
+    mode: 'auto_judge',
     topology: 'living_room',
     tier: 'family_k5',
     now: 20000,
@@ -191,6 +200,8 @@ test('T5 Buzzer Blitz reducer: wrong answer deducts points and reopens buzzers f
   assert.equal(state.phase, jeopardy.PHASES.BUZZ_OPEN);
 
   state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's1', nonce: state.buzzNonce }, 30200);
+  state = jeopardy.applyAction(state, { type: 'SUBMIT_ANSWER', seatId: 's1', text: 'wrong guess' }, 30250);
+  assert.equal(state.phase, jeopardy.PHASES.ANSWER_JUDGE);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: false }, 30300);
   assert.equal(state.scores.s1, -200);
   assert.equal(state.phase, jeopardy.PHASES.BUZZ_OPEN);
@@ -201,6 +212,8 @@ test('T5 Buzzer Blitz reducer: wrong answer deducts points and reopens buzzers f
 
   // s2 buzzes and misses -> all seats attempted -> CLUE_REVEAL
   state = jeopardy.applyAction(state, { type: 'BUZZ', seatId: 's2', nonce: state.buzzNonce }, 30500);
+  state = jeopardy.applyAction(state, { type: 'TIMER_EXPIRED' }, 30550);
+  assert.equal(state.phase, jeopardy.PHASES.ANSWER_JUDGE);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: false }, 30600);
   assert.equal(state.scores.s2, -200);
   assert.equal(state.phase, jeopardy.PHASES.CLUE_REVEAL);
@@ -235,16 +248,19 @@ test('T5 RoomManager integration: creates Buzzer Blitz room, enforces 3-channel 
   assert.equal(started.room.gameState.gameId, 'jeopardy');
   assert.equal(started.room.gameState.phase, jeopardy.PHASES.BOARD_SELECT);
 
-  // Host selects clue 0,0 -> CLUE_READING -> Host opens buzzers -> p1 buzzes -> Host MC judges Correct
+  // Host selects clue 0,0 -> CLUE_READING -> Host opens buzzers -> p1 buzzes & submits -> Host/group judges Correct
   assert.equal(rm.applyHostAction({ socketId: hostSock.id, roomCode: code, action: { type: 'SELECT_CLUE', categoryIndex: 0, clueIndex: 0 } }).ok, true);
   assert.equal(rm.applyHostAction({ socketId: hostSock.id, roomCode: code, action: { type: 'OPEN_BUZZ' } }).ok, true);
 
   const mcBeforeJudge = rm.buildMcState(started.room);
   const pubBeforeJudge = rm.buildPublicState(started.room);
-  assert.ok(mcBeforeJudge.game.activeClueAnswer.answer);
+  assert.equal(mcBeforeJudge.game.activeClueAnswer, null);
   assert.equal(pubBeforeJudge.game.activeClue.revealedAnswer, null);
 
   assert.equal(rm.applyPlayerAction({ socketId: p1Sock.id, roomCode: code, action: { type: 'BUZZ', nonce: started.room.gameState.buzzNonce } }).ok, true);
+  assert.equal(rm.applyPlayerAction({ socketId: p1Sock.id, roomCode: code, action: { type: 'SUBMIT_ANSWER', text: 'Giant Panda' } }).ok, true);
+  assert.equal(started.room.gameState.phase, jeopardy.PHASES.ANSWER_JUDGE);
+  assert.equal(rm.buildPublicState(started.room).game.activeClue.revealedAnswer, started.room.gameState.board.categories[0].clues[0].answer);
   assert.equal(rm.applyHostAction({ socketId: hostSock.id, roomCode: code, action: { type: 'JUDGE_ANSWER', correct: true } }).ok, true);
 
   assert.equal(started.room.gameState.phase, jeopardy.PHASES.CLUE_REVEAL);
@@ -294,7 +310,9 @@ test('T5 edge cases: lockout holds during CLUE_READING jitter, contraction judgi
   assert.equal(state.revealedHints.length, 2);
   assert.equal(state.lifelines.s2.hints, 1);
 
-  // Judge correct -> CLUE_REVEAL -> RETURN_TO_BOARD hits clueLimit=1 -> GAME_OVER
+  // Submit answer -> ANSWER_JUDGE -> Judge correct -> CLUE_REVEAL -> RETURN_TO_BOARD hits clueLimit=1 -> GAME_OVER
+  state = jeopardy.applyAction(state, { type: 'SUBMIT_ANSWER', seatId: 's2', text: 'Giant Panda' }, 51150);
+  assert.equal(state.phase, jeopardy.PHASES.ANSWER_JUDGE);
   state = jeopardy.applyAction(state, { type: 'JUDGE_ANSWER', correct: true }, 51200);
   assert.equal(state.phase, jeopardy.PHASES.CLUE_REVEAL);
   state = jeopardy.applyAction(state, { type: 'RETURN_TO_BOARD' }, 51300);

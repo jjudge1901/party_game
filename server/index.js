@@ -79,6 +79,13 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   },
 }));
 
+// Inline JJ coin SVG favicon so browsers never log HTTP 404 on /favicon.ico
+const FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#181412" stroke="#f2b632" stroke-width="4"/><text x="32" y="42" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="28" fill="#f2b632">JJ</text></svg>';
+app.get('/favicon.ico', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.type('image/svg+xml').send(FAVICON_SVG);
+});
+
 // Route "/" → /arcade in cloud mode, or player join page on LAN
 app.get('/', (_req, res) => (auth.isCloudMode() ? res.redirect('/arcade') : sendLegacyPage(res, 'player', 'index.html')));
 app.get(['/wedge-wars/play', '/wedge-wars/play/', '/player'], (_req, res) => sendLegacyPage(res, 'player', 'index.html'));

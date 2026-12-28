@@ -204,7 +204,7 @@ function createJeopardyPlugin(packPath) {
     reducer: jeopardy,
     allowedPlayerActions: JEOPARDY_PLAYER_ACTIONS,
     allowedHostActions: JEOPARDY_HOST_ACTIONS,
-    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'host_mc'),
+    sanitizeMode: (mode) => (mode === 'auto_judge' ? 'auto_judge' : 'reveal_judge'),
     sanitizeHostAction: (action) => {
       const clean = { type: action.type };
       if (action.type === 'SELECT_CLUE') {
@@ -266,7 +266,7 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
   const rooms = new Map(); // roomCode -> RoomSession
   const roomTimers = new Map(); // roomCode -> Timeout
   const socketToRoom = new Map(); // socketId -> { roomCode, role: 'host' | 'player', seatId? }
-  const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 8, windowMs: 60 * 1000 });
+  const effectiveSeatJoinLimiter = seatJoinLimiter || createRateLimiter({ max: 24, windowMs: 60 * 1000 });
   const channelListeners = new Set();
   if (typeof onChannelEmit === 'function') channelListeners.add({ fn: onChannelEmit, demoOnly: false });
   const pluginRegistry = Object.assign(
@@ -369,12 +369,27 @@ function createRoomManager({ namespace, db = null, joinRateLimiter = null, seatJ
 
   function selectItemsForRoom(room, count) {
     const plugin = getPlugin(room.gameId);
+    let guestSet = null;
+    if (!(db && room.hostId)) {
+      if (!room.guestUsedPromptIds) room.guestUsedPromptIds = new Map();
+      guestSet = room.guestUsedPromptIds.get(room.gameId);
+      if (!guestSet) {
+        guestSet = new Set();
+        room.guestUsedPromptIds.set(room.gameId, guestSet);
+      }
+    }
     const usedIds = db && room.hostId
       ? db.getUsedPromptIds(room.hostId, room.gameId)
-      : new Set();
+      : guestSet;
     const selected = plugin.selectItems({ room, count, usedIds, db });
-    if (db && room.hostId && selected.length > 0) {
-      db.markPromptsUsed(room.hostId, room.gameId, selected.map((p) => p.id).filter(Boolean));
+    const selectedIds = selected.map((p) => p && p.id).filter(Boolean);
+    if (db && room.hostId && selectedIds.length > 0) {
+      db.markPromptsUsed(room.hostId, room.gameId, selectedIds);
+    } else if (guestSet && selectedIds.length > 0) {
+      if (selectedIds.some((id) => guestSet.has(id))) {
+        guestSet.clear();
+      }
+      for (const id of selectedIds) guestSet.add(id);
     }
     return selected;
   }

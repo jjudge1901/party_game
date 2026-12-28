@@ -678,7 +678,7 @@
   font-weight: 600;
   font-size: 0.98rem;
   transition: all var(--transition-normal);
-  animation: fadeInScale 0.3s ease both;
+  opacity: 1;
 }
 
 .grab-bag-tile.selected-correct {
@@ -926,15 +926,23 @@
 /* Override Buttons */
 .override-section {
   width: 100%;
-  max-width: 800px;
-  margin-bottom: var(--space-lg);
+  max-width: 1080px;
+  margin-bottom: var(--space-md);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 8px 12px;
 }
 
 .override-row {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-md);
+  color: #f4ebd9;
+}
   border-radius: var(--radius-sm);
   background: var(--color-glass);
   margin-bottom: var(--space-sm);
@@ -968,10 +976,12 @@
 .override-btn {
   width: 36px;
   height: 36px;
-  border: 1px solid var(--color-glass-border);
-  background: var(--color-glass);
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8f1df;
   border-radius: var(--radius-sm);
   font-size: var(--font-size-md);
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1173,7 +1183,9 @@
 }
 
 .wedge-slice-empty {
-  opacity: 0.15;
+  opacity: 0.38;
+  stroke: rgba(244, 235, 217, 0.35);
+  stroke-width: 0.8;
   transition: opacity var(--transition-slow), fill var(--transition-slow);
 }
 
@@ -1322,9 +1334,10 @@
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-md) var(--space-xl);
-  background: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(244, 235, 217, 0.28);
   border-radius: var(--radius-md);
+  color: #f8f1df;
   width: 100%;
   max-width: 600px;
   animation: fadeInUp 0.5s ease both;
@@ -1824,14 +1837,17 @@
 
 .offline-bank-pill {
   position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 12px;
+  right: 16px;
+  top: auto;
+  left: auto;
+  transform: none;
+  pointer-events: none;
   z-index: 75;
   padding: 6px 14px;
   border-radius: 99px;
-  background: rgba(250, 204, 21, 0.16);
-  border: 1px solid rgba(250, 204, 21, 0.5);
+  background: rgba(24, 20, 18, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.55);
   color: #fef08a;
   font-family: var(--font-display);
   font-weight: 700;
@@ -2824,13 +2840,13 @@ body.dj-body {
 
 .pause-game-btn {
   position: fixed;
-  top: 16px;
-  left: 162px;
+  top: 58px;
+  left: 16px;
   z-index: 60;
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
-  background: rgba(24, 20, 18, 0.88);
-  border: 1px solid rgba(242, 182, 50, 0.35);
+  background: rgba(24, 20, 18, 0.92);
+  border: 1px solid rgba(242, 182, 50, 0.45);
   color: var(--dj-ink, #f4ebd9);
   font-weight: 700;
   font-size: 0.88rem;

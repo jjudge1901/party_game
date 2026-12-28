@@ -3,8 +3,8 @@
    Shared by Node server (RoomManager) and browser clients.
    5x4 / 5x5 trivia grid, Double J ("Wager up!"), eyes-up buzzer
    gating (buzzOpenAt + 400ms early-tap lockout), 2-step Hints,
-   Co-op Phone-a-Friend (+50% helper bonus), private mcControlState
-   Host MC Judge view, and hybridJudge auto-judge fallback.
+   Co-op Phone-a-Friend (+50% helper bonus), reveal-then-judge
+   group scoring, and optional hybridJudge auto-judge mode.
    ============================================================ */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -24,6 +24,7 @@
     CLUE_READING: 'CLUE_READING',
     BUZZ_OPEN: 'BUZZ_OPEN',
     ANSWER_PENDING: 'ANSWER_PENDING',
+    ANSWER_JUDGE: 'ANSWER_JUDGE',
     CLUE_REVEAL: 'CLUE_REVEAL',
     GAME_OVER: 'GAME_OVER',
   });
@@ -104,7 +105,7 @@
     seats = [],
     board = null,
     boards = null,
-    mode = 'host_mc',
+    mode = 'reveal_judge',
     topology = 'living_room',
     tier = 'adult_standard',
     modifier = 'classic',
@@ -146,7 +147,7 @@
     return {
       gameId: 'jeopardy',
       phase: PHASES.BOARD_SELECT,
-      mode: mode === 'auto_judge' ? 'auto_judge' : 'host_mc',
+      mode: mode === 'auto_judge' ? 'auto_judge' : 'reveal_judge',
       topology,
       tier,
       modifier,
@@ -509,20 +510,35 @@
       playerAnswer: text,
       tier: (seat && seat.tier) || state.tier,
     });
-    return resolveAnswerVerdict(
-      Object.assign({}, state, { submittedAnswer: { seatId: action.seatId, text, localVerdict } }),
-      { correct: Boolean(localVerdict.correct), judgedBy: `hybridJudge:${localVerdict.method}`, answerText: text },
-      now
-    );
+    const submitted = { seatId: action.seatId, text, timedOut: false, localVerdict };
+    if (state.mode === 'auto_judge') {
+      return resolveAnswerVerdict(
+        Object.assign({}, state, { submittedAnswer: submitted }),
+        { correct: Boolean(localVerdict.correct), judgedBy: `hybridJudge:${localVerdict.method}`, answerText: text },
+        now
+      );
+    }
+    return Object.assign({}, state, {
+      phase: PHASES.ANSWER_JUDGE,
+      submittedAnswer: submitted,
+      phaseStartedAt: now,
+      phaseEndsAt: null,
+    });
   }
 
   function handleJudgeAnswer(state, action, now) {
-    if (state.phase !== PHASES.ANSWER_PENDING || typeof action.correct !== 'boolean') return state;
-    return resolveAnswerVerdict(state, { correct: action.correct, judgedBy: 'host_mc' }, now);
+    if (state.phase !== PHASES.ANSWER_JUDGE || typeof action.correct !== 'boolean') return state;
+    const answerText = state.submittedAnswer && state.submittedAnswer.text ? state.submittedAnswer.text : null;
+    return resolveAnswerVerdict(state, { correct: action.correct, judgedBy: 'group_judge', answerText }, now);
   }
 
   function handleRevealClue(state, _action, now) {
-    if (state.phase !== PHASES.CLUE_READING && state.phase !== PHASES.BUZZ_OPEN && state.phase !== PHASES.ANSWER_PENDING) return state;
+    if (
+      state.phase !== PHASES.CLUE_READING &&
+      state.phase !== PHASES.BUZZ_OPEN &&
+      state.phase !== PHASES.ANSWER_PENDING &&
+      state.phase !== PHASES.ANSWER_JUDGE
+    ) return state;
     return finalizeClueReveal(
       state,
       { correct: false, seatId: null, pointsDelta: 0, judgedBy: 'host_reveal', headline: 'Time up — answer revealed!' },
@@ -533,14 +549,31 @@
   function handleTimerExpired(state, _action, now) {
     if (state.phase === PHASES.CLUE_READING) return openBuzzers(state, now);
     if (state.phase === PHASES.BUZZ_OPEN) {
+      const hadWrongBuzz = Array.isArray(state.attemptedSeatIds) && state.attemptedSeatIds.length > 0;
       return finalizeClueReveal(
         state,
-        { correct: false, seatId: null, pointsDelta: 0, judgedBy: 'timer', headline: 'Nobody buzzed in!' },
+        {
+          correct: false,
+          seatId: null,
+          pointsDelta: 0,
+          judgedBy: 'timer',
+          headline: hadWrongBuzz ? "No other player buzzed in — time's up!" : 'Nobody buzzed in!',
+        },
         now
       );
     }
     if (state.phase === PHASES.ANSWER_PENDING) {
-      return resolveAnswerVerdict(state, { correct: false, judgedBy: 'timer_timeout' }, now);
+      return Object.assign({}, state, {
+        phase: PHASES.ANSWER_JUDGE,
+        submittedAnswer: {
+          seatId: state.buzzedSeatId,
+          text: '',
+          timedOut: true,
+          localVerdict: null,
+        },
+        phaseStartedAt: now,
+        phaseEndsAt: null,
+      });
     }
     return state;
   }
@@ -606,6 +639,8 @@
     const buzzedSeat = getSeat(state, state.buzzedSeatId);
     const helperSeat = state.activeConsult ? getSeat(state, state.activeConsult.helperSeatId) : null;
     const hideClueText = state.phase === PHASES.DOUBLE_J_WAGER;
+    const answerRevealed = state.phase === PHASES.ANSWER_JUDGE || state.phase === PHASES.CLUE_REVEAL;
+    const submittedSeat = state.submittedAnswer ? getSeat(state, state.submittedAnswer.seatId) : null;
 
     return {
       gameId: state.gameId,
@@ -640,7 +675,19 @@
             isDoubleJ: active.clue.isDoubleJ,
             doubleJCallout: active.clue.isDoubleJ ? 'Wager up!' : null,
             clue: hideClueText ? null : active.clue.clue,
-            revealedAnswer: state.phase === PHASES.CLUE_REVEAL ? active.clue.answer : null,
+            revealedAnswer: answerRevealed ? active.clue.answer : null,
+          }
+        : null,
+      submittedAnswer: answerRevealed && state.submittedAnswer
+        ? {
+            seatId: state.submittedAnswer.seatId,
+            seatName: submittedSeat ? submittedSeat.name : '',
+            seatEmoji: submittedSeat ? submittedSeat.emoji : '',
+            text: state.submittedAnswer.text || '',
+            timedOut: Boolean(state.submittedAnswer.timedOut),
+            localCorrect: state.submittedAnswer.localVerdict
+              ? Boolean(state.submittedAnswer.localVerdict.correct)
+              : null,
           }
         : null,
       revealedHints: state.revealedHints.slice(),
@@ -784,7 +831,7 @@
           phase: state.phase,
           seatId,
           screenMode: 'ANSWER_INPUT',
-          instruction: 'Say your answer aloud for the Host MC — or type it below!',
+          instruction: 'Type your answer before time runs out!',
           categoryName: active ? active.categoryName : '',
           value: state.activeWager || (active ? active.clue.value : 0),
           clueText: active ? active.clue.clue : '',
@@ -812,6 +859,19 @@
       };
     }
 
+    if (state.phase === PHASES.ANSWER_JUDGE) {
+      return {
+        gameId: state.gameId,
+        phase: state.phase,
+        seatId,
+        screenMode: isLivingRoom ? 'LOOK_UP' : 'WAITING',
+        message: isBuzzed
+          ? 'LOOK UP! Answer revealed on the big screen — waiting for the group verdict!'
+          : 'LOOK UP! Check the answer on the big screen — Host/group is judging!',
+        lifelines: Object.assign({}, wallet),
+      };
+    }
+
     // CLUE_REVEAL
     return {
       gameId: state.gameId,
@@ -826,17 +886,18 @@
     };
   }
 
-  // Channel 3: Private Host MC Judge view — ONLY channel that sees unrevealed answers!
+  // Channel 3: Host controls — NEVER exposes unrevealed answers in living-room play!
   function projectMc(state) {
     const active = getActiveClue(state);
     const buzzedSeat = getSeat(state, state.buzzedSeatId);
+    const answerRevealed = state.phase === PHASES.ANSWER_JUDGE || state.phase === PHASES.CLUE_REVEAL;
 
     return {
       gameId: state.gameId,
       phase: state.phase,
       cluesPlayed: state.cluesPlayed,
       clueLimit: state.clueLimit,
-      activeClueAnswer: active
+      activeClueAnswer: active && answerRevealed
         ? {
             categoryName: active.categoryName,
             value: state.activeWager || active.clue.value,
@@ -846,9 +907,9 @@
           }
         : null,
       buzzedSeat: buzzedSeat ? { seatId: buzzedSeat.seatId, name: buzzedSeat.name, emoji: buzzedSeat.emoji } : null,
-      submittedAnswer: state.submittedAnswer,
+      submittedAnswer: answerRevealed ? state.submittedAnswer : null,
       canOpenBuzz: state.phase === PHASES.CLUE_READING,
-      canJudge: state.phase === PHASES.ANSWER_PENDING,
+      canJudge: state.phase === PHASES.ANSWER_JUDGE,
       canRevealClue: state.phase === PHASES.CLUE_READING || state.phase === PHASES.BUZZ_OPEN || state.phase === PHASES.ANSWER_PENDING,
       canReturnToBoard: state.phase === PHASES.CLUE_REVEAL,
       canEndGame: state.phase !== PHASES.GAME_OVER,

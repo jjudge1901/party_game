@@ -613,6 +613,11 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-sm);
+  padding-bottom: 84px;
+}
+
+.question__answers {
+  padding-bottom: 76px;
 }
 
 .grab-bag-btn {

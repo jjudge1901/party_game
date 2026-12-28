@@ -48,12 +48,15 @@
     text = text.replace(/^(?:what|who|where|when)(?:'s|\s+(?:is|are|was|were))\s+/i, '');
     // Strip leading articles
     text = text.replace(/^(the|a|an)\s+/i, '');
+    // Preserve leading minus sign before digits ("-40" must never collapse into "40")
+    text = text.replace(/(^|[\s(])[-−]\s*(?=\d)/g, '$1negnum');
     // Replace standalone basic number words with digits
     text = text.replace(/\b([a-z]+)\b/g, (word) => (
       Object.prototype.hasOwnProperty.call(NUMBER_WORDS, word) ? NUMBER_WORDS[word] : word
     ));
-    // Collapse punctuation to spaces, then normalize spacing
+    // Collapse punctuation to spaces, then normalize spacing and restore signed numbers
     text = text.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    text = text.replace(/\bnegnum(\d+)/g, '-$1');
     return text;
   }
 
@@ -61,9 +64,14 @@
     return String(normalized || '').replace(/\s+/g, '');
   }
 
+  function extractDigits(normalized) {
+    const matches = String(normalized || '').match(/-?\d+/g);
+    return matches ? matches.join(',') : '';
+  }
+
   function phoneticFromCompact(compact) {
     if (!compact) return '';
-    if (/^\d+$/.test(compact)) return compact;
+    if (/^-?\d+$/.test(compact)) return compact;
 
     let code = compact
       .replace(/^kn/, 'n')
@@ -82,7 +90,10 @@
       .replace(/([a-z0-9])\1+/g, '$1');
 
     if (code.length > 2) {
-      code = code[0] + code.slice(1).replace(/[aeiouy]/g, '');
+      // Preserve a trailing "y" sound (e.g., "frenzy" vs "france", "candy" vs "canada")
+      const tail = code[code.length - 1] === 'y' ? 'y' : '';
+      const body = tail ? code.slice(1, -1) : code.slice(1);
+      code = code[0] + body.replace(/[aeiouy]/g, '') + tail;
     }
     return code;
   }
@@ -176,12 +187,15 @@
 
     // Stage 1: Canonical normalization & simple plural match (0 tokens)
     for (const cand of candidates) {
+      const isPureDigits = /^-?\d+$/.test(cand.compact);
       if (
         compactGuess === cand.compact ||
-        `${cand.compact}s` === compactGuess ||
-        `${compactGuess}s` === cand.compact ||
-        `${cand.compact}es` === compactGuess ||
-        `${compactGuess}es` === cand.compact
+        (!isPureDigits && (
+          `${cand.compact}s` === compactGuess ||
+          `${compactGuess}s` === cand.compact ||
+          `${cand.compact}es` === compactGuess ||
+          `${compactGuess}es` === cand.compact
+        ))
       ) {
         return {
           correct: true,
@@ -194,8 +208,14 @@
     }
 
     // Stage 2: Phonetic skeleton & tier-scaled Levenshtein (0 tokens)
+    const guessIsPureDigits = /^-?\d+$/.test(compactGuess);
+    const guessDigits = extractDigits(normGuess);
     const guessPhonetic = phoneticFromCompact(compactGuess);
     for (const cand of candidates) {
+      // Never fuzzy-match pure numeric answers (years/quantities/signed temps) or mismatched digit tokens ("Apollo 11" vs "Apollo 13")
+      if (guessIsPureDigits || /^-?\d+$/.test(cand.compact)) continue;
+      if (extractDigits(cand.norm) !== guessDigits) continue;
+
       const dist = levenshtein(cand.compact, compactGuess);
       const allowed = maxDistanceForTier(cand.compact.length, tier);
       if (allowed > 0 && dist <= allowed) {
@@ -209,10 +229,13 @@
       }
       const candPhonetic = phoneticFromCompact(cand.compact);
       if (
-        guessPhonetic.length >= 3 &&
-        candPhonetic.length >= 3 &&
+        cand.compact.length >= 6 &&
+        compactGuess.length >= 5 &&
+        guessPhonetic.length >= 4 &&
+        candPhonetic.length >= 4 &&
         guessPhonetic === candPhonetic &&
-        Math.abs(cand.compact.length - compactGuess.length) <= 3
+        Math.abs(cand.compact.length - compactGuess.length) <= 3 &&
+        dist <= Math.max(3, allowed + 2)
       ) {
         return {
           correct: true,

@@ -303,7 +303,8 @@
         currentRank = idx + 1;
         lastScore = score;
       }
-      return `<div class="leader-row"><span class="leader-name"><strong>#${currentRank}</strong> ${esc(row.emoji)} ${esc(row.name)}</span> <strong class="leader-score">${score} pts</strong></div>`;
+      const winnerCls = currentRank === 1 ? ' leader-winner' : '';
+      return `<div class="leader-row${winnerCls}"><span class="leader-name"><strong>#${currentRank}</strong> ${esc(row.emoji)} ${esc(row.name)}</span> <strong class="leader-score">${score} pts</strong></div>`;
     }).join('');
   }
 

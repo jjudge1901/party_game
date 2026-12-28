@@ -62,7 +62,7 @@
       "id": "fib_p_512_003",
       "tiers": ["family_5_12", "adult_standard"],
       "modifiers": ["action_twist"],
-      "text": "Step 1: Find ___. Step 2: Blame ___. Step 3: Run.",
+      "text": "Step 1: Start with ___. Step 2: Distract everyone with ___. Step 3: Run.",
       "pickCount": 2
     },
     {
@@ -195,7 +195,7 @@
       "id": "fib_p_k5_008",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["weird_wild"],
-      "text": "We had to evacuate the treehouse after someone brought up ___.",
+      "text": "We had to clear out of the treehouse after someone brought up ___.",
       "pickCount": 1
     },
     {
@@ -223,7 +223,7 @@
       "id": "fib_p_k5_012",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["weird_wild", "action_twist"],
-      "text": "The world's worst piñata was stuffed completely full of ___.",
+      "text": "Nobody expected the birthday party's grand finale: ___.",
       "pickCount": 1
     },
     {
@@ -244,7 +244,7 @@
       "id": "fib_p_k5_015",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["weird_wild"],
-      "text": "Every pirate map eventually leads to a treasure chest full of ___.",
+      "text": "The pirate's secret treasure map led straight to the ultimate prize: ___.",
       "pickCount": 1
     },
     {
@@ -265,7 +265,7 @@
       "id": "fib_p_k5_018",
       "tiers": ["family_k5", "family_5_12"],
       "modifiers": ["classic"],
-      "text": "Nobody could explain why the goldfish bowl was full of ___.",
+      "text": "Our pet goldfish looked totally shocked after witnessing ___.",
       "pickCount": 1
     },
     {
@@ -412,7 +412,7 @@
       "id": "fib_p_ad_009",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["action_twist"],
-      "text": "TSA pulled my carry-on aside and silently held up ___.",
+      "text": "TSA pulled me aside at airport security to ask a few questions about ___.",
       "pickCount": 1
     },
     {
@@ -440,28 +440,28 @@
       "id": "fib_p_ad_013",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["classic"],
-      "text": "Nothing says 'I forgot your birthday' quite like gifting ___.",
+      "text": "Nothing says 'I completely forgot your birthday' quite like ___.",
       "pickCount": 1
     },
     {
       "id": "fib_p_ad_014",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["weird_wild"],
-      "text": "The Michelin-star restaurant charged $95 for a foam made entirely of ___.",
+      "text": "The Michelin-star restaurant charged $95 for an avant-garde tasting course inspired by ___.",
       "pickCount": 1
     },
     {
       "id": "fib_p_ad_015",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["classic", "action_twist"],
-      "text": "To survive Thanksgiving dinner with extended family, bring ___ and ___.",
+      "text": "Thanksgiving dinner with extended family always comes down to two things: ___ and ___.",
       "pickCount": 2
     },
     {
       "id": "fib_p_ad_016",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["classic"],
-      "text": "My credit card company flagged the purchase because I rarely buy ___ at 3 AM.",
+      "text": "My bank froze my account after noticing suspicious activity involving ___.",
       "pickCount": 1
     },
     {
@@ -475,7 +475,7 @@
       "id": "fib_p_ad_018",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["action_twist"],
-      "text": "The real estate agent described the basement as 'cozy with hints of ___.'",
+      "text": "The real estate listing warned buyers that the basement comes with one surprise: ___.",
       "pickCount": 1
     },
     {
@@ -503,7 +503,7 @@
       "id": "fib_p_sp_009",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
-      "text": "The hotel front desk handed me back my keycard and whispered, 'Please, no more ___.'",
+      "text": "The hotel front desk handed me a warning letter about one incident: ___.",
       "pickCount": 1
     },
     {
@@ -517,7 +517,7 @@
       "id": "fib_p_sp_011",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
-      "text": "The bartender cut me off right after I ordered ___.",
+      "text": "The bartender cut me off for one unforgettable reason: ___.",
       "pickCount": 1
     },
     {
@@ -573,7 +573,7 @@
       "id": "fib_p_sp_019",
       "tiers": ["adult_standard", "adult_hard"],
       "modifiers": ["spicy_18"],
-      "text": "You know the night got out of hand when you wake up next to ___.",
+      "text": "You know the night got completely out of hand when everyone is still talking about ___.",
       "pickCount": 1
     },
     {
@@ -730,7 +730,7 @@
     { "id": "fib_r_k5_050", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist"], "text": "doing cartwheels in the cereal aisle" },
     { "id": "fib_r_k5_051", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a hedgehog trying to pop every birthday balloon" },
     { "id": "fib_r_k5_052", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "a giant foam finger from 2014" },
-    { "id": "fib_r_k5_053", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist", "classic"], "text": "a bicycle horn loud enough to wake the whole cul-de-sac" },
+    { "id": "fib_r_k5_053", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist", "classic"], "text": "a bicycle horn loud enough to wake the whole neighborhood" },
     { "id": "fib_r_k5_054", "tiers": ["family_k5", "family_5_12"], "modifiers": ["weird_wild"], "text": "a dragon with mild seasonal allergies" },
     { "id": "fib_r_k5_055", "tiers": ["family_k5", "family_5_12"], "modifiers": ["classic"], "text": "an unsupervised bowl of frosting" },
     { "id": "fib_r_k5_056", "tiers": ["family_k5", "family_5_12"], "modifiers": ["action_twist"], "text": "hopping everywhere on one pogo stick" },
@@ -796,7 +796,7 @@
     { "id": "fib_r_ad_034", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist"], "text": "starting a home renovation with zero permits and pure optimism" },
     { "id": "fib_r_ad_035", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "an AI-generated resignation letter that accidentally thanks the copier" },
     { "id": "fib_r_ad_036", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "checking Zillow for houses you could never afford in three lifetimes" },
-    { "id": "fib_r_ad_037", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist"], "text": "bringing an acoustic guitar to a bonfire nobody asked for" },
+    { "id": "fib_r_ad_037", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["action_twist"], "text": "bringing an acoustic guitar nobody asked for to a bonfire" },
     { "id": "fib_r_ad_038", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "a 'light weekend chore' that requires four trips to the hardware store" },
     { "id": "fib_r_ad_039", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["weird_wild"], "text": "a neighbor who mows the lawn at 6:04 AM on Sunday" },
     { "id": "fib_r_ad_040", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["classic"], "text": "a group dinner where one person orders lobster and suggests splitting evenly" },
@@ -825,7 +825,7 @@
     { "id": "fib_r_sp_038", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "making a dramatic exit and then realizing you forgot your jacket" },
     { "id": "fib_r_sp_039", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a tequila-fueled vow to move to Costa Rica by Friday" },
     { "id": "fib_r_sp_040", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "matching with your boss's younger sibling on a dating app" },
-    { "id": "fib_r_sp_041", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a mattress on the floor with one flat pillow and zero bedframe" },
+    { "id": "fib_r_sp_041", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "a mattress on the floor with one flat pillow and zero bed frame" },
     { "id": "fib_r_sp_042", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "getting caught stalking your ex's new partner's LinkedIn profile" },
     { "id": "fib_r_sp_043", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "an aggressively loud breakup in the middle of an IKEA showroom" },
     { "id": "fib_r_sp_044", "tiers": ["adult_standard", "adult_hard"], "modifiers": ["spicy_18"], "text": "ordering the most expensive bottle of wine purely to look intimidating" },

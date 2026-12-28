@@ -32,9 +32,15 @@
     }
 
     if (els.teamsRow && Array.isArray(g.teams)) {
+      const seatLookup = new Map((pub.seats || []).map((s) => [s.seatId, s]));
       els.teamsRow.innerHTML = g.teams.map((t) => {
         const isActive = t.id === g.activeTeamId;
         const jjTag = t.jjAvailable ? '<span class="dsi-jj-chip">JJ 2× READY</span>' : '<span class="dsi-jj-chip used">JJ USED</span>';
+        const rosterHtml = (Array.isArray(t.seatIds) ? t.seatIds : [])
+          .map((sid) => seatLookup.get(sid))
+          .filter(Boolean)
+          .map((s) => `<span class="dsi-roster-chip${g.giverSeat && g.giverSeat.seatId === s.seatId ? ' is-giver' : ''}">${escapeHtml(s.emoji || '🎮')} ${escapeHtml(s.name)}</span>`)
+          .join('');
         return (
           `<div class="dsi-team-card${isActive ? ' active' : ''} ${t.id === 'team_a' ? 'team-gold' : 'team-cobalt'}">
             <div class="dsi-team-head">
@@ -42,6 +48,7 @@
               ${jjTag}
             </div>
             <div class="dsi-team-score">${t.score} pts</div>
+            ${rosterHtml ? `<div class="dsi-team-roster">${rosterHtml}</div>` : ''}
           </div>`
         );
       }).join('');
@@ -54,7 +61,8 @@
       } else if (g.phase === 'TURN_ACTIVE') {
         els.statusHeadline.textContent = `${giverLabel} is giving clues for ${g.activeTeamName}!`;
       } else if (g.phase === 'TURN_SUMMARY' && g.turnSummary) {
-        els.statusHeadline.textContent = `Turn Over! ${g.turnSummary.teamName} earned +${g.turnSummary.turnPoints} pts`;
+        const summaryGiver = g.turnSummary.giverName ? ` (Clue Giver: ${g.turnSummary.giverName})` : ` (${giverLabel})`;
+        els.statusHeadline.textContent = `Turn Over! ${g.turnSummary.teamName} earned +${g.turnSummary.turnPoints} pts${summaryGiver}`;
       }
     }
 
@@ -90,7 +98,7 @@
           els.summaryCards.innerHTML = g.turnSummary.cards.map((c) => {
             const badge = c.outcome === 'CORRECT'
               ? (c.jjActive ? 'JJ 2× +200' : '+100')
-              : (c.outcome === 'BUZZ' ? 'BUZZED' : 'SKIPPED');
+              : (c.outcome === 'BUZZ' ? 'BUZZED (+50 opp)' : 'SKIPPED');
             const cls = c.outcome === 'CORRECT' ? 'outcome-ok' : (c.outcome === 'BUZZ' ? 'outcome-buzz' : 'outcome-skip');
             return `<div class="dsi-summary-chip ${cls}"><strong>${escapeHtml(c.targetWord)}</strong><span>${badge}</span></div>`;
           }).join('');
@@ -191,7 +199,10 @@
     renderCountdown(els.timerBadge, null);
 
     if (isLookUp) {
-      if (els.lookUpMsg) els.lookUpMsg.textContent = priv.message || 'LOOK UP! Watch the big screen!';
+      if (els.lookUpMsg) {
+        const cleanMsg = String(priv.message || 'Watch the big screen!').replace(/^LOOK UP!\s*/i, '');
+        els.lookUpMsg.textContent = cleanMsg || 'Watch the big screen!';
+      }
       if (els.lookUpBadge) {
         if (priv.teamName) {
           els.lookUpBadge.textContent = `${priv.teamName}${priv.jjActive ? ' · JJ 2× ACTIVE!' : ''}`;

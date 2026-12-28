@@ -8,38 +8,81 @@ const { calculatePoints } = require('../scoring');
 
 const config = ROUND_CONFIGS.closeCall;
 
+const CLOSE_CALL_SPOILER_PAREN_RE = /\([^)]*(?:\d|first|second|third|fourth|fifth|most|least|largest|smallest|longest|shortest|oldest|youngest|highest|lowest|fastest|slowest|rank|#)[^)]*\)/i;
+const CLOSE_CALL_SPOILER_STRIP_RE = /\s*\([^)]*(?:\d|first|second|third|fourth|fifth|most|least|largest|smallest|longest|shortest|oldest|youngest|highest|lowest|fastest|slowest|rank|#)[^)]*\)\s*/gi;
+const CLOSE_CALL_TIME_QUESTION_RE = /earliest|oldest|released|year|when|first|came|published|hosted/i;
+
+/**
+ * Identify Close Call options that leak numeric/ranking metrics in parentheses,
+ * while preserving a single 4-digit remake year disambiguator (e.g., "The Lion King (2019)")
+ * on non-chronological questions.
+ */
+function findCloseCallOptionSpoilers(rankedAnswers, questionText = '') {
+  const arr = Array.isArray(rankedAnswers) ? rankedAnswers : [];
+  const leaked = arr.filter((opt) => CLOSE_CALL_SPOILER_PAREN_RE.test(String(opt || '')));
+  if (leaked.length === 0) return [];
+  const isSingleRemakeDisambiguator = (
+    leaked.length === 1 &&
+    /\(\d{4}\)/.test(String(leaked[0])) &&
+    !CLOSE_CALL_TIME_QUESTION_RE.test(String(questionText || ''))
+  );
+  return isSingleRemakeDisambiguator ? [] : leaked;
+}
+
+/**
+ * Strip parenthesized numeric/ranking spoilers from Close Call options at runtime
+ * so neither offline packs nor live LLM responses ever display ranking numbers on buttons.
+ */
+function sanitizeCloseCallOptions(rankedAnswers, questionText = '') {
+  const arr = Array.isArray(rankedAnswers) ? rankedAnswers.map((opt) => String(opt || '').trim()) : [];
+  if (findCloseCallOptionSpoilers(arr, questionText).length === 0) {
+    return arr;
+  }
+  const cleaned = arr.map((opt) => opt.replace(CLOSE_CALL_SPOILER_STRIP_RE, ' ').replace(/\s+/g, ' ').trim());
+  const nonEmpty = cleaned.every((opt) => opt.length > 0);
+  const unique = new Set(cleaned.map((opt) => opt.toLowerCase())).size === cleaned.length;
+  return nonEmpty && unique ? cleaned : arr;
+}
+
+/**
+ * Build a deterministic-length Fisher-Yates index permutation for Close Call.
+ */
+function createShuffleMap(count) {
+  const indices = [];
+  for (let i = 0; i < count; i += 1) indices.push(i);
+  for (let i = indices.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices;
+}
+
 /**
  * Format question data for the host/TV display.
- * Shuffles options so the TV does not spoil the #1 best answer before reveal.
+ * Shuffles options once and attaches _shuffleMap so TV and all player phones share identical A-E letters.
  */
 function formatQuestionForHost(questionData) {
-  const options = Array.isArray(questionData.rankedAnswers)
-    ? questionData.rankedAnswers.slice()
-    : [];
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  const ranked = sanitizeCloseCallOptions(questionData.rankedAnswers, questionData.question);
+  const indices = createShuffleMap(ranked.length);
+  const options = indices.map((i) => ranked[i]);
   return {
     question: questionData.question,
     options,
     category: questionData.category,
+    _shuffleMap: indices,
   };
 }
 
 /**
  * Format question data for the player's phone.
- * Players see the options shuffled — they must pick the best one.
- * We attach shuffleMap so we can map back to the original rank.
+ * Reuses sharedShuffleMap when provided — phone A-E buttons match the TV display verbatim.
  */
-function formatQuestionForPlayer(questionData) {
-  // Create a shuffled version of the ranked answers
-  const indices = [0, 1, 2, 3, 4];
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  const shuffledOptions = indices.map(i => questionData.rankedAnswers[i]);
+function formatQuestionForPlayer(questionData, sharedShuffleMap) {
+  const ranked = sanitizeCloseCallOptions(questionData.rankedAnswers, questionData.question);
+  const indices = Array.isArray(sharedShuffleMap) && sharedShuffleMap.length === ranked.length
+    ? sharedShuffleMap.slice()
+    : createShuffleMap(ranked.length);
+  const shuffledOptions = indices.map((i) => ranked[i]);
 
   return {
     question: questionData.question,
@@ -71,4 +114,11 @@ function scoreAnswer(answer, questionData, answerOrder, _isCorrect, shuffleMap) 
   return { correct: true, points, rankPicked };
 }
 
-module.exports = { config, formatQuestionForHost, formatQuestionForPlayer, scoreAnswer };
+module.exports = {
+  config,
+  formatQuestionForHost,
+  formatQuestionForPlayer,
+  scoreAnswer,
+  findCloseCallOptionSpoilers,
+  sanitizeCloseCallOptions,
+};

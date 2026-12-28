@@ -16,6 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { KNOWLEDGE_TIERS, CONTENT_MODIFIERS, isYouthTier } = require('../public/shared/arcade-config');
 const { countPackItems, normalizeDedupeText, TRIVIA_BANK_ROUNDS, TRIVIA_BANK_TIERS } = require('./pack_catalog');
+const { findCloseCallOptionSpoilers } = require('../server/roundTypes/closeCallRound');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const VALID_TIERS = new Set(Object.keys(KNOWLEDGE_TIERS));
@@ -591,6 +592,40 @@ function validateTriviaBankObject(bank, fileName = 'triviaBank.json') {
       }
     }
   }
+
+  // Guard Close Call rankedAnswers against numeric/ranking spoilers in parentheses
+  if (bank.closeCall && typeof bank.closeCall === 'object') {
+    const seenCloseCall = new Set();
+    for (const tier of TRIVIA_BANK_TIERS) {
+      const list = bank.closeCall[tier];
+      if (!Array.isArray(list)) continue;
+      for (const [idx, item] of list.entries()) {
+        const label = `${fileName}#closeCall.${tier}[${idx}]`;
+        if (!item || typeof item !== 'object') {
+          errors.push(`${label}: closeCall item must be an object.`);
+          continue;
+        }
+        const qKey = normalizeDedupeText(item.question);
+        if (qKey) {
+          if (seenCloseCall.has(qKey)) errors.push(`${label}: duplicate question text in closeCall.`);
+          else seenCloseCall.add(qKey);
+        }
+        const ranked = Array.isArray(item.rankedAnswers) ? item.rankedAnswers : [];
+        if (ranked.length !== 5) {
+          errors.push(`${label}: rankedAnswers must have 5 strings (got ${ranked.length}).`);
+        } else {
+          const optSet = new Set(ranked.map((r) => String(r || '').trim().toLowerCase()).filter(Boolean));
+          if (optSet.size !== 5) {
+            errors.push(`${label}: rankedAnswers must have 5 unique non-empty strings.`);
+          }
+          const spoilers = findCloseCallOptionSpoilers(ranked, item.question);
+          if (spoilers.length > 0) {
+            errors.push(`${label}: Close Call rankedAnswers must not embed numeric/ranking spoilers in parentheses (${spoilers.join(', ')}).`);
+          }
+        }
+      }
+    }
+  }
   return errors;
 }
 
@@ -635,6 +670,33 @@ function runVerification(dataDir = DATA_DIR) {
       errors: errors.length,
     });
     allErrors.push(...errors);
+  }
+
+  const triviaBankPath = path.join(dataDir, 'triviaBank.json');
+  if (fs.existsSync(triviaBankPath)) {
+    try {
+      const bank = JSON.parse(fs.readFileSync(triviaBankPath, 'utf8'));
+      const bankErrors = validateTriviaBankObject(bank, 'triviaBank.json');
+      let bankCount = 0;
+      for (const section of Object.values(bank || {})) {
+        if (section && typeof section === 'object') {
+          for (const arr of Object.values(section)) {
+            if (Array.isArray(arr)) bankCount += arr.length;
+          }
+        }
+      }
+      summary.push({
+        fileName: 'triviaBank.json',
+        gameId: 'trivia_bank',
+        count: bankCount,
+        errors: bankErrors.length,
+      });
+      allErrors.push(...bankErrors);
+    } catch (err) {
+      const msg = `triviaBank.json: Invalid JSON (${err && err.message ? err.message : 'parse error'}).`;
+      summary.push({ fileName: 'triviaBank.json', gameId: 'invalid', count: 0, errors: 1 });
+      allErrors.push(msg);
+    }
   }
 
   return { ok: allErrors.length === 0, filesChecked: files.length, summary, errors: allErrors };

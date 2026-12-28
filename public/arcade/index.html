@@ -419,14 +419,14 @@
           <p id="bbClueText" class="bb-clue-text"></p>
           <div id="bbHintsBox" class="bb-hints-box hidden"></div>
           <div id="bbClueStatus" class="bb-clue-status"></div>
+          <div id="bbSubmittedAnswerBox" class="bb-submitted-answer hidden"></div>
           <div id="bbRevealAnswerBox" class="bb-reveal-answer hidden"></div>
         </div>
 
-        <!-- Private Host MC Judge Bar (mcControlState) -->
+        <!-- Host Controls Bar (mcControlState) -->
         <div id="bbMcBar" class="mc-bar bb-mc-bar glass-panel">
           <div class="bb-mc-left">
-            <span class="mc-label">Host MC Judge</span>
-            <span id="bbMcAnswerBox" class="bb-mc-answer hidden"></span>
+            <span class="mc-label">Host Controls</span>
           </div>
           <div class="mc-buttons">
             <button id="bbMcOpenBuzzBtn" type="button" class="btn-secondary hidden">Open Buzzers</button>
@@ -504,9 +504,9 @@
           </div>
         </div>
 
-        <!-- MC Controls Bar (mcControlState) -->
+        <!-- Host Controls Bar (mcControlState) -->
         <div id="mcControlBar" class="mc-bar glass-panel">
-          <span class="mc-label">MC Controls</span>
+          <span class="mc-label">Host Controls</span>
           <div class="mc-buttons">
             <button id="mcRevealNowBtn" type="button" class="btn-secondary hidden">Reveal Early</button>
             <button id="mcNextRoundBtn" type="button" class="btn-primary hidden">Next Dilemma →</button>
@@ -539,7 +539,7 @@
         </div>
 
         <div class="mc-bar glass-panel">
-          <span class="mc-label">MC Controls</span>
+          <span class="mc-label">Host Controls</span>
           <div class="mc-buttons">
             <button id="dsiMcStartBtn" type="button" class="btn-primary hidden">▶ Start Turn</button>
             <button id="dsiMcJjBtn" type="button" class="btn-secondary dsi-btn-jj hidden">🪙 JJ 2×</button>
@@ -645,7 +645,7 @@
             <button id="bbHintBtn" type="button" class="btn-secondary">💡 Hint</button>
             <button id="bbPhoneFriendBtn" type="button" class="btn-secondary">📞 Phone-a-Friend</button>
           </div>
-          <input id="bbAnswerInput" type="text" maxlength="200" placeholder="Type answer (or speak to Host MC)..." autocomplete="off">
+          <input id="bbAnswerInput" type="text" maxlength="200" placeholder="Type your answer..." autocomplete="off" autocorrect="on" autocapitalize="sentences" enterkeyhint="send" spellcheck="true">
           <button type="submit" class="btn-primary btn-lg">Submit Answer</button>
         </form>
       </section>
